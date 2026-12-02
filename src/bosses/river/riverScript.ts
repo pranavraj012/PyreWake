@@ -30,12 +30,10 @@ export const RIVER_INTRO = {
 
 export const RIVER_TURN = {
   lines: [
-    { at: 2.6, until: 6.4, text: 'Beaten, he reaches not for his pole. He reaches beneath the jars.' },
-    { at: 7.0, until: 10.8, text: '"Feel her, keeper. She weigheth nothing."' },
-    { at: 11.4, until: 15.6, text: 'A child the fire never touched. Forty years he has rowed her, and the river will not let her cross.' },
-    { at: 16.2, until: 19.8, text: 'Only ash may cross. He would not set her down.' },
-    { at: 20.6, until: 24.4, text: 'The drowned who clung to his boat, he gives back to the deep at last.' },
-    { at: 28.8, until: 32.6, text: 'Their coin, he will not give. It comes up out of the river, upon him.' },
+    { at: 2.4, until: 6.2, text: 'Beaten, he reaches not for his pole. He reaches beneath the jars.' },
+    { at: 6.8, until: 10.4, text: '"Feel her, keeper. She weigheth nothing."' },
+    { at: 13.2, until: 17.0, text: 'The drowned who clung to his boat, he gives back to the deep at last.' },
+    { at: 18.0, until: 21.6, text: 'Their coin, he will not give. It comes up out of the river, upon him.' },
   ] as Line[],
   title: { name: RIVER_NAMES.r2, sub: 'Mailed in the Fares of the Drowned' },
 };

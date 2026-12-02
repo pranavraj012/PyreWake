@@ -52,9 +52,24 @@ export class RiverView implements BossView {
   }
   /** The bundle in his arms: what he kept beneath the jars. The turn shows it first; the ending keeps it. */
   holding(on: boolean) {
-    if (on && !this.bundle) { const g = new THREE.SphereGeometry(1, 14, 10).scale(0.13, 0.11, 0.24), n = g.attributes.position.count, a = new Uint8Array(n * 4); for (let i = 0; i < n; i++) a.set([220, 150, 0, 2], i * 4); g.setAttribute('aInfo', new THREE.BufferAttribute(a, 4, true)); this.bundle = new THREE.Mesh(g, this.lantern.material as THREE.Material); const ch = KING.find(b => b.name === 'chest')!.pos; this.bundle.position.set(0.05, 2.28 - ch[1], 0.38 - ch[2]); this.bundle.rotation.set(0.2, 0.5, 0); this.rig.bones[this.rig.i('chest')].add(this.bundle); }
-    if (this.bundle) this.bundle.visible = on;
+    if (on && !this.bundle) {
+      // a child wrapped in linen: the body, the covered head, a veil, and one small hand hanging out
+      const tag = (g: THREE.BufferGeometry) => { const n = g.attributes.position.count, a = new Uint8Array(n * 4); for (let i = 0; i < n; i++) a.set([220, 150, 0, 2], i * 4); g.setAttribute('aInfo', new THREE.BufferAttribute(a, 4, true)); return g; };
+      const mat = this.lantern.material as THREE.Material, grp = new THREE.Group();
+      const part = (g: THREE.BufferGeometry, x: number, y: number, z: number, rx = 0) => { const q = new THREE.Mesh(tag(g), mat); q.position.set(x, y, z); q.rotation.x = rx; grp.add(q); return q; };
+      part(new THREE.SphereGeometry(1, 16, 12).scale(0.17, 0.15, 0.42), 0, 0, 0);
+      part(new THREE.SphereGeometry(1, 14, 10).scale(0.13, 0.13, 0.13), 0, 0.03, 0.46);
+      part(new THREE.ConeGeometry(0.16, 0.26, 12), 0, 0.12, 0.5, 2.2);
+      part(new THREE.CylinderGeometry(0.018, 0.014, 0.22, 6), 0.19, -0.1, 0.05, 0.3);
+      part(new THREE.SphereGeometry(1, 8, 6).scale(0.035, 0.03, 0.045), 0.2, -0.2, 0.1);
+      this.bundleK = 0;
+      this.bundle = grp as unknown as THREE.Mesh; this.rig.bones[this.rig.i('chest')].add(grp);
+    }
+    if (this.bundle) { this.bundle.visible = on; if (!on) this.bundleK = 0; this.lift(this.bundleK); }
   }
+  /** 0: held low in the lap; 1: lifted toward the hero. */ bundleK = 0;
+  lift(k: number) { this.bundleK = k; if (!this.bundle) return; const ch = KING.find(b => b.name === 'chest')!.pos; this.bundle.position.set(0.05, 2.28 - ch[1] + k * 0.28, 0.38 - ch[2] + k * 0.3); this.bundle.rotation.set(0.2 - k * 0.9, 0.5 * (1 - k), 0); }
+  /** Where the bundle is, in the world. */ bundleAt(out: THREE.Vector3) { return this.bundle ? this.bundle.getWorldPosition(out) : out.set(0, 1, 0); }
   withWater(w: { ripple(x: number, z: number, a: number, t: number): void }) { this.water = w; return this; }
   /** Lights the lamps and the lantern's glow, 0-1. */ lampLight(k: number) { this.lampK = k; }
   show(v: boolean) { this.visible = v; this.group.visible = v; this.lantern.visible = this.glow.visible = v; this.fxv.group.visible = v; for (const s of this.orbit) s.visible = v; if (this.light) this.light.visible = v; }

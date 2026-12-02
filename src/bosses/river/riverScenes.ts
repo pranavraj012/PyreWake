@@ -151,9 +151,9 @@ export class RiverIntro {
 }
 
 // ---------------------------------------------------------------- the turn
-export const TURN_LEN = 37.6;
+export const TURN_LEN = 29.4;
 /** He kneels, and shows you what he kept: the child. He lets the drowned go, keeps their coin, and the coin comes up out of the river onto him. */
-const T = { reach: 3.4, show: 6.8, hands: 20.4, swell: 24.8, net: 26.2, rise: 27.3, lamps: 31.0, title: 33.2 };
+const T = { reach: 2.4, show: 5.0, lift: 9.6, hands: 12.8, free: 14.8, build: 17.4, net: 21.0, rise: 22.0, lamps: 24.6, title: 25.6 };
 export class RiverTurn {
   t = -1; mono = 0; rate = 1; onEnd: () => void = () => { }; private c = new Cues(); private lens = new Lens(); private kit: RiverKit; private off = false;
   constructor(kit: RiverKit) { this.kit = kit; }
@@ -169,36 +169,41 @@ export class RiverTurn {
     c.at(t, 0.1, 'hush', () => { sound.duck(0.3, 4); sound.play('fDeath', { gain: 1, wet: 0.6, bus: 'voice' }); this.lens.trauma = 0.5; });
     c.at(t, 1.5, 'lampsOut', () => { ghats.lamps(0.0); sound.play('lampOut', { gain: 1, wet: 0.6 }); });
     speak(RIVER_TURN.lines, t, (at, id, f) => c.at(t, at, id, f), v => hud.verse(v));
-    // beneath the jars: the bundle, and then nothing but his breath and a heart
+    // beneath the jars: the bundle, lifted into the light, and then nothing but his breath and a heart
     c.at(t, T.reach, 'reach', () => { if (k.form === 1) k.set('cradle'); sound.play('creak', { gain: 0.7, wet: 0.6 }); sound.play('cloth', { gain: 0.6, wet: 0.5 }); });
     c.at(t, T.show, 'show', () => { k1.holding(true); sound.duck(0.12, 9); sound.play('kBreath', { gain: 0.7, wet: 0.5, bus: 'voice' }); });
-    for (const [i, h] of [7.6, 9.0, 10.4, 12.2, 14.6, 17.4].entries()) c.at(t, h, 'heart' + i, () => sound.play('heart', { gain: 0.5 + i * 0.07, wet: 0.45 }));
-    c.at(t, 16.2, 'law', () => { sound.play('whisper', { gain: 0.5, wet: 0.95 }); sound.play('doom', { gain: 0.45, wet: 0.8 }); });
-    // he lets the drowned go: hands all over the river, and they sink
+    if (k.form === 1) k1.lift(E(T.lift, T.lift + 2.2, t) * (1 - E(T.hands + 1, T.hands + 3, t)));
+    for (const [i, h] of [5.6, 6.8, 8.0, 9.4, 11.0, 12.4].entries()) c.at(t, h, 'heart' + i, () => sound.play('heart', { gain: 0.5 + i * 0.07, wet: 0.45 }));
+    c.at(t, T.lift, 'law', () => { sound.play('whisper', { gain: 0.5, wet: 0.95 }); sound.play('doom', { gain: 0.45, wet: 0.8 }); });
+    // he lets the drowned go: hands all over the river, and a light rises from each as it lets go of the boat
     c.at(t, T.hands, 'hands', () => { sound.play('handsRise', { gain: 0.8, wet: 0.8 }); sound.play('moan', { gain: 0.6, wet: 0.9 }); for (let i = 0; i < 10; i++) ghats.ripple((Math.random() - 0.5) * 20, -4 + (Math.random() - 0.5) * 20, 1.2, time + i * 0.1); });
-    c.at(t, T.hands + 2.0, 'free', () => { sound.play('soulFree', { gain: 0.7, wet: 0.9 }); for (let i = 0; i < 30; i++) fx.sparks.emit(V((Math.random() - 0.5) * 16, 0.1, -4 + (Math.random() - 0.5) * 14), V(0, 0.8, 0), 1, 0.6, 2.6, -0.5, time); });
-    if (t > T.hands && t < T.swell && Math.random() < dt * 6) ghats.ripple((Math.random() - 0.5) * 16, -4 + (Math.random() - 0.5) * 16, 0.9, time);
-    c.at(t, T.swell - 2.4, 'build', () => { sound.play('riser', { gain: 0.7, wet: 0.5 }); sound.play('coinTurn', { gain: 0.6, wet: 0.7 }); });
-    c.at(t, T.swell, 'swell', () => { this.become(); sound.play('drain', { gain: 1, wet: 0.7 }); this.lens.trauma = 0.6; });
-    this.kit.rd.turnK = E(T.swell + 0.8, T.lamps, t);
-    if (t > T.swell && t < T.swell + 3.8 && Math.random() < 0.5) ghats.ripple((Math.random() - 0.5) * 8, -5 + (Math.random() - 0.5) * 8, 1.6, time);
-    c.at(t, T.net, 'net', () => { sound.play('snap', { gain: 0.9, wet: 0.6 }); sound.play('wave', { gain: 0.7, wet: 0.7 }); sound.play('coinHit', { gain: 0.8, wet: 0.6 }); this.lens.trauma = 0.8; ghats.ripple(0, -5, 3, time); fx.puffs.emit(V(0, 0.4, -5), 24, 4, 2, time); for (let i = 0; i < 40; i++) fx.sparks.emit(V((Math.random() - 0.5) * 1.6, 1 + Math.random() * 2.4, -5 + (Math.random() - 0.5) * 1.6), V((Math.random() - 0.5), 0.6, (Math.random() - 0.5)), 2, 4, 1.6, 0.9, time); });
+    c.at(t, T.free, 'free', () => { sound.play('soulFree', { gain: 0.7, wet: 0.9 }); });
+    if (t > T.hands && t < T.build + 0.6) {
+      const n = t < T.free ? 2 : 5; for (let i = 0; i < n; i++) if (Math.random() < dt * 24) { const a = Math.random() * 6.283, r = 2.2 + Math.random() * 4.5; fx.sparks.emit(V(k.x + Math.cos(a) * r, 0.1, k.z + Math.sin(a) * r), V(0, 1, 0), 1, 0.9, 0.25, 3.4, time); }
+      if (Math.random() < dt * 5) ghats.ripple(k.x + (Math.random() - 0.5) * 10, k.z + (Math.random() - 0.5) * 10, 0.9, time);
+    }
+    // the coin comes up out of the river and gathers on him, a few seconds, before the armour closes
+    c.at(t, T.build - 0.3, 'build', () => { sound.play('riser', { gain: 0.7, wet: 0.5 }); sound.play('coinTurn', { gain: 0.6, wet: 0.7 }); });
+    if (t > T.build && t < T.net) { const u = (t - T.build) / (T.net - T.build); for (let i = 0; i < 3; i++) if (Math.random() < dt * (20 + 40 * u)) { const a = Math.random() * 6.283, r = 3 + Math.random() * 3, p = V(k.x + Math.cos(a) * r, 0.2, k.z + Math.sin(a) * r), d = V(k.x - p.x, 1.8 + Math.random() * 0.6 - p.y, k.z - p.z).normalize(); fx.sparks.emit(p, d, 1, 5, 0.1, 0.9, time); } this.lens.trauma = Math.max(this.lens.trauma, 0.12 + 0.3 * u); }
+    this.kit.rd.turnK = E(T.net + 0.6, T.lamps, t);
+    c.at(t, T.net, 'net', () => { this.become(); sound.play('drain', { gain: 1, wet: 0.7 }); sound.play('snap', { gain: 0.9, wet: 0.6 }); sound.play('wave', { gain: 0.7, wet: 0.7 }); sound.play('coinHit', { gain: 0.8, wet: 0.6 }); this.lens.trauma = 0.9; ghats.ripple(0, -5, 3, time); fx.puffs.emit(V(0, 0.4, -5), 24, 4, 2, time); for (let i = 0; i < 60; i++) fx.sparks.emit(V((Math.random() - 0.5) * 1.6, 1 + Math.random() * 2.4, -5 + (Math.random() - 0.5) * 1.6), V((Math.random() - 0.5), 0.6, (Math.random() - 0.5)), 2, 4, 1.6, 0.9, time); });
     c.at(t, T.rise, 'rise', () => { sound.score?.set('weight'); sound.play('wRoar', { gain: 0.9, wet: 0.7, bus: 'voice' }); sound.play('braam', { gain: 0.9 }); sound.play('boom', { gain: 0.7 }); sound.duck(0.35, 1.2); this.lens.trauma = 1; ghats.lamps(0.6); ghats.ripple(0, -5, 4, time); fx.sparks.emit(V(0, 2, -5), V(0, 1.5, 0), 120, 7, 2, -1.2, time); });
     c.at(t, T.rise + 1.6, 'coins', () => { sound.play('coinBack', { gain: 0.7, wet: 0.7 }); });
     c.at(t, T.lamps, 'lamps', () => { sound.play('aura2', { gain: 0.8, wet: 0.7 }); sound.play('lampsRelight', { gain: 0.6, wet: 0.7 }); });
     c.at(t, T.title, 'title', () => { hud.say(RIVER_TURN.title.name, 2.8, 'title', RIVER_TURN.title.sub); sound.play('boom', { gain: 0.8 }); this.lens.trauma = 0.4; });
-    this.mono = t < 2 ? 0.0 : t < T.swell ? 0.55 * E(1.5, 4, t) + 0.2 * E(T.show, T.show + 3, t) * (1 - E(T.hands - 1, T.hands, t)) : 0.4 * (1 - E(T.rise, T.rise + 4, t));
+    this.mono = t < 2 ? 0.0 : t < T.net ? 0.55 * E(1.5, 4, t) + 0.2 * E(T.show, T.show + 3, t) * (1 - E(T.hands - 1, T.hands, t)) : 0.4 * (1 - E(T.rise, T.rise + 4, t));
     if (t >= TURN_LEN) { this.stop(); hud.verse(''); f.beginRound2(); k.set('riseW'); k.mt = k.prev = 3.2; this.onEnd(); }
   }
   camera(cam: THREE.PerspectiveCamera, time: number) {
     const { f, k1 } = this.kit, m = f.m, t = this.t, L = this.lens, k = f.boss as River;
-    if (t < T.show) { const u = E(0, T.show, t); L.aim(cam, 1, V(m.x + 3.2 - u * 1.2, 0.9 + u * 0.1, m.z - 0.6 - u * 0.6), V(k.x, 1.0 - u * 0.3, k.z), 40 - u * 4, time); }
-    else if (t < 11.4) { const h = k1.eyeAt(V()), u = E(T.show, 11.4, t); L.aim(cam, 7, V(h.x + 1.1 - u * 0.3, h.y - 0.7, h.z + 2.6 - u * 0.6), V(h.x, h.y - 1.15, h.z + 0.45), 34 - u * 4, time); }
-    else if (t < 16.2) { const u = E(11.4, 16.2, t); L.aim(cam, 8, V(k.x - 4.6 + u * 0.8, 1.0, k.z + 3.2 - u * 0.4), V(k.x, 1.3, k.z + 0.3), 36, time, 0.02); }
-    else if (t < T.hands) { const u = E(16.2, T.hands, t); L.aim(cam, 9, V(k.x + 0.4, 0.5 + u * 2.4, k.z + 4.2 + u * 2.4), V(k.x, 0.9, k.z), 40, time); }
-    else if (t < T.swell) { const u = E(T.hands, T.swell, t); L.aim(cam, 2, V(m.x - 2.6, 0.45 + u * 0.3, m.z + 1.2), V(0, 0.5 + u * 0.5, -9), 40, time, -0.02); }
-    else if (t < T.rise + 0.1) { const u = E(T.swell, T.rise + 0.1, t); L.aim(cam, 3, V(2.4, 0.5 + u * 0.3, 3.2), V(0, 0.8 + u * 1.2, -5), 44, time); }
-    else if (t < T.lamps) { const u = E(T.rise, T.lamps, t); L.aim(cam, 4, V(k.x - 1.6 + u * 0.8, 0.8, k.z + 6.8 - u * 0.5), V(k.x, 2.4 + u * 1.2, k.z), 50, time); }
+    const bw = k1.bundleAt(V());
+    if (t < T.reach + 0.6) { const u = E(0, T.reach + 0.6, t); L.aim(cam, 1, V(m.x + 4.2 - u * 2.2, 1.3 - u * 0.4, m.z - 0.8 - u * 0.6), V(k.x, 1.3 - u * 0.3, k.z), 40 - u * 6, time); }
+    else if (t < T.show + 1.2) { const u = E(T.reach + 0.6, T.show + 1.2, t); L.aim(cam, 7, V(k.x + 3.4 - u * 0.8, 0.8, k.z + 2.6 - u * 0.5), V(k.x, 1.2 + u * 0.1, k.z + 0.3), 36 - u * 4, time, 0.02); }
+    else if (t < T.lift) { const u = E(T.show + 1.2, T.lift, t); L.aim(cam, 8, V(bw.x + 1.5 - u * 0.7, bw.y + 0.5 - u * 0.2, bw.z + 1.8 - u * 0.8), V(bw.x, bw.y, bw.z), 32 - u * 4, time); }
+    else if (t < T.hands) { const u = E(T.lift, T.hands, t); L.aim(cam, 9, V(m.x - 1.0 + u * 0.4, 1.5, m.z + 0.9), V(k.x, 1.5 + u * 0.2, k.z + 0.3), 42 - u * 6, time, -0.015); }
+    else if (t < T.build) { const u = E(T.hands, T.build, t); L.aim(cam, 2, V(m.x - 2.6, 0.45 + u * 1.9, m.z + 1.2 + u * 1.6), V(k.x, 0.9 + u * 0.9, k.z - 2), 44 - u * 4, time, -0.02); }
+    else if (t < T.net) { const u = E(T.build, T.net, t); L.aim(cam, 3, V(k.x + 2.0 - u * 1.2, 0.35 + u * 0.15, k.z + 5.2 - u * 1.2), V(k.x, 1.8 + u * 0.8, k.z), 52 - u * 6, time); }
+    else if (t < T.lamps) { const u = E(T.net, T.lamps, t); L.aim(cam, 4, V(k.x - 1.6 + u * 0.8, 0.5 + u * 0.3, k.z + 4.6 + u * 1.4), V(k.x, 2.4 + u * 1.0, k.z), 54, time); }
     else if (t < T.title + 1.2) { const u = E(T.lamps, T.title + 1.2, t); L.aim(cam, 5, V(k.x + 2.2 - u * 0.6, 1.3 + u * 0.2, k.z + 3.4 + u * 0.4), V(k.x, 1.9, k.z), 38 - u * 4, time, 0.03); }
     else { const u = E(T.title + 1.2, TURN_LEN, t), dx = k.x - m.x, dz = k.z - m.z, d = Math.hypot(dx, dz) || 1; L.aim(cam, 6, V(m.x - dx / d * 2.6 + dz / d * 1.0, 1.5, m.z - dz / d * 2.6 - dx / d * 1.0), V(k.x, 2.0, k.z), 46, time); }
   }
