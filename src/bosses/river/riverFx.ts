@@ -1,6 +1,6 @@
 // What the river's mechanics look like: the chain and anchor, lanterns, coins, the tide, the ring of arms, the dead, and the wake.
 import * as THREE from 'three';
-import type { River } from './river.ts';
+import { hookY, type River } from './river.ts';
 import { LEVEL } from '../../render/water.ts';
 import { FOG } from '../../render/surface.ts';
 
@@ -42,7 +42,8 @@ void main(){ if (hh < .02) discard; float foam = smoothstep(.55, 1.05, hh) * (.5
     // --- the chain
     let end: THREE.Vector3 | null = null, slack = 0, aim = 0; const m = s.mode, ch = s.chain;
     if (s.form === 1) {
-      const a = V(); if (m === 'cast' && s.mt < 1.06) { a.copy(hand).add(V(0, -0.5, 0)); end = a; slack = 0.9; }
+      const a = V(); if (s.held === 'drag') { const dx = s.x - player.x, dz = s.z - player.z, dl = Math.hypot(dx, dz) || 1; end = a.set(player.x + dx / dl * 0.3, hookY(s.stage), player.z + dz / dl * 0.3); slack = 0.1; } // the hook is in him, and the chain runs taut to his hand
+      else if (m === 'cast' && s.mt < 1.06) { a.copy(hand).add(V(0, -0.5, 0)); end = a; slack = 0.9; }
       else if (m === 'cast' && s.mt < 1.4 && ch) { const u = sst(1.06, 1.38, s.mt); a.copy(hand).lerp(V(ch.x, 0.1, ch.z), u); a.y += Math.sin(u * Math.PI) * 0.8; end = a; slack = 0.1 * (1 - u); }
       else if (ch) { a.set(ch.x, 0.12, ch.z); end = a; slack = 0.0; aim = 1; }
       else if (m === 'haul') { const u = sst(0, 0.5, s.mt); a.copy(hand).lerp(V(player.x, 1.2, player.z), 1 - u * 0.0); end = a; slack = 0; if (s.mt > 1.4) end = null; }

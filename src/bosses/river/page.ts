@@ -11,8 +11,8 @@ import { sound } from '../../audio/sound.ts';
 import { Offer, offerSpec, type MomentSpec } from '../../game/moment.ts';
 import { RIVER_NAMES, RIVER_PRESS, RIVER_WORDS } from './riverScript.ts';
 import { buildGhats } from './ghats.ts';
-import { DRAG, River } from './river.ts';
-import { dragSpec, dragUnder } from './dragShot.ts';
+import { DRAG, DRAG_BEATS, River } from './river.ts';
+import { dragSpec, dragUnder, dragWater } from './dragShot.ts';
 import { RiverBrain } from './brain.ts';
 import { RiverView } from './riverView.ts';
 import { RiverDirector } from './riverDirector.ts';
@@ -82,8 +82,18 @@ function wireRiver(k: WireKit<RiverParts>): Wired {
   let staged: 'drag' | 'chain' | 'lantern' | null = null;
   let dragK = 0;
   // the reward on offer: the slow low shot by the hero's feet, then the press; the drag's own beats: the pull under, the bite, the heave
-  under.style.cssText = 'position:absolute;inset:0;pointer-events:none;opacity:0;z-index:1;background:radial-gradient(ellipse at 50% 45%, rgba(40,92,72,0.18), rgba(8,36,28,0.8))';
+  under.style.cssText = 'position:absolute;inset:0;pointer-events:none;opacity:0;z-index:1';
   app.appendChild(under);
+  let heroHid = false;
+  const showHero = (on: boolean) => { pv.group.visible = on; pv.eye.mesh.visible = on; pv.blade.mesh.visible = on; };
+  /** The water on the lens: it climbs the glass from below with a bright edge, then it is all of the view, a green dark with light from above. */
+  const paintWater = (w: number, u: number, t: number) => {
+    if (w <= 0.002) { under.style.opacity = '0'; return; }
+    const edge = w * 118 + 2 * Math.sin(t * 5) * (1 - u), deep = 'rgba(6,34,28,0.66)', mid = 'rgba(26,86,70,0.34)', lip = 'rgba(150,215,190,0.5)';
+    under.style.opacity = '1';
+    // the light of the surface overhead, drifting; a dark vignette closes in at the edges while he is under
+    under.style.background = `radial-gradient(ellipse at 50% 50%, rgba(0,0,0,0) 40%, rgba(2,14,12,${(0.55 * u).toFixed(2)}) 100%), radial-gradient(ellipse at ${(50 + 12 * Math.sin(t * 0.9)).toFixed(0)}% -10%, rgba(140,215,190,${(0.45 * u).toFixed(2)}), rgba(0,0,0,0) 65%), linear-gradient(to top, ${deep} 0%, ${mid} ${Math.max(0, edge - 6).toFixed(1)}%, ${lip} ${edge.toFixed(1)}%, rgba(0,0,0,0) ${(edge + 1.6).toFixed(1)}%)`;
+  };
   const kOffer = new Offer(moment, offerSpec(m, () => ({ x: sim.x, y: 2.2, z: sim.z })), (r, secs) => qte.show('attack', RIVER_PRESS[r as 'chain' | 'lantern'], secs, input.lastDevice));
   const rd = new RiverDirector(dir, fight, ghats, v1, v2, post, hud);
   const rKit: RiverRewardKit = { fx, kick: s => moment.kick(s), get river() { return sim.form === 2 ? v2 : v1; }, end: () => { const v = sim.form === 2 ? v2 : v1; v.poleAim = null; v.lampHidden = false; } };
@@ -118,13 +128,29 @@ function wireRiver(k: WireKit<RiverParts>): Wired {
       { const want = sim.staging; if (want !== staged) { staged = want; dragK = 0; if (want) { qte.hide(); moment.start(want === 'drag' ? dSpec : rSpecs[want]); } else moment.stop(); } }
       // the drag's beats, on the boss's clock: a groan as he is pulled under, the bite, and a slam as he is heaved onto the steps
       // under the water: a green wash over the view, and bubbles rising from him while he is held down
-      under.style.opacity = String(sim.held === 'drag' ? dragUnder(sim.stage) : 0);
-      if (sim.held === 'drag' && sim.stage > DRAG.under && sim.stage < DRAG.heave) { for (let q = 0; q < 2; q++) fx.sparks.emit(new THREE.Vector3(m.x + (Math.random() - 0.5) * 0.8, -0.4 - Math.random() * 1.4, m.z + (Math.random() - 0.5) * 0.8), new THREE.Vector3(0, 1, 0), 2, 0.5, 0.04, 1.4, t); }
-      if (sim.held === 'drag') { const beats = [DRAG.under, DRAG.dmg, DRAG.heave]; while (dragK < 3 && sim.stage >= beats[dragK]) { if (dragK === 0) sound.play('groan', { gain: 0.6, x: sim.x, z: sim.z }); else if (dragK === 1) { sound.play('doom', { gain: 0.8 }); moment.kick(0.7); } else { sound.play('slam', { gain: 0.8, x: sim.x, z: sim.z }); moment.kick(0.6); } dragK++; } }
+      paintWater(sim.held === 'drag' ? dragWater(sim.stage) : 0, sim.held === 'drag' ? dragUnder(sim.stage) : 0, t);
+      if (sim.held === 'drag') {
+        const P = (y: number) => new THREE.Vector3(m.x, y, m.z), UP = new THREE.Vector3(0, 1, 0), s = sim.stage;
+        // beats on the boss's clock, each fired once: the hook lands, the cut to his eyes, the plunge, the blow, the heave, the surface
+        const beats: [number, () => void][] = [
+          [0, () => { sound.play('chainSlide', { gain: 0.8, x: sim.x, z: sim.z }); sound.play('thud', { gain: 0.8 }); moment.kick(0.7); fx.sparks.emit(P(1.1), UP, 36, 4.5, 1.4, 0.5, t); ghats.ripple(m.x, m.z, 0.9, t); }],
+          [DRAG_BEATS.fp, () => { sound.play('groan', { gain: 0.6, x: sim.x, z: sim.z }); sound.play('whooshH', { gain: 0.5 }); }],
+          [DRAG.dmg - 0.12, () => { fx.puffs.emit(P(0.1), 18, 3.2, 1.2, t); ghats.ripple(m.x, m.z, 1.6, t); moment.kick(0.8); sound.play('boom', { gain: 0.7 }); }],
+          [DRAG.dmg, () => { sound.play('doom', { gain: 0.8 }); moment.kick(0.7); }],
+          [2.3, () => { sound.play('heart', { gain: 0.6 }); moment.kick(0.25); }],
+          [3.0, () => { sound.play('heart', { gain: 0.7 }); moment.kick(0.3); }],
+          [DRAG.heave, () => { sound.play('slam', { gain: 0.8, x: sim.x, z: sim.z }); moment.kick(0.6); }],
+          [DRAG.heave + 0.7, () => { fx.puffs.emit(P(0.1), 14, 2.4, 1.0, t); ghats.ripple(m.x, m.z, 1.3, t); sound.play('whooshH', { gain: 0.5 }); }],
+        ];
+        while (dragK < beats.length && s >= beats[dragK][0]) beats[dragK++][1]();
+        // held under: bubbles and ripples breathe out of him
+        if (dragUnder(s) > 0.4 && Math.random() < 0.35) { fx.puffs.emit(P(0.1), 1, 0.5, 0.8, t); }
+      }
       document.body.classList.toggle('letter', moment.letterbox || sim.held === 'drag');
       kOffer.step(dt, sim.reward, sim.rewardLeft, sim.staging !== null);
       pv.tumble = moment.hero(sim.stage, pv.offset);
-      if (sim.held === 'drag' && sim.stage >= 0.55 && sim.stage < 0.62) fx.sparks.emit(new THREE.Vector3(m.x, 0.2, m.z), new THREE.Vector3(0, 1, 0), 40, 4, 1.2, 0.5, t);
+      // first person (the drag): the hero's own body, eye glow and blade are out of the lens; they come back when the camera has eased out
+      if (heroHid !== moment.hideHero) { heroHid = moment.hideHero; showHero(!heroHid); }
     },
     tick(sd: number, dt: number, t: number) {
       turn.step(dt, t);
@@ -135,7 +161,7 @@ function wireRiver(k: WireKit<RiverParts>): Wired {
     blocker: () => ({ x: sim.x, z: sim.z, r: sim.y > 0.6 ? -9 : 0.8 }),
     clock: () => sim.stage,
     reset() {
-      staged = null;
+      staged = null; heroHid = false; showHero(true); paintWater(0, 0, 0);
       kOffer.reset();
       rd.reset();
     },
