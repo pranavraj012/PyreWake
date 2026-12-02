@@ -76,8 +76,13 @@ const JOBS: Record<string, () => Promise<Mesh>> = {
   ashShrine: async () => (await import('./models/world/ashfields.ts')).ashShrine(),
   ashGateClosed: async () => (await import('./models/world/ashfields.ts')).rootGateClosed(),
   ashGateOpen: async () => (await import('./models/world/ashfields.ts')).rootGateOpen(),
+  mourner: async () => (await import('./models/foes/ashfields.ts')).mourner(),
+  hound: async () => (await import('./models/foes/ashfields.ts')).hound(),
+  hanging: async () => (await import('./models/foes/ashfields.ts')).hanging(),
 };
 const CHAR = ['player', 'king', 'beneath', 'ferryman', 'ferryman2', 'sister', 'pall'];
+// region-1 foes: the drawn LOD is about 6k triangles (the phone budget), the shadow stand-in about 3.5k
+const FOE = ['mourner', 'hound', 'hanging'];
 
 const OUT = 'public/baked';
 fs.mkdirSync(OUT, { recursive: true });
@@ -85,9 +90,9 @@ if (process.argv[2] === '--one') {
   const n = process.argv[3], t = Date.now(), m = await JOBS[n](), s = packMesh(m, `${OUT}/${n}.bin`);
   // a model may build its own distance LOD (`lo`): leaf tufts and thin roots do not survive the decimator
   const own = (m as Mesh & { lo?: Mesh }).lo;
-  packMesh(own ?? await decimate(m, Math.round(m.idx.length / 3 * (CHAR.includes(n) ? 0.29 : n.startsWith('block') ? 0.36 : 0.45))), `${OUT}/${n}.lo.bin`);
+  packMesh(own ?? await decimate(m, FOE.includes(n) ? 6000 : Math.round(m.idx.length / 3 * (CHAR.includes(n) ? 0.29 : n.startsWith('block') ? 0.36 : 0.45))), `${OUT}/${n}.lo.bin`);
   // afterimages and shadow stand-ins
-  const xs = CHAR.includes(n) ? 4500 : (n.startsWith('pillar') || n.startsWith('hcol')) && !n.endsWith('Bits') ? 260 : n === 'stele' ? 160 : n === 'boat' ? 300 : n === 'cot' ? 200 : n === 'arcade' ? 1100 : n === 'dial' ? 1500 : 0; if (xs) packMesh(await decimate(m, xs), `${OUT}/${n}.xs.bin`);
+  const xs = FOE.includes(n) ? 3500 : CHAR.includes(n) ? 4500 : (n.startsWith('pillar') || n.startsWith('hcol')) && !n.endsWith('Bits') ? 260 : n === 'stele' ? 160 : n === 'boat' ? 300 : n === 'cot' ? 200 : n === 'arcade' ? 1100 : n === 'dial' ? 1500 : 0; if (xs) packMesh(await decimate(m, xs), `${OUT}/${n}.xs.bin`);
   console.log(`${n.padEnd(9)} ${String(s.tris).padStart(6)} tris  ${String(s.kb).padStart(5)} KB  ${((Date.now() - t) / 1000).toFixed(1)}s`);
 } else if (process.argv[2] === 'textures') {
   await (await import('./textures.ts')).bakeTextures('assets_src', OUT + '/tex');

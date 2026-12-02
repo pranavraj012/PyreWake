@@ -47,11 +47,13 @@ else if (!SHOT && !BENCH) canvas.addEventListener('click', () => { if (!document
 const status = (s: string) => { document.querySelector('#load span')!.textContent = s; };
 /** The one Ctx every page boots from: the shared boot's objects (renderer, scene, camera, lights, sky, post, input). */
 const ctx: Ctx = { Q, tier, renderer, scene, cam, moon, moonDir, hemi, kick, sky, post, dyn, resize, input, app, baseFov: () => baseFov, focus, status, SHOT, BENCH };
-// every boss boots the same way: ?boss=N names the page, and no ?boss= (or an unknown one) is the King
 // ?region=<name> walks a region of the world (src/explore.ts) instead of a boss's page
 const region = Q.get('region');
 if (region) import('./explore.ts').then(r => r.bootExplore(ctx, region)).catch(e => { console.error(e); status('Could not start: ' + e.message); });
-else {
+else if (Q.get('foes') === 'ashfields') {
+  import('./foes/ashfields/page.ts').then(r => r.bootFoes(ctx)).catch(e => { console.error(e); status('Could not start: ' + e.message); });
+} else {
+  // every boss boots the same way: ?boss=N names the page, and no ?boss= (or an unknown one) is the King
   const page = BOSSES.find(b => String(b.n) === Q.get('boss')) ?? BOSSES[0];
   page.load().then(b => b(ctx)).catch(e => { console.error(e); status('Could not start: ' + e.message); });
 }
