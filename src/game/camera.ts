@@ -10,7 +10,7 @@ export class FollowCam {
   snap(m: Motor, boss: { x: number; z: number }) { this.yaw = Math.atan2(m.x - boss.x, m.z - boss.z) + 0.12; this.pitch = 0.1; this.focus.set(m.x, 1.28, m.z); this.dist = 4.3; this.pull = 1; this.look.set(0, 0, 0); this.manual = 0; }
   /** A blow landed: shove the view along the blade. */
   hit(power: number, v: THREE.Vector3) { this.trauma = Math.max(this.trauma, 0.16 + power * 0.14); this.kick.addScaledVector(v, 0.02 + power * 0.022); this.punch = Math.min(this.punch, power > 1.8 ? -3.2 : -0.9); }
-  update(cam: THREE.PerspectiveCamera, dt: number, m: Motor, boss: { x: number; z: number; h: number; solid?: boolean } | null, look: { x: number; y: number }, t: number, baseFov: number) {
+  update(cam: THREE.PerspectiveCamera, dt: number, m: Motor, boss: { x: number; z: number; h: number; solid?: boolean } | null, look: { x: number; y: number }, t: number, baseFov: number, lift = 0) {
     if (look.x || look.y) this.manual = 1.6; this.manual -= dt;
     this.yaw -= look.x; this.pitch = Math.max(-0.12, Math.min(0.75, this.pitch + look.y));
     let d = 9, want = this.yaw;
@@ -20,7 +20,7 @@ export class FollowCam {
       if (this.manual < 0 && !held) { let e = want - this.yaw; e -= Math.round(e / 6.2832) * 6.2832; this.yaw += e * (1 - Math.exp(-dt * (whip ? 6.5 : Math.abs(e) > 0.9 ? 3.8 : 2.3))); this.pitch += (0.1 - this.pitch) * (1 - Math.exp(-dt * 2)); }
     } else if (this.manual < 0 && m.speed > 1) { let e = m.yaw + Math.PI - this.yaw; e -= Math.round(e / 6.2832) * 6.2832; this.yaw += e * (1 - Math.exp(-dt * 0.9)) * Math.max(0, Math.cos(e * 0.5)); }
     const wd = boss ? 4.25 + Math.max(0, 5 - d) * 0.5 + Math.max(0, d - 8) * 0.05 : 4.0; this.dist += (wd - this.dist) * (1 - Math.exp(-dt * 2.5));
-    if (!(this.rushT > 0.95)) this.focus.lerp(V(m.x, 1.28 + m.y * 0.55, m.z), 1 - Math.exp(-dt * (this.rushT > 0.4 ? 7 : 11)));
+    if (!(this.rushT > 0.95)) this.focus.lerp(V(m.x, 1.28 + m.y * 0.55 + lift, m.z), 1 - Math.exp(-dt * (this.rushT > 0.4 ? 7 : 11)));
     // pillars never come between you and the view
     { let free = 1; const ex = Math.sin(this.yaw) * this.dist, ez = Math.cos(this.yaw) * this.dist, L2 = ex * ex + ez * ez; for (const b of this.blockers) { const u = ((b.x - this.focus.x) * ex + (b.z - this.focus.z) * ez) / L2; if (u < 0.1 || u > 1.15) continue; const ox = this.focus.x + ex * u - b.x, oz = this.focus.z + ez * u - b.z, r = b.r + 0.25, d2 = ox * ox + oz * oz; if (d2 < r * r) free = Math.min(free, Math.max(0.42, u - Math.sqrt(r * r - d2) / this.dist)); } this.pull += (free - this.pull) * (1 - Math.exp(-dt * (free < this.pull ? 12 : 3))); }
     const D = this.dist * this.pull; this.kick.multiplyScalar(Math.exp(-dt * 12)); this.punch *= Math.exp(-dt * 6);
