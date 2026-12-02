@@ -7,6 +7,8 @@ export class Panel {
   private kbd: HTMLElement;
   private text: HTMLElement;
   private status: HTMLElement;
+  private hpBar: HTMLElement;
+  private hpFill: HTMLElement;
   private msg: HTMLElement;
   private fadeEl: HTMLElement;
   private msgT = 0;
@@ -19,11 +21,12 @@ export class Panel {
     this.prompt.append(this.kbd, this.text);
     this.status = document.createElement('div');
     this.status.id = 'world-status';
+    this.hpBar = document.createElement('div'); this.hpBar.id = 'world-hp'; this.hpFill = document.createElement('i'); this.hpBar.append(this.hpFill);
     this.msg = document.createElement('div');
     this.msg.id = 'world-msg';
     this.fadeEl = document.createElement('div');
     this.fadeEl.id = 'world-fade';
-    app.append(this.prompt, this.status, this.msg, this.fadeEl);
+    app.append(this.prompt, this.status, this.hpBar, this.msg, this.fadeEl);
   }
 
   /** The prompt for the thing in reach: its verb, and the key for it (`dev` picks the keyboard or pad name). */
@@ -37,6 +40,8 @@ export class Panel {
   /** Health, flasks and the reach's name. */
   setStatus(reach: string, hp: number, max: number, flasks: number) {
     this.status.textContent = `${reach}   ${Math.ceil(Math.max(0, hp))} / ${max}   flasks ${flasks}`;
+    this.hpFill.style.width = `${Math.max(0, Math.min(100, hp / max * 100))}%`;
+    this.hpBar.classList.toggle('low', hp / max < 0.3);
   }
 
   /** A line in the middle of the screen for a few seconds. */

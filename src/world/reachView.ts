@@ -4,12 +4,22 @@ import * as THREE from 'three';
 import type { Tier } from '../core/quality.ts';
 import type { TexSet } from '../render/assets.ts';
 import { DEPTH, surface } from '../render/surface.ts';
+import { makeEmbers, makeFires, makeSmoke } from '../render/ambient.ts';
+import { progress } from '../game/progress.ts';
 import type { Reach, Slab } from './reach.ts';
 
 export interface ReachView {
   group: THREE.Group;
   /** Each door's leaf, by door id: the page slides it up as the flag turns on. */
   doors: Map<string, THREE.Object3D>;
+  /** The open picture of a model door, by id (shown once the door's flag is set; the shut one is hidden then). */
+  doorsOpen: Map<string, THREE.Object3D>;
+  /** A person's stand-in figure, by the marker's id (the page shows it when the marker's `when` holds). Inscriptions have none. */
+  people: Map<string, THREE.Object3D>;
+  /** A pickup's small glow, by id (hidden once taken). */
+  pickups: Map<string, THREE.Object3D>;
+  /** Where light comes from (shrines, lamps, bowls): the page gives the nearest six to the fog's glow slots. w is the strength. */
+  glows: { x: number; y: number; z: number; w: number }[];
   /** Shrine positions for the fog's glow slots, in the order they were given. */
   shrines: { x: number; y: number; z: number }[];
   dispose(): void;
@@ -69,12 +79,16 @@ function rampGeo(s: Extract<Slab, { kind: 'ramp' }>): THREE.BufferGeometry {
   return convex(tris, centre);
 }
 
-/** Builds a reach's meshes under a new group. `shrineGlow` gives the fog's glow slots their places. */
-export function buildReach(reach: Reach, tex: TexSet, tier: Tier): ReachView {
-  const group = new THREE.Group(), doors = new Map<string, THREE.Object3D>(), shrines: ReachView['shrines'] = [];
+/** Models that give light, and how strongly (the fog's glow slots). */
+const GLOW_W: Record<string, number> = { ashShrine: 0.012, ashBowl: 0.004, ashPole: 0 };
+
+/** Builds a reach's meshes under a new group. `pieces` holds the baked models by name (props and model doors); without them only the blocked-out shapes are drawn. */
+export function buildReach(reach: Reach, tex: TexSet, tier: Tier, pieces: Map<string, THREE.BufferGeometry> = new Map()): ReachView {
+  const people = new Map<string, THREE.Object3D>(), pickups = new Map<string, THREE.Object3D>();
+  const group = new THREE.Group(), doors = new Map<string, THREE.Object3D>(), doorsOpen = new Map<string, THREE.Object3D>(), shrines: ReachView['shrines'] = [], glows: ReachView['glows'] = [];
   const geos: THREE.BufferGeometry[] = [], mats: THREE.Material[] = [];
-  const ground = surface(tex, tier, { ash: 0.35 }), wall = surface(tex, tier, { ash: 0.6 }), stone = surface(tex, tier, { ash: 0.2 }), wood = surface(tex, tier, { ash: 0.45 });
-  mats.push(ground, wall, stone, wood);
+  const ground = surface(tex, tier, { ash: 0.35 }), wall = surface(tex, tier, { ash: 0.6 }), stone = surface(tex, tier, { ash: 0.2 }), wood = surface(tex, tier, { ash: 0.45 }), piece = surface(tex, tier, { ash: 0.12 });
+  mats.push(ground, wall, stone, wood, piece);
   // material ids in src/render/mats.ts: 21 ash ground, 16 rock wall, 36 rock stone, 17 bark
   const ids = new Map<THREE.Material, number>([[ground, 21], [wall, 16], [stone, 36], [wood, 17]]);
   const mesh = (g: THREE.BufferGeometry, m: THREE.Material, parent: THREE.Object3D = group) => {
@@ -84,29 +98,83 @@ export function buildReach(reach: Reach, tex: TexSet, tier: Tier): ReachView {
     parent.add(o); return o;
   };
   for (const s of reach.ground) {
-    if (s.kind === 'box') mesh(boxGeo(s.x0, s.x1, s.z0, s.z1, s.top - 1, s.top), ground);
+    if (s.kind === 'box') { if (!s.unseen) mesh(boxGeo(s.x0, s.x1, s.z0, s.z1, s.top - 1, s.top), ground); }
     else if (s.kind === 'ramp') mesh(rampGeo(s), ground);
     // a void is a hole: nothing to draw
   }
   for (const b of reach.blockers) {
-    if (b.kind === 'box') mesh(boxGeo(b.x0, b.x1, b.z0, b.z1, -0.2, b.h ?? WALL_H), wall);
+    if (b.h === 0) continue; // solid but unseen: a prop stands there
+    // low walls are banks of ash and earth; tall ones are stone
+    if (b.kind === 'box') mesh(boxGeo(b.x0, b.x1, b.z0, b.z1, -0.2, b.h ?? WALL_H), (b.h ?? WALL_H) <= 2.2 ? ground : wall);
     else mesh(new THREE.CylinderGeometry(b.r, b.r * 1.05, b.h ?? 2, 14).translate(b.x, (b.h ?? 2) / 2, b.z), stone);
+  }
+  // set dressing: one instanced mesh per model (a cloth pole brings its strip)
+  const by = new Map<string, { x: number; y: number; z: number; yaw: number; s: number }[]>();
+  const put = (model: string, x: number, y: number, z: number, yaw: number, s: number) => { const l = by.get(model) ?? []; l.push({ x, y, z, yaw, s }); by.set(model, l); };
+  const small: THREE.Vector3[] = [], big: THREE.Vector3[] = [];
+  for (const p of reach.props ?? []) {
+    const y = p.y ?? 0, yaw = p.yaw ?? 0, s = p.s ?? 1;
+    put(p.model, p.x, y, p.z, yaw, s);
+    if (p.model === 'ashBowl') small.push(new THREE.Vector3(p.x, y + 0.22, p.z));
+    if (p.lit && progress.get().burned.includes(p.lit)) { big.push(new THREE.Vector3(p.x, y + 1.2 * s, p.z)); glows.push({ x: p.x, y: y + 2.5 * s, z: p.z, w: 0.02 }); }
+    if (p.model === 'ashPole') put('ashStrip', p.x, y + 2.52 * s, p.z, yaw, s);
+    const w = GLOW_W[p.model];
+    if (w) glows.push({ x: p.x, y: y + 0.4, z: p.z, w });
+  }
+  const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), P = new THREE.Vector3(), S = new THREE.Vector3();
+  for (const [model, list] of by) {
+    const g = pieces.get(model); if (!g) continue;
+    const im = new THREE.InstancedMesh(g, piece, list.length);
+    list.forEach((o, i) => { Q.setFromAxisAngle(UP, o.yaw); M.compose(P.set(o.x, o.y, o.z), Q, S.setScalar(o.s)); im.setMatrixAt(i, M); });
+    im.castShadow = model !== 'ashStrip' && model !== 'ashBanyan'; im.receiveShadow = true; im.customDepthMaterial = DEPTH.inst;
+    im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere();
+    group.add(im);
   }
   for (const e of reach.entities) {
     if (e.kind === 'shrine') {
-      // a stone pier and a bowl on it
-      mesh(boxGeo(e.x - 0.35, e.x + 0.35, e.z - 0.35, e.z + 0.35, -0.2, 1.0), stone);
-      mesh(new THREE.CylinderGeometry(0.5, 0.3, 0.3, 12).translate(e.x, 1.15, e.z), stone);
+      const g = pieces.get('ashShrine');
+      if (g) {
+        const im = new THREE.Mesh(g, piece); im.position.set(e.x, 0, e.z); im.castShadow = im.receiveShadow = true; im.customDepthMaterial = DEPTH.still; group.add(im);
+      } else {
+        // a stone pier and a bowl on it
+        mesh(boxGeo(e.x - 0.35, e.x + 0.35, e.z - 0.35, e.z + 0.35, -0.2, 1.0), stone);
+        mesh(new THREE.CylinderGeometry(0.5, 0.3, 0.3, 12).translate(e.x, 1.15, e.z), stone);
+      }
       shrines.push({ x: e.x, y: 1.35, z: e.z });
+      glows.push({ x: e.x, y: 1.2, z: e.z, w: GLOW_W.ashShrine });
+      small.push(new THREE.Vector3(e.x, 1.05, e.z + 0.35));
+    } else if (e.kind === 'speak' && !e.id.startsWith('ins:')) {
+      // a stand-in for a person until they have a model: a cloaked cone and a head
+      const f = new THREE.Group();
+      const body = mesh(new THREE.ConeGeometry(0.45, 1.5, 10).translate(0, 0.75, 0), wood, f), head = mesh(new THREE.SphereGeometry(0.17, 10, 8).translate(0, 1.62, 0), stone, f);
+      void body; void head;
+      f.position.set(e.x, 0, e.z); group.add(f); people.set(e.id, f);
+    } else if (e.kind === 'pickup') {
+      const o = new THREE.Mesh(new THREE.SphereGeometry(0.13, 10, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 1.0, 0.3) }));
+      o.position.set(e.x, (e.minH ?? 0) + 0.35, e.z); group.add(o); pickups.set(e.id, o); geos.push(o.geometry); mats.push(o.material as THREE.Material);
+      glows.push({ x: e.x, y: o.position.y, z: e.z, w: 0.003 });
     } else if (e.kind === 'door') {
-      const leaf = mesh(boxGeo(e.x0, e.x1, e.z0, e.z1, 0, 2.4), wood);
-      leaf.name = 'door:' + e.id;
-      doors.set(e.id, leaf);
+      const gc = e.model ? pieces.get(e.model[0]) : undefined, go = e.model ? pieces.get(e.model[1]) : undefined;
+      if (gc && go) {
+        const at = new THREE.Vector3((e.x0 + e.x1) / 2, 0, (e.z0 + e.z1) / 2);
+        const a = new THREE.Mesh(gc, piece), b = new THREE.Mesh(go, piece);
+        for (const o of [a, b]) { o.position.copy(at); o.castShadow = o.receiveShadow = true; o.customDepthMaterial = DEPTH.still; group.add(o); }
+        a.name = 'door:' + e.id; b.visible = false;
+        doors.set(e.id, a); doorsOpen.set(e.id, b);
+      } else {
+        const leaf = mesh(boxGeo(e.x0, e.x1, e.z0, e.z1, 0, 2.4), wood);
+        leaf.name = 'door:' + e.id;
+        doors.set(e.id, leaf);
+      }
     }
   }
+  // fire: a small flame in each shrine and offering bowl, a great one on each lit pyre
+  if (small.length) group.add(makeFires(small, 2, 0.22, 0.06));
+  if (big.length) group.add(makeFires(big, 7, 1.7, 1.1), makeSmoke(big), makeEmbers(big, tier));
   return {
-    group, doors, shrines,
+    group, doors, doorsOpen, people, pickups, shrines, glows,
     dispose() {
+      group.traverse(o => { if ((o as THREE.InstancedMesh).isInstancedMesh) (o as THREE.InstancedMesh).dispose(); });
       for (const g of geos) g.dispose();
       for (const m of mats) m.dispose();
       group.clear();

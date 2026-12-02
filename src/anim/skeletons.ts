@@ -72,3 +72,22 @@ export const BENEATH: BoneDef[] = [...KING, ...([['2', 'chest', [0.34, 2.84, -0.
 })];
 
 export const boneIndex = (defs: BoneDef[]) => { const m: Record<string, number> = {}; defs.forEach((b, i) => { m[b.name] = i; }); return m; };
+
+/** The pyre-hound: a small quadruped on its own frame (metres; standing, facing +Z). Root at the hips. Only the hounds use it. */
+export const HOUND_FRAME: BoneDef[] = [
+  one('hips', null, [0, 0.62, 0]),
+  one('spine1', 'hips', [0, 0.64, 0.14]),
+  one('chest', 'spine1', [0, 0.66, 0.34]),
+  one('neck', 'chest', [0, 0.7, 0.5]),
+  one('head', 'neck', [0, 0.76, 0.62]),
+  one('jaw', 'head', [0, 0.7, 0.66]),
+  one('tail1', 'hips', [0, 0.66, -0.2]),
+  one('tail2', 'tail1', [0, 0.62, -0.4]),
+  one('tail3', 'tail2', [0, 0.58, -0.56]),
+  ...both('fUpper', 'chest', [0.09, 0.62, 0.34], true),
+  ...both('fLower', 'fUpper', [0.09, 0.34, 0.36]),
+  ...both('fPaw', 'fLower', [0.09, 0.04, 0.4]),
+  ...both('hUpper', 'hips', [0.1, 0.62, -0.16], true),
+  ...both('hLower', 'hUpper', [0.1, 0.34, -0.2]),
+  ...both('hPaw', 'hLower', [0.1, 0.04, -0.18]),
+];
