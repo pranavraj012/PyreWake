@@ -73,7 +73,7 @@ export class Encounter {
     const q = this.queue; this.queue = [];
     for (const p of q) if (p.a === 'lock' && !p.up) this.cycle();
     if (!this.target || this.target.dead || Math.hypot(this.target.x - m.x, this.target.z - m.z) > LOCK_RANGE) this.setTarget(this.candidates()[0] ?? null);
-    m.blockers = this.alive.map(f => ({ x: f.x, z: f.z, r: f.r }));
+    m.blockers = this.alive.filter(f => f.solid).map(f => ({ x: f.x, z: f.z, r: f.r }));
     m.step(dt, mx, mz, q.filter(p => p.a !== 'lock'));
     this.sync();
     if (!m.dead) this.heroBlows();
@@ -95,7 +95,7 @@ export class Encounter {
   private candidates(): Foe[] {
     const m = this.m;
     const score = (f: Foe) => { const d = Math.hypot(f.x - m.x, f.z - m.z); let a = Math.atan2(f.x - m.x, f.z - m.z) - m.yaw; a -= Math.round(a / 6.2832) * 6.2832; return d + (Math.abs(a) * 57.3 < 80 || d < 2.5 ? 0 : 6); };
-    return this.alive.filter(f => Math.hypot(f.x - m.x, f.z - m.z) <= LOCK_RANGE).sort((a, b) => score(a) - score(b));
+    return this.alive.filter(f => f.lockable && Math.hypot(f.x - m.x, f.z - m.z) <= LOCK_RANGE).sort((a, b) => score(a) - score(b));
   }
 
   /** The hero's swing windows against every foe in the arc: a cleave hits all of them, once each. */
@@ -106,6 +106,7 @@ export class Encounter {
       if (m.t < w[0] || m.t > w[1] + 0.02) return;
       const last = i === W.length - 1, p = (c.power ?? 1) * (last ? D.lastHit[c.name] ?? 1 : 1);
       for (const f of this.alive) {
+        if (!f.hittable) continue;
         const key = m.started + '/' + i + '/' + f.id; if (this.spent.has(key)) continue;
         const dx = f.x - m.x, dz = f.z - m.z, d = Math.hypot(dx, dz) - f.r;
         if (d > (c.reach ?? m.weapon.reach)) continue;
@@ -177,7 +178,7 @@ export class Encounter {
   }
   /** Foes pushing each other and the hero apart, so bodies do not stack. */
   private separate() {
-    const m = this.m, all = this.foes.filter(f => !f.dead), L = m.arena;
+    const m = this.m, all = this.foes.filter(f => !f.dead && f.solid), L = m.arena;
     for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) {
       const a = all[i], b = all[j], dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz), need = a.r + b.r;
       if (d < need && d > 1e-4) { const o = (need - d) / 2; a.x -= dx / d * o; a.z -= dz / d * o; b.x += dx / d * o; b.z += dz / d * o; }
