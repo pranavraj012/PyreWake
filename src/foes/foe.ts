@@ -68,6 +68,12 @@ export abstract class Foe {
   get attacking() { return this.attack !== null; }
   /** Dead, or staggered: the hero's blows land clean. */
   get helpless() { return this.dead || this.stunT > 0; }
+  /** Optional hooks, all true by default. Can the hero lock on to it now (a hanging one is out of sight until it drops). */
+  get lockable(): boolean { return true; }
+  /** Can the hero's blades reach it now. */
+  get hittable(): boolean { return true; }
+  /** Does its body hold back the hero and the other foes. */
+  get solid(): boolean { return true; }
   get strikes(): Strike[] { return this.attack?.strikes ?? []; }
 
   /** The next attack this kind wants to throw, or null. Called only when it is free to act and in reach. */
