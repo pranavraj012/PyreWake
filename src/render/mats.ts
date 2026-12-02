@@ -51,4 +51,11 @@ export const MATS: MatDef[] = [
   m(40, 5, 2.0, [0.012, 0.011, 0.011], { keep: 0.1, rough: 0.9, bump: 1.5, edge: 0.35, grime: 0.6, ember: 0 }),  // soot-black cloth
   m(41, 2, 1.6, [0.11, 0.085, 0.06], { keep: 0.25, rough: 0.88, bump: 1.5, edge: 0.45, grime: 1.1 }),   // dry cot timber
   m(42, 6, 1.4, [0.2, 0.06, 0.03], { keep: 0.1, rough: 0.26, roughTex: 0.3, metal: 1, bump: 0.3, edge: 0.9, grime: 0.3, ember: 1.6 }),   // the scythe's edge, kept red
+  // --- the Pyrekeeper
+  m(43, 5, 4.5, [0.007, 0.006, 0.006], { keep: 0.05, rough: 0.96, roughTex: 0.2, bump: 0.4, edge: 0, grime: 1.0 }),   // the shadow inside the hood (no rim light)
+  m(44, 4, 1, [0.6, 0.2, 0.04], { keep: 0, rough: 0.3, roughTex: 0, bump: 0, edge: 0, grime: 0 }),                       // ember eyes (emissive in the shader)
+  m(45, 6, 2.6, [0.1, 0.092, 0.085], { keep: 0.35, rough: 0.38, roughTex: 0.5, metal: 1, bump: 0.6, edge: 1.0, grime: 0.9 }), // burnished black iron: mask, buckles, clasps, rivets
+  m(46, 5, 5.5, [0.026, 0.024, 0.024], { keep: 0.2, rough: 0.93, bump: 1.7, edge: 0.22, grime: 0.75 }),             // the hood and cloak: worn black wool
+  m(47, 4, 3.4, [0.07, 0.042, 0.027], { keep: 0.3, rough: 0.42, roughTex: 0.55, bump: 1.1, edge: 0.95, grime: 0.85 }),  // hard leather, its edges rubbed pale
+  m(48, 5, 5.0, [0.115, 0.102, 0.088], { keep: 0.15, rough: 0.93, bump: 1.6, edge: 0.4, grime: 1.1 }),               // ash-stained linen wraps
 ];

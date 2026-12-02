@@ -1,7 +1,7 @@
 // The Pyrekeeper.
 import { HUMAN, boneIndex, ARM_DIR } from '../../src/anim/skeletons.ts';
 import { CLOTHS, clothWeights } from '../../src/anim/cloth.ts';
-import { Field, add, any, ball, belly, box, clamp, cone, curve, ell, fbm, lerp3, mix, mul, noise, ridged, smax, sstep, sub, tube, type V3 } from '../sdf.ts';
+import { Field, add, any, ball, belly, box, clamp, cone, cross, curve, dot, ell, fbm, lerp3, mix, mul, noise, norm, ridged, sstep, sub, tube, type Shape, type V3 } from '../sdf.ts';
 import { bakeAO, decimate, merge, meshField, type Baked, type Mesh } from '../mesher.ts';
 import { sheet } from '../sheet.ts';
 
@@ -36,7 +36,7 @@ function sdPoly(P: [number, number][], x: number, y: number) {
 
 /** The hood: a cloth shell standing off the skull, cut open at the face with a rolled hem, falling loose behind and onto the mantle. */
 function hood(F: (k: number, voxel: number, mat: number, tris: number) => Field) {
-  const h = F(0.02, 0.0034, 5, 6500); h.bone = b.head;
+  const h = F(0.02, 0.0034, 46, 6500); h.bone = b.head;
   // the outer volume: over the skull, the brim carried forward over the brow, the back falling loose from the crown, the sides and throat down to the shoulders
   h.put(ell([0, 1.7, -0.006], [0.102, 0.116, 0.124]));
   h.put(ell([0, 1.738, 0.066], [0.106, 0.066, 0.088], [-0.22, 0, 0]), { k: 0.05 });
@@ -97,47 +97,55 @@ function hood(F: (k: number, voxel: number, mat: number, tris: number) => Field)
     const d = keep * (0.02 * fold + 0.009 * ring - 0.012);
     return Math.min(d, mix(0.0025, 0.006, sstep(1.54, 1.6, y))) + 0.0025 * seam + 0.0012 * noise(x * 60, y * 60, z * 60);
   }, 0.022);
+  return h;
 }
 
 export async function player(): Promise<Mesh> {
   const parts: [Field, number, number, number][] = []; // field, voxel, mat, tris
   const F = (k: number, voxel: number, mat: number, tris: number) => { const f = new Field(k); parts.push([f, voxel, mat, tris]); return f; };
 
-  // ---- head: only the eye band is ever visible
-  const head = F(0.02, 0.0028, 0, 3600); head.bone = b.head;
+  // ---- head: no face to see, only the dark inside the hood, a brow shelf and two deep sockets
+  const head = F(0.02, 0.003, 43, 1600); head.bone = b.head;
   head.put(ell([0, 1.69, 0.0], [0.074, 0.098, 0.094])).put(ell([0, 1.64, 0.04], [0.058, 0.085, 0.06]), { k: 0.04 });
-  head.put(cone([-0.036, 1.69, 0.084], [0.036, 1.69, 0.084], 0.012, 0.012), { k: 0.018 });
-  head.put(cone([0, 1.684, 0.094], [0, 1.642, 0.118], 0.0085, 0.012), { k: 0.014 });
-  for (const [, s] of SIDES) {
-    head.put(ell([0.034 * s, 1.668, 0.098], [0.02, 0.014, 0.02]), { op: 'sub', k: 0.014 });
-    head.put(ell([0.046 * s, 1.645, 0.072], [0.024, 0.018, 0.02]), { k: 0.02 });
-    head.put(cone([0.018 * s, 1.683, 0.1], [0.052 * s, 1.687, 0.084], 0.0065, 0.004), { k: 0.008, mask: 1 });
-    const e: V3 = [0.032 * s, 1.667, 0.0795];
-    head.put(any((x, y, z) => { const r = Math.hypot(x - e[0], y - e[1], z - e[2]) - 0.0155; const slit = Math.hypot((x - e[0]) / 2.1, (y - e[1] + 0.0005) / 0.9) - 0.0056; return smax(r, -Math.max(slit, e[2] - z), 0.003); }, e, 0.017), { k: 0.004 });
-  }
+  head.put(cone([-0.046, 1.684, 0.082], [0.046, 1.684, 0.082], 0.012, 0.012), { k: 0.014 });
+  for (const [, s] of SIDES) head.put(ell([0.031 * s, 1.668, 0.094], [0.02, 0.011, 0.014], [0, 0, 0.3 * s]), { op: 'sub', k: 0.01 });
   head.put(cone([0, 1.6, 0.0], [0, 1.47, -0.02], 0.052, 0.06), { bone: b.neck });
-  head.displace((x, y, z) => 0.0012 * fbm(x * 60, y * 60, z * 60, 2), 0.002);
-  const eyes = F(0, 0.0018, 8, 700); eyes.bone = b.head;
-  for (const [, s] of SIDES) eyes.put(ball([0.032 * s, 1.667, 0.0795], 0.0138), { mask: s > 0 ? 1 : 0 });
+  // two embers set deep in the sockets, slanted down toward the nose
+  const eyes = F(0, 0.0011, 44, 500); eyes.bone = b.head;
+  for (const [, s] of SIDES) eyes.put(ell([0.029 * s, 1.667, 0.082], [0.0085, 0.0028, 0.004], [0, 0, 0.32 * s]), { mask: 1 });
 
-  // ---- face wrap and hood
-  const face = F(0.02, 0.0032, 2, 1800); face.bone = b.head;
-  face.put(ell([0, 1.625, 0.036], [0.068, 0.075, 0.072])).put(ell([0, 1.65, 0.0], [0.086, 0.06, 0.1])).put(cone([0, 1.645, 0.1], [0, 1.63, 0.116], 0.014, 0.017), { k: 0.025 });
-  face.put(cone([0, 1.57, 0.01], [0, 1.5, -0.01], 0.062, 0.074), { bone: b.neck });
-  face.put(any((x, y, z) => y - (1.652 - 0.14 * Math.max(0, z - 0.1) + 0.004 * noise(x * 40, 0, z * 40) - x * x * 1.2)), { op: 'int', k: 0.005 });
-  face.displace((x, y, z) => { const u = (y + 0.35 * Math.abs(x) + 0.1 * z) * 46 + noise(x * 18, y * 18, z * 18) * 0.7, f = u - Math.floor(u); return -0.0035 * Math.sin(f * Math.PI) - 0.002 * ridged(x * 30, y * 55, z * 30, 2) + 0.001; }, 0.008);
+  // ---- half-mask of black iron from the bridge of the nose to under the chin, riveted at the cheek, slotted to breathe
+  const mask = F(0.004, 0.0021, 45, 2400); mask.bone = b.head;
+  {
+    const form = new Field(0.04); form.put(ell([0, 1.69, 0.0], [0.074, 0.098, 0.094])).put(ell([0, 1.64, 0.04], [0.058, 0.085, 0.06]));
+    form.put(cone([0, 1.66, 0.09], [0, 1.632, 0.104], 0.01, 0.016), { k: 0.03 }); // the nose under the iron
+    mask.put(any((x, y, z) => {
+      const sh = Math.abs(form.raw(x, y, z, form.prims) - 0.009) - 0.0032;
+      const top = y - (1.657 - 0.34 * Math.abs(x) + 0.0 * x), bot = 1.566 - y + 0.25 * Math.max(0, -z), back = -0.012 - z;
+      return Math.max(sh, top, bot, back);
+    }, [0, 1.62, 0.04], 0.12));
+    for (const [, s] of SIDES) for (const [x, y] of [[0.055, 1.632], [0.058, 1.593]]) {
+      let z = 0.15; while (z > 0 && mask.raw(x * s, y, z, mask.prims) > 0) z -= 0.001;
+      mask.put(ball([x * s, y, z - 0.001], 0.0042), { k: 0.002 });
+    }
+    mask.displace((x, y, z) => {
+      const ax = Math.abs(x), keel = -0.0018 * sstep(0.006, 0.0015, ax) * sstep(0.02, 0.06, z);
+      const v = (y - 1.586) / 0.011, f = v - Math.floor(v), slot = v > 0 && v < 2 ? 0.0045 * sstep(0.28, 0.12, Math.abs(f - 0.5)) * sstep(0.01, 0.014, ax) * sstep(0.042, 0.036, ax) : 0;
+      return keel + slot + 0.0006 * noise(x * 90, y * 90, z * 90);
+    }, 0.005);
+  }
 
-  hood(F);
+  const hoodF = hood(F);
 
   // shoulder mantle
-  const mantle = F(0.03, 0.0045, 5, 3600); mantle.bone = b.chest;
+  const mantle = F(0.03, 0.0045, 46, 3600); mantle.bone = b.chest;
   mantle.put(ell([0, 1.425, -0.02], [0.205, 0.105, 0.14])).put(cone([0, 1.5, -0.02], [0, 1.4, -0.02], 0.1, 0.15), { k: 0.06 });
   for (const [S, s] of SIDES) mantle.put(ell(mir([0.18, 1.425, -0.015], s), [0.082, 0.085, 0.088]), { bone: b['upperArm.' + S], k: 0.05 }).put(ball(mir([0.11, 1.45, -0.01], s), 0.085), { bone: b['clav.' + S], k: 0.05 });
   mantle.put(any((x, y, z) => (1.345 + 0.022 * noise(x * 16, 2, z * 16) + 0.012 * noise(x * 50, 5, z * 50) + (z > 0 ? 0.03 : -0.03) - 0.05 * Math.abs(x) - y) * 0.8), { op: 'int', k: 0.006 });
   mantle.displace((x, y, z) => { const a = Math.atan2(x, z + 0.02), t = sstep(1.5, 1.38, y); return -0.011 * t * ridged(a * 3.2 + noise(x * 5, y * 5, z * 5) * 0.5, y * 2.2, 1, 2) + 0.007 * t + 0.0015 * noise(x * 60, y * 60, z * 60); }, 0.012);
 
   // ---- torso tunic, sleeves
-  const tunic = F(0.05, 0.005, 2, 5000); tunic.bone = b.chest;
+  const tunic = F(0.05, 0.005, 48, 5000); tunic.bone = b.chest;
   tunic.put(ell([0, 1.33, -0.005], [0.158, 0.17, 0.115])).put(ell([0, 1.2, -0.005], [0.136, 0.16, 0.1]), { bone: b.spine2 }).put(ell([0, 1.1, 0], [0.13, 0.13, 0.1]), { bone: b.spine1 }).put(ell([0, 0.98, -0.005], [0.158, 0.125, 0.12]), { bone: b.hips });
   for (const [S, s] of SIDES) {
     tunic.put(ell(mir([0.068, 1.36, 0.07], s), [0.08, 0.06, 0.04], [0.2, 0, 0]), { k: 0.05 }).put(ell(mir([0.09, 1.3, -0.07], s), [0.075, 0.12, 0.045]), { k: 0.05 });
@@ -156,12 +164,13 @@ export async function player(): Promise<Mesh> {
   }, 0.012);
 
   // ---- hardened leather cuirass over the wraps
-  const cui = F(0.02, 0.0046, 3, 5200); cui.bone = b.chest;
+  const cui = F(0.012, 0.0038, 47, 6000); cui.bone = b.chest;
   cui.put(ell([0, 1.3, -0.003], [0.163, 0.17, 0.124])).put(ell([0, 1.18, -0.003], [0.147, 0.15, 0.112]), { bone: b.spine2, k: 0.06 }).put(ell([0, 1.09, 0], [0.139, 0.1, 0.11]), { bone: b.spine1, k: 0.05 });
   for (const [, s] of SIDES) cui.put(ell(mir([0.064, 1.335, 0.076], s), [0.076, 0.062, 0.045], [0.2, 0, 0]), { k: 0.04 }).put(ell(mir([0.205, 1.4, -0.005], s), [0.09, 0.13, 0.1]), { op: 'sub', k: 0.02 });
   cui.put(any((x, y, z) => Math.max(y - (z > 0 ? 1.405 : 1.47) + 1.1 * x * x, 1.045 - y)), { op: 'int', k: 0.01 });
   cui.displace((x, y, z) => {
-    const v = (1.36 - y) / 0.062, f = v - Math.floor(v), lame = y < 1.25 ? 0.0055 * f - 0.002 : 0, seam = 0.004 * sstep(0.006, 0.002, Math.abs(x)) * (z > 0 ? 1 : 0);
+    // overlapping lames below the breast: each one swells to a hard lip that stands proud of the next
+    const v = (1.36 - y) / 0.062, f = v - Math.floor(v), lame = y < 1.25 ? 0.0045 - 0.008 * sstep(0, 1, f) ** 0.7 + 0.003 * sstep(0.93, 1, f) : 0, seam = 0.004 * sstep(0.006, 0.002, Math.abs(x)) * (z > 0 ? 1 : 0);
     const st = 0.0028 * sstep(0.55, 0.9, Math.cos(x * 260)) * sstep(0.12, 0.06, Math.abs(f - 0.8)) * (y < 1.25 ? 1 : 0);
     return lame + seam - st + 0.0022 * fbm(x * 26, y * 26, z * 26, 3);
   }, 0.011);
@@ -199,7 +208,7 @@ export async function player(): Promise<Mesh> {
   legs.displace((x, y, z) => { const t = sstep(0.6, 0.42, y); return -0.012 * ridged(x * 7, y * (9 + t * 9) + x * 5, z * 7, 2) * (0.6 + t) + 0.008 + 0.0015 * noise(x * 50, y * 50, z * 50); }, 0.014);
 
   // ---- shin wraps
-  const shins = F(0.02, 0.004, 2, 3200);
+  const shins = F(0.02, 0.004, 48, 3200);
   const sb = SIDES.map(([, s]) => bands(mir(at('shin.L'), s), mir(at('foot.L'), s), 0.026, -0.0036, 0.35));
   for (const [S, s] of SIDES) {
     const k = mir(at('shin.L'), s), f = mir(at('foot.L'), s); shins.bone = b['shin.' + S];
@@ -208,33 +217,112 @@ export async function player(): Promise<Mesh> {
   }
   shins.displace((x, y, z) => sb[x > 0 ? 0 : 1](x, y, z), 0.008);
 
-  // ---- leather: boots, belt, harness, knee straps, pouches
-  const lea = F(0.012, 0.0042, 3, 6500);
+  // ---- linen wraps from the elbow down the forearm, loose over the burnt skin
+  const wraps = F(0.01, 0.0036, 48, 2000);
+  for (const [S, s] of SIDES) {
+    const e = mir(at('foreArm.L'), s), d = mir(D, s), bd = bands(e, mir(at('hand.L'), s), 0.022, -0.0034, 0.4), q1 = s > 0 ? 0.085 : 0.075;
+    wraps.put(any((x, y, z) => {
+      const t = (x - e[0]) * d[0] + (y - e[1]) * d[1] + (z - e[2]) * d[2], r = Math.hypot(x - e[0] - d[0] * t, y - e[1] - d[1] * t, z - e[2] - d[2] * t);
+      const end = q1 + 0.008 * noise(x * 50, y * 50, z * 50);
+      return Math.max(r - (0.0415 - 0.06 * Math.max(0, t)), 0.01 - t, t - end) + bd(x, y, z);
+    }, add(e, mul(d, 0.05)), 0.09), { bone: b['foreArm.' + S] });
+  }
+
+  // ---- hard leather: boots, belts, harness, bracer, pouches. Flat-cut, with real thickness and square edges
+  const lea = F(0.004, 0.0034, 47, 7800);
+  const rbox = (a: number, c: number, e: number, r: number) => Math.hypot(Math.max(a + r, 0), Math.max(c + r, 0), Math.max(e + r, 0)) + Math.min(Math.max(a, c, e) + r, 0) - r;
+  /** A flat strap along a polyline lying on the body: `w` half-width across, `th` half-thickness along the outward normal, square-cut ends. */
+  const strapS = (ctrl: V3[], out: (p: V3) => V3, w: number, th: number, lift: number): Shape => {
+    const pts = ctrl.map(p => add(p, mul(out(p), lift))), n = pts.length - 1;
+    const segs = pts.slice(1).map((q, i) => { const a = pts[i], ab = sub(q, a), L = Math.hypot(...ab), t = mul(ab, 1 / L), o = out(lerp3(a, q, 0.5)), nn = norm(sub(o, mul(t, dot(o, t)))); return { a, t, L, nn, bb: cross(t, nn) }; });
+    let c: V3 = [0, 0, 0]; for (const p of pts) c = add(c, mul(p, 1 / pts.length));
+    return any((x, y, z) => {
+      let best = 1e9, d = 1e9;
+      segs.forEach((s, i) => {
+        const px = x - s.a[0], py = y - s.a[1], pz = z - s.a[2], u = px * s.t[0] + py * s.t[1] + pz * s.t[2], uc = clamp(u, 0, s.L);
+        const qx = px - s.t[0] * uc, qy = py - s.t[1] * uc, qz = pz - s.t[2] * uc, dd = qx * qx + qy * qy + qz * qz;
+        if (dd >= best) return; best = dd;
+        const along = i === 0 && u < 0 ? -u : i === n - 1 && u > s.L ? u - s.L : -1;
+        d = rbox(Math.abs(qx * s.nn[0] + qy * s.nn[1] + qz * s.nn[2]) - th, Math.abs(qx * s.bb[0] + qy * s.bb[1] + qz * s.bb[2]) - w, along, 0.0012);
+      });
+      return d;
+    }, c, Math.max(...pts.map(p => Math.hypot(...sub(p, c)))) + w + th);
+  };
+  /** A belt: a flat band round an ellipse, tilted down to one hip. */
+  const belt = (y0: number, rx: number, rz: number, tilt: number, w: number, th: number): Shape => any((x, y, z) => {
+    const k = Math.hypot(x / rx, z / rz), rad = (k - 1) * Math.min(rx, rz) * 1.08;
+    return rbox(Math.abs(rad) - th, Math.abs(y - y0 - tilt * x / rx) - w, -1, 0.0012);
+  }, [0, y0, 0], Math.max(rx, rz) + w + 0.02);
+  const torsoOut = (p: V3) => norm([p[0], 0, p[2] + 0.005]);
   for (const [S, s] of SIDES) {
     const f = mir(at('foot.L'), s), t = mir(at('toe.L'), s);
     lea.bone = b['foot.' + S];
+    // the boot: shaft with a turned-down cuff, a hard heel and a stacked sole that stands out from the upper
     lea.put(cone(add(f, [0, 0.11, 0]), add(f, [0, -0.02, 0]), 0.056, 0.044), { k: 0.03 }).put(ell(add(f, [0, -0.045, -0.025]), [0.037, 0.045, 0.048]), { k: 0.03 }).put(cone(add(f, [0.003 * s, -0.028, 0.02]), add(t, [0, 0.018, 0]), 0.042, 0.034), { k: 0.04 });
-    for (let i = 0; i < 3; i++) lea.put(cone(add(f, [-0.04 * s, 0.05 - i * 0.034, 0.02 + i * 0.02]), add(f, [0.046 * s, 0.056 - i * 0.034, 0.022 + i * 0.02]), 0.012, 0.012), { k: 0.004 });
+    lea.put(any((x, y, z) => { const r = Math.hypot(x - f[0], z - f[2] - 0.004); return rbox(Math.abs(r - 0.062) - 0.005, Math.abs(y - f[1] - 0.112) - 0.021, -1, 0.0015); }, add(f, [0, 0.112, 0]), 0.09), { k: 0.002 });
+    for (let i = 0; i < 2; i++) lea.put(strapS([add(f, [-0.05 * s, 0.045 - i * 0.04, 0.0 + i * 0.03]), add(f, [0, 0.048 - i * 0.04, 0.045 + i * 0.03]), add(f, [0.05 * s, 0.05 - i * 0.04, 0.002 + i * 0.03])], p => norm([p[0] - f[0], 0, p[2] - f[2] + 0.01]), 0.007, 0.0028, 0.004), { k: 0.002 });
     lea.bone = b['toe.' + S];
     lea.put(ell(add(t, [-0.002 * s, 0.006, 0.03]), [0.042, 0.033, 0.062]), { k: 0.03 });
     lea.bone = b['foot.' + S];
-    lea.put(box([f[0] + 0.004 * s, 0.012, 0.045], [0.041, 0.012, 0.135], 0.012), { k: 0.008 });
-    lea.bone = b['foreArm.' + S];
-    const e = mir(at('foreArm.L'), s), d = mir(D, s);
-    const wl = Math.hypot(...sub(mir(at('hand.L'), s), e)), ar = (q: number) => 0.036 - 0.016 * Math.min(1, q / wl) + 0.0045; for (const q of [0.05, 0.19]) lea.put(cone(add(e, mul(d, q)), add(e, mul(d, q + 0.02)), ar(q), ar(q + 0.02)), { k: 0.003 });
+    lea.put(box([f[0] + 0.004 * s, 0.012, 0.045], [0.046, 0.012, 0.14], 0.004), { k: 0.003 });
   }
-  const ring = (y: number, rx: number, rz: number, tilt: number, z = 0) => { const p: V3[] = []; for (let i = 0; i <= 28; i++) { const a = i / 28 * Math.PI * 2; p.push([Math.sin(a) * rx, y + tilt * Math.sin(a), z + Math.cos(a) * rz]); } return p; };
-  const strap = (pts: V3[], hh: number, th: number, bone: number) => { const s = tube(pts, () => th); lea.put(any((x, y, z) => { let m = 1e9; for (const o of [-1, -0.33, 0.33, 1]) m = Math.min(m, s[0](x, y + o * hh, z)); return m; }, s[1], s[2] + hh), { bone, k: 0.004 }); };
-  strap(ring(1.045, 0.142, 0.112, 0.004), 0.018, 0.011, b.hips); strap(ring(1.0, 0.157, 0.124, 0.022), 0.011, 0.01, b.hips);
-  // harness strap: right shoulder to left hip and round the back
-  const har = curve([[-0.11, 1.46, 0.07], [-0.06, 1.38, 0.118], [0.02, 1.26, 0.122], [0.09, 1.14, 0.106], [0.13, 1.06, 0.06]], 18), harB = curve([[-0.11, 1.46, -0.1], [-0.04, 1.34, -0.135], [0.05, 1.2, -0.125], [0.13, 1.06, -0.07]], 18);
-  har.slice(1).forEach((p, i) => lea.put(cone(har[i], p, 0.0145, 0.0145), { bone: p[1] > 1.27 ? b.chest : p[1] > 1.13 ? b.spine2 : b.spine1, k: 0.008 }));
-  harB.slice(1).forEach((p, i) => lea.put(cone(harB[i], p, 0.0145, 0.0145), { bone: p[1] > 1.27 ? b.chest : p[1] > 1.13 ? b.spine2 : b.spine1, k: 0.008 }));
-  lea.put(box([0.12, 0.965, 0.09], [0.034, 0.042, 0.022], 0.012, [0.1, 0.6, 0.08]), { bone: b.hips }).put(box([0.165, 0.955, 0.0], [0.02, 0.05, 0.036], 0.012, [0, 0, 0.1]), { bone: b.hips }).put(box([-0.1, 0.975, -0.11], [0.05, 0.036, 0.026], 0.014, [0, 0.4, 0]), { bone: b.hips });
+  // the bracer on the sword arm: a hard shell with rolled lips, laced on the inside
+  {
+    const e = mir(at('foreArm.L'), -1), d = mir(D, -1), wl = Math.hypot(...sub(mir(at('hand.L'), -1), e)), q0 = 0.075, q1 = 0.205;
+    lea.put(any((x, y, z) => {
+      const t = (x - e[0]) * d[0] + (y - e[1]) * d[1] + (z - e[2]) * d[2], r = Math.hypot(x - e[0] - d[0] * t, y - e[1] - d[1] * t, z - e[2] - d[2] * t);
+      const R = 0.036 - 0.016 * Math.min(1, t / wl) + 0.012, lip = 0.0022 * (sstep(q0 + 0.012, q0, t) + sstep(q1 - 0.012, q1, t));
+      return rbox(Math.abs(r - R - lip) - 0.0034 - lip, Math.abs(t - (q0 + q1) / 2) - (q1 - q0) / 2, -1, 0.0012);
+    }, add(e, mul(d, (q0 + q1) / 2)), 0.1), { bone: b['foreArm.R'] });
+  }
+  // two straps round each upper arm, cinching the sleeve wraps
+  for (const [S, s] of SIDES) {
+    const u = mir(at('upperArm.L'), s), e = mir(at('foreArm.L'), s), d = norm(sub(e, u)), L = Math.hypot(...sub(e, u));
+    for (const [q, R] of [[0.42, 0.064], [0.66, 0.058]]) lea.put(any((x, y, z) => {
+      const t = (x - u[0]) * d[0] + (y - u[1]) * d[1] + (z - u[2]) * d[2], r = Math.hypot(x - u[0] - d[0] * t, y - u[1] - d[1] * t, z - u[2] - d[2] * t);
+      return rbox(Math.abs(r - R) - 0.0042, Math.abs(t - q * L) - 0.0085, -1, 0.0012);
+    }, lerp3(u, e, q), 0.09), { bone: b['upperArm.' + S] });
+  }
+  // belts: a broad sword belt and a slung lower one
+  lea.put(belt(1.045, 0.146, 0.118, 0.004, 0.019, 0.0045), { bone: b.hips }).put(belt(0.998, 0.162, 0.13, 0.024, 0.012, 0.004), { bone: b.hips });
+  // baldric: right shoulder across to the left hip, and round the back
+  const har = curve([[-0.11, 1.46, 0.07], [-0.06, 1.38, 0.118], [0.02, 1.26, 0.122], [0.09, 1.14, 0.106], [0.13, 1.06, 0.06]], 24), harB = curve([[-0.11, 1.46, -0.1], [-0.04, 1.34, -0.135], [0.05, 1.2, -0.125], [0.13, 1.06, -0.07]], 24);
+  for (const [pts, lo, hi] of [[har, 1.27, 1.47], [har, 1.13, 1.27], [har, 0.9, 1.13], [harB, 1.27, 1.47], [harB, 1.13, 1.27], [harB, 0.9, 1.13]] as const) {
+    const seg = pts.filter(p => p[1] >= lo - 0.025 && p[1] <= hi + 0.025);
+    if (seg.length > 1) lea.put(strapS(seg, torsoOut, 0.016, 0.0035, 0.004), { bone: lo > 1.2 ? b.chest : lo > 1.1 ? b.spine2 : b.spine1, k: 0.002 });
+  }
+  lea.put(box([0.12, 0.965, 0.09], [0.034, 0.042, 0.022], 0.004, [0.1, 0.6, 0.08]), { bone: b.hips }).put(box([0.12, 0.995, 0.1], [0.037, 0.012, 0.025], 0.003, [0.1, 0.6, 0.08]), { bone: b.hips, k: 0.002 }).put(box([0.165, 0.955, 0.0], [0.02, 0.05, 0.036], 0.004, [0, 0, 0.1]), { bone: b.hips }).put(box([-0.1, 0.975, -0.11], [0.05, 0.036, 0.026], 0.005, [0, 0.4, 0]), { bone: b.hips });
   // satchel on the left hip with a strapped flap, and the pouch cord
-  lea.put(box([0.19, 0.935, 0.0], [0.04, 0.07, 0.07], 0.018, [0, 0.1, 0]), { bone: b.hips, k: 0.01 }).put(box([0.193, 0.985, 0.0], [0.044, 0.018, 0.075], 0.012, [0, 0.1, 0]), { bone: b.hips, k: 0.006 });
-  lea.put(box([0.232, 0.93, 0.03], [0.006, 0.045, 0.012], 0.003), { bone: b.hips });
-  lea.displace((x, y, z) => 0.0018 * fbm(x * 45, y * 45, z * 45, 3), 0.003);
+  lea.put(box([0.19, 0.935, 0.0], [0.04, 0.07, 0.07], 0.008, [0, 0.1, 0]), { bone: b.hips, k: 0.004 }).put(box([0.195, 0.982, 0.0], [0.046, 0.02, 0.077], 0.004, [0, 0.1, 0]), { bone: b.hips, k: 0.002 });
+  lea.put(box([0.236, 0.93, 0.03], [0.006, 0.045, 0.012], 0.002), { bone: b.hips });
+  // stitch grooves a little in from every edge would need the edge distance; a fine grain and a few scuffs instead
+  lea.displace((x, y, z) => 0.0011 * fbm(x * 45, y * 45, z * 45, 3) + 0.0009 * sstep(0.62, 0.8, ridged(x * 30, y * 30, z * 30, 2)), 0.0022);
+
+  // ---- burnished black iron: buckles, rings, clasps, rivets
+  const met = F(0.002, 0.0022, 45, 3200);
+  const onto = (fl: Field, x: number, y: number, z0: number, dz: number) => { let z = z0; for (let i = 0; i < 400 && fl.raw(x, y, z, fl.prims) > 0; i++) z += dz; return z; };
+  // square belt buckle with its tongue
+  {
+    const z = onto(lea, 0, 1.045, 0.25, -0.001) + 0.002;
+    met.put(any((x, y, zz) => Math.max(rbox(Math.abs(x) - 0.027, Math.abs(y - 1.045) - 0.025, Math.abs(zz - z) - 0.0035, 0.0012), -rbox(Math.abs(x) - 0.017, Math.abs(y - 1.045) - 0.015, -1, 0.001)), [0, 1.045, z], 0.045), { bone: b.hips });
+    met.put(box([0.004, 1.045, z + 0.002], [0.022, 0.0026, 0.0026], 0.001), { bone: b.hips });
+    for (const x of [-0.07, -0.11, 0.07, 0.11]) met.put(ball([x, 1.045, onto(lea, x, 1.045, 0.25, -0.001)], 0.0042), { bone: b.hips });
+  }
+  // the baldric's ring at the breast
+  met.put(any((x, y, z) => { const r = Math.hypot(x - 0.02, y - 1.262) - 0.021; return Math.hypot(r, z - 0.142) - 0.0045; }, [0.02, 1.262, 0.142], 0.03), { bone: b.spine2 });
+  // a wrist band and rivets on the bracer
+  {
+    const e = mir(at('foreArm.L'), -1), d = mir(D, -1), wl = Math.hypot(...sub(mir(at('hand.L'), -1), e));
+    met.put(any((x, y, z) => {
+      const t = (x - e[0]) * d[0] + (y - e[1]) * d[1] + (z - e[2]) * d[2], r = Math.hypot(x - e[0] - d[0] * t, y - e[1] - d[1] * t, z - e[2] - d[2] * t), R = 0.036 - 0.016 * Math.min(1, t / wl) + 0.0175;
+      return rbox(Math.abs(r - R) - 0.0028, Math.abs(t - 0.17) - 0.006, -1, 0.001);
+    }, add(e, mul(d, 0.17)), 0.08), { bone: b['foreArm.R'] });
+  }
+
+  // ---- the cloak clasps: two iron bosses on the mantle, a bar between
+  const clasp: V3[] = SIDES.map(([, s]) => { const x = 0.072 * s, y = 1.405; return [x, y, onto(mantle, x, y, 0.3, -0.001) + 0.004] as V3; });
+  for (const c of clasp) met.put(any((x, y, z) => { const r = Math.hypot(x - c[0], y - c[1]); return rbox(r - 0.017, Math.abs(z - c[2]) - 0.0045 + 0.004 * sstep(0.008, 0.017, r), -1, 0.0015); }, c, 0.03), { bone: b.chest });
+  met.put(cone(add(clasp[0], [0, 0, 0.003]), add(clasp[1], [0, 0, 0.003]), 0.0042, 0.0042), { bone: b.chest });
   const cord = F(0.004, 0.0034, 11, 1500); cord.bone = b.hips;
   for (const [x0, z0, y1, wob] of [[0.07, 0.128, 0.82, 0.01], [0.105, 0.112, 0.78, -0.012], [-0.12, 0.1, 0.84, 0.01]] as const) {
     const cp = curve([[x0, 1.0, z0], [x0 + wob, 0.93, z0 + 0.016], [x0 + wob * 1.6, (1.0 + y1) / 2 - 0.02, z0 + 0.02], [x0 + wob * 0.6, y1, z0 + 0.014]], 14);
@@ -258,9 +346,6 @@ export async function player(): Promise<Mesh> {
     const y0 = 0.985 - i * 0.052;
     iron.put(any((x, y, z) => { const a = Math.atan2(-x, z + 0.005), r = Math.hypot(x, z + 0.005), R = 0.153 + i * 0.011 + (y0 - y) * 0.12; return Math.max(Math.abs(r - R) - 0.0085, Math.abs(y - y0) - 0.034, Math.abs(a - 1.45) * 0.15 - 0.105) * 0.85; }, [-0.15, y0, 0], 0.2), { bone: i < 2 ? b.hips : b['thigh.R'] });
   }
-  // disc buckle and harness ring
-  iron.put(any((x, y, z) => { const r = Math.hypot(x - 0.0, y - 1.044), zz = z - 0.121; return Math.max(r - 0.036, Math.abs(zz) - 0.007) - 0.003 + 0.004 * Math.cos(r * 420) * (r < 0.032 ? 1 : 0) * 0.5; }, [0, 1.044, 0.121], 0.045), { bone: b.hips });
-  iron.put(any((x, y, z) => { const r = Math.hypot(x - 0.02, y - 1.262) - 0.022; return Math.hypot(r, z - 0.137) - 0.005; }, [0.02, 1.262, 0.137], 0.03), { bone: b.spine2 });
   for (const [S, s] of SIDES) { const k = mir(at('shin.L'), s); iron.put(any((x, y, z) => { const q = Math.hypot((x - k[0]) * 1.1, (y - k[1]) * 0.85, z - k[2]); return Math.max(Math.abs(q - 0.077) - 0.0045, k[2] + 0.032 - z); }, k, 0.09), { bone: b['shin.' + S] }); }
   iron.displace((x, y, z) => {
     let p = 0;
@@ -282,7 +367,16 @@ export async function player(): Promise<Mesh> {
   const baked: Baked[] = [];
   for (const [f, voxel, mat] of parts) baked.push(meshField(f, { voxel, mat, soft: 0.018, smoothSkin: Math.round(0.03 / voxel) }));
   const samples = baked.map(q => q.sample), out: Mesh[] = [];
-  for (let i = 0; i < baked.length; i++) { bakeAO(baked[i].mesh, samples, 0.16); out.push(await decimate(baked[i].mesh, parts[i][3])); }
+  for (let i = 0; i < baked.length; i++) {
+    const m = baked[i].mesh; bakeAO(m, samples, 0.16);
+    // the inside of the hood takes no light: every face turned toward the head is darkened, deepest behind the brim
+    if (parts[i][0] === hoodF) for (let v = 0; v < m.pos.length / 3; v++) {
+      const p: V3 = [m.pos[v * 3], m.pos[v * 3 + 1], m.pos[v * 3 + 2]], n: V3 = [m.nrm[v * 3], m.nrm[v * 3 + 1], m.nrm[v * 3 + 2]];
+      const inward = dot(n, norm(sub([0, 1.672, -0.01], p))), deep = sstep(0.16, 0.08, p[2]) * sstep(1.5, 1.56, p[1]);
+      m.col[v * 4] *= 1 - 0.94 * sstep(0.05, 0.5, inward) * (0.35 + 0.65 * deep);
+    }
+    out.push(await decimate(m, parts[i][3]));
+  }
 
   // ---- cloth sheets: tabard front/back and sash tails (simulated at runtime later)
   for (const c of CLOTHS) {
