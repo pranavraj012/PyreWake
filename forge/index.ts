@@ -60,6 +60,22 @@ const JOBS: Record<string, () => Promise<Mesh>> = {
   dial: async () => (await import('./models/house.ts')).dial(),
   bowl: async () => (await import('./models/house.ts')).bowl(),
   beam: async () => (await import('./models/house.ts')).beam(),
+  // region 1, the Ashfields (module F)
+  ashPyre0: async () => (await import('./models/world/ashfields.ts')).coldPyre(0),
+  ashPyre1: async () => (await import('./models/world/ashfields.ts')).coldPyre(1),
+  ashPyre2: async () => (await import('./models/world/ashfields.ts')).coldPyre(2),
+  ashBanyan: async () => (await import('./models/world/ashfields.ts')).greatBanyan(),
+  ashArch0: async () => (await import('./models/world/ashfields.ts')).banyanArch(0),
+  ashArch1: async () => (await import('./models/world/ashfields.ts')).banyanArch(1),
+  ashGrave0: async () => (await import('./models/world/ashfields.ts')).grave(0),
+  ashGrave1: async () => (await import('./models/world/ashfields.ts')).grave(1),
+  ashEarth: async () => (await import('./models/world/ashfields.ts')).earthHeap(),
+  ashBowl: async () => (await import('./models/world/ashfields.ts')).offeringBowl(),
+  ashPole: async () => (await import('./models/world/ashfields.ts')).clothPole(),
+  ashStrip: async () => (await import('./models/world/ashfields.ts')).clothStrip(),
+  ashShrine: async () => (await import('./models/world/ashfields.ts')).ashShrine(),
+  ashGateClosed: async () => (await import('./models/world/ashfields.ts')).rootGateClosed(),
+  ashGateOpen: async () => (await import('./models/world/ashfields.ts')).rootGateOpen(),
 };
 const CHAR = ['player', 'king', 'beneath', 'ferryman', 'ferryman2', 'sister', 'pall'];
 
@@ -67,7 +83,9 @@ const OUT = 'public/baked';
 fs.mkdirSync(OUT, { recursive: true });
 if (process.argv[2] === '--one') {
   const n = process.argv[3], t = Date.now(), m = await JOBS[n](), s = packMesh(m, `${OUT}/${n}.bin`);
-  packMesh(await decimate(m, Math.round(m.idx.length / 3 * (CHAR.includes(n) ? 0.29 : n.startsWith('block') ? 0.36 : 0.45))), `${OUT}/${n}.lo.bin`);
+  // a model may build its own distance LOD (`lo`): leaf tufts and thin roots do not survive the decimator
+  const own = (m as Mesh & { lo?: Mesh }).lo;
+  packMesh(own ?? await decimate(m, Math.round(m.idx.length / 3 * (CHAR.includes(n) ? 0.29 : n.startsWith('block') ? 0.36 : 0.45))), `${OUT}/${n}.lo.bin`);
   // afterimages and shadow stand-ins
   const xs = CHAR.includes(n) ? 4500 : (n.startsWith('pillar') || n.startsWith('hcol')) && !n.endsWith('Bits') ? 260 : n === 'stele' ? 160 : n === 'boat' ? 300 : n === 'cot' ? 200 : n === 'arcade' ? 1100 : n === 'dial' ? 1500 : 0; if (xs) packMesh(await decimate(m, xs), `${OUT}/${n}.xs.bin`);
   console.log(`${n.padEnd(9)} ${String(s.tris).padStart(6)} tris  ${String(s.kb).padStart(5)} KB  ${((Date.now() - t) / 1000).toFixed(1)}s`);

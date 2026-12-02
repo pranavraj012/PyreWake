@@ -58,4 +58,7 @@ export const MATS: MatDef[] = [
   m(46, 5, 5.5, [0.026, 0.024, 0.024], { keep: 0.2, rough: 0.93, bump: 1.7, edge: 0.22, grime: 0.75 }),             // the hood and cloak: worn black wool
   m(47, 4, 3.4, [0.07, 0.042, 0.027], { keep: 0.3, rough: 0.42, roughTex: 0.55, bump: 1.1, edge: 0.95, grime: 0.85 }),  // hard leather, its edges rubbed pale
   m(48, 5, 5.0, [0.115, 0.102, 0.088], { keep: 0.15, rough: 0.93, bump: 1.6, edge: 0.4, grime: 1.1 }),               // ash-stained linen wraps
+  // --- the Ashfields
+  m(49, 2, 1.3, [0.25, 0.238, 0.222], { keep: 0.2, rough: 0.92, bump: 2.0, edge: 0.6, grime: 1.15 }),              // dead banyan wood, bleached ash-grey
+  m(50, 3, 1.7, [0.052, 0.06, 0.04], { keep: 0.3, rough: 0.7, roughTex: 0.5, bump: 1.4, edge: 0.55, grime: 1.0 }),  // banyan leaves, dark and dusted with ash
 ];
