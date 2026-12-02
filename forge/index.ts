@@ -60,6 +60,22 @@ const JOBS: Record<string, () => Promise<Mesh>> = {
   dial: async () => (await import('./models/house.ts')).dial(),
   bowl: async () => (await import('./models/house.ts')).bowl(),
   beam: async () => (await import('./models/house.ts')).beam(),
+  // region 1, the Ashfields (module F)
+  ashPyre0: async () => (await import('./models/world/ashfields.ts')).coldPyre(0),
+  ashPyre1: async () => (await import('./models/world/ashfields.ts')).coldPyre(1),
+  ashPyre2: async () => (await import('./models/world/ashfields.ts')).coldPyre(2),
+  ashBanyan: async () => (await import('./models/world/ashfields.ts')).greatBanyan(),
+  ashArch0: async () => (await import('./models/world/ashfields.ts')).banyanArch(0),
+  ashArch1: async () => (await import('./models/world/ashfields.ts')).banyanArch(1),
+  ashGrave0: async () => (await import('./models/world/ashfields.ts')).grave(0),
+  ashGrave1: async () => (await import('./models/world/ashfields.ts')).grave(1),
+  ashEarth: async () => (await import('./models/world/ashfields.ts')).earthHeap(),
+  ashBowl: async () => (await import('./models/world/ashfields.ts')).offeringBowl(),
+  ashPole: async () => (await import('./models/world/ashfields.ts')).clothPole(),
+  ashStrip: async () => (await import('./models/world/ashfields.ts')).clothStrip(),
+  ashShrine: async () => (await import('./models/world/ashfields.ts')).ashShrine(),
+  ashGateClosed: async () => (await import('./models/world/ashfields.ts')).rootGateClosed(),
+  ashGateOpen: async () => (await import('./models/world/ashfields.ts')).rootGateOpen(),
 };
 const CHAR = ['player', 'king', 'beneath', 'ferryman', 'ferryman2', 'sister', 'pall'];
 
