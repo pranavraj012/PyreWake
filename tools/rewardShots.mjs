@@ -18,6 +18,7 @@ const TIMES = {
   rope: [0.0, 0.2, 0.4, 0.6, 0.8, 1.0, 1.2, 1.35, 1.5, 1.7, 1.9, 2.2, 2.6, 3.0, 3.4, 3.7],
   ride: [0.0, 0.4, 0.8, 1.0, 1.15, 1.3, 1.45, 1.75, 1.95, 2.2, 2.4, 2.7, 3.0, 3.3, 3.6, 3.78],
 }[kind];
+if (process.env.STEP) { const st = +process.env.STEP, n = []; for (let t = 0; t < 3.4; t += st) n.push(+t.toFixed(2)); const c = { lantern: 1.26, chain: 1.51 }[kind]; if (c) n.push(c); n.sort((a, b) => a - b); TIMES.splice(0, TIMES.length, ...n); }
 const LEN = { lantern: 3.4, chain: 3.4, rope: 3.7, ride: 3.8 }[kind];
 const PORT = 5240;
 const srv = await createServer({ server: { port: PORT }, logLevel: 'error' }); await srv.listen();
@@ -30,6 +31,8 @@ await p.clock.install();
 // the river is boss 2; the King's rewards are the default page
 const url = kind === 'lantern' || kind === 'chain' ? `http://localhost:${PORT}/?boss=2&tier=${phone ? 'phone' : 'high'}&nointro&round2${phone ? '&touch' : ''}` : `http://localhost:${PORT}/?tier=${phone ? 'phone' : 'high'}&nointro${phone ? '&touch' : ''}`;
 await p.goto(url);
+// stop the fake clock flowing by itself: from here only run() moves time, so a frame is taken at the exact scene time
+await p.clock.pauseAt(await p.evaluate(() => Date.now() + 1500));
 /** Runs the game's own loop for `ms` of page time (the loop is driven by the fake clock). */
 const run = ms => p.clock.runFor(ms);
 for (let i = 0; i < 400 && !(await p.evaluate(() => document.body.classList.contains('ready') && (window.__frames ?? 0) > 5)); i++) await run(50);
@@ -53,7 +56,7 @@ void setup;
 // the offer settles (its press shows after ~0.9 s), then the hero presses the attack key
 await run(1200);
 const shown = await p.evaluate(() => ({ reward: __king.reward, on: __p ? true : false }));
-await p.keyboard.down('KeyJ'); await run(32); await p.keyboard.up('KeyJ'); await run(16);
+await p.keyboard.down('KeyJ'); await run(process.env.STEP ? 17 : 32); await p.keyboard.up('KeyJ'); await run(process.env.STEP ? 1 : 16);
 let st = await p.evaluate(() => ({ staging: __king.staging, rite: __king.rite, stage: __king.stage, bossHp: __f.bossHp }));
 if (!st.staging) console.log('WARNING: the press did not start the scene', JSON.stringify(shown), JSON.stringify(st));
 const hp0 = st.bossHp;
@@ -80,7 +83,7 @@ const end = await p.evaluate(() => ({ m: [__m.x, __m.y, __m.z], arena: __m.arena
 console.log(JSON.stringify({ kind, variant, hp0, contactStage: hit, end, errors: errs.slice(0, 5) }));
 // the contact sheet: 4 x 4, each frame labelled with its scene time
 {
-  const files = rows.map(r => path.join(OUT, r.file)), W = phone ? 422 : 480, H = phone ? 195 : 300, comp = [];
+  const files = rows.map(r => path.join(OUT, r.file)), W = phone ? 422 : 480, H = phone ? 195 : 300, ROWS = Math.ceil(files.length / 4), comp = [];
   for (let i = 0; i < files.length; i++) {
     comp.push({ input: await sharp(files[i]).resize(W, H).toBuffer(), left: (i % 4) * W, top: Math.floor(i / 4) * H });
     comp.push({ input: Buffer.from(`<svg width="${W}" height="22"><text x="4" y="16" font-size="15" fill="#ff0">${i + 1}  t=${rows[i].stage}</text></svg>`), left: (i % 4) * W, top: Math.floor(i / 4) * H });

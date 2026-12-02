@@ -10,6 +10,19 @@ import { KHANDA } from '../../weapons/khanda.ts';
 import type { Clip } from '../../anim/pose.ts';
 import type { RiverView } from './riverView.ts';
 
+// ---------------------------------------------------------------- camera helpers (the scenes run snap: every move is an eased function of the scene's clock, and a cut is a real cut)
+/** The look point (x, z) and distance that frame some ground points (x, z pairs) along an axis so the widest of them fits a lens of `fov` and `aspect`. */
+function fit(pts: number[], ax: number, az: number, aspect: number, fov: number) {
+  let lo = Infinity, hi = -Infinity, cx = 0, cz = 0; const n = pts.length / 2;
+  for (let i = 0; i < n; i++) { const x = pts[i * 2], z = pts[i * 2 + 1], p = x * ax + z * az; lo = Math.min(lo, p); hi = Math.max(hi, p); cx += x / n; cz += z / n; }
+  const half = Math.tan(fov * Math.PI / 360) * aspect, mid = (lo + hi) / 2, c0 = cx * ax + cz * az;
+  return { cx: cx + ax * (mid - c0), cz: cz + az * (mid - c0), dist: Math.min(15, Math.max(6.5, ((hi - lo) / 2 + 2.2) / half)) };
+}
+/** Puts the camera on the side vector (sx, sz) of the focus, turned `a` radians back along the line (-ax, -az) but never across it. Returns the fov. */
+function orbit(eye: THREE.Vector3, at: THREE.Vector3, F: THREE.Vector3, sx: number, sz: number, ax: number, az: number, a: number, dist: number, y: number, fov: number) {
+  const c = Math.cos(a), s = Math.sin(a); eye.set(F.x + (sx * c - ax * s) * dist, y, F.z + (sz * c - az * s) * dist); at.copy(F); return fov;
+}
+
 // ---------------------------------------------------------------- the Ferryman's lantern
 /** The scene's numbers. He kneels and swings his pole out so the lamp hangs ahead of him at a height a leap can reach; the hero leaps, cuts it down, springs back and lands braced. */
 const LEAP = { from: 0.8, apex: 1.15, peak: 1.5, gap: 1.25, back: 1.3, off: 1.0, brace: 0.7, lampY: 2.8, bear: 0.62, swing: 0.45 };
@@ -47,20 +60,27 @@ export function lanternSpec(sim: River, m: Motor, kit: RiverRewardKit, run: Rewa
   const H = LANTERN.hit, geo = run.props.lantern, P = V(), F = V(), B = V();
   return {
     frame: (t, eye, at) => {
-      if (!geo.ready) geo.init(sim, m); const lp = geo.lamp(sim, kit, t), hp = geo.hero(t, P), k = E(0.2, H, t), r = E(H, 2.2, t);
-      // the camera stands on the hero's side of the line from the Ferryman to the lamp, side-on, so the sweep of the pole, the leap and the cut are all in profile
-      const sx = -geo.A.z, sz = geo.A.x, sg = geo.side;
-      B.set(sim.x, 1.4, sim.z);
-      // the focus: the Ferryman and the lamp, then the hero and the lamp, then the hero and the Ferryman
-      F.set((B.x + lp.x) / 2, 2.1, (B.z + lp.z) / 2); const cx = (hp.x + lp.x) / 2, cz = (hp.z + lp.z) / 2, cy = (hp.y + 1.2 + lp.y) / 2;
-      F.x += (cx - F.x) * k; F.z += (cz - F.z) * k; F.y += (cy - F.y) * k;
-      F.x += ((sim.x + hp.x + lp.x) / 3 - F.x) * r; F.z += ((sim.z + hp.z + lp.z) / 3 - F.z) * r; F.y += (1.7 - F.y) * r;
-      const dist = 8.2 - 3.4 * k + 3.2 * r, fov = 46 - 6 * k + 9 * r;
-      eye.set(F.x + sx * sg * dist + geo.A.x * -0.8, 1.8 + 0.5 * k - 0.4 * r, F.z + sz * sg * dist + geo.A.z * -0.8); at.copy(F); return fov;
+      if (!geo.ready) geo.init(sim, m); const lp = geo.lamp(sim, kit, t), hp = geo.hero(t, P);
+      // One side of the line from the Ferryman to the lamp for the whole scene: the line is the pole's bearing, so it never turns with the swing, and the camera never crosses it.
+      const ax = geo.bx, az = geo.bz, sx = -az * geo.side, sz = ax * geo.side, Lf = B.set(sim.x + ax * 5.6, LEAP.lampY, sim.z + az * 5.6);
+      if (t < H) {
+        // 1 establish: the Ferryman, the lamp on his pole and the hero in one wide frame (WHAT and WHERE). 2 push in on the lamp, the target, the hero at the edge of the frame.
+        // 3 follow the hero's leap and ease toward the lamp, so the cut to the contact lands where the eye already is.
+        const wide = fit([sim.x, sim.z, geo.start.x, geo.start.z, Lf.x, Lf.z], ax, az, 1.6, 46), u = E(0.45, 0.95, t), w = E(0.95, H - 0.05, t);
+        F.set(wide.cx, 1.9, wide.cz);
+        F.x += ((lp.x * 0.7 + hp.x * 0.3) - F.x) * u; F.z += ((lp.z * 0.7 + hp.z * 0.3) - F.z) * u; F.y += ((lp.y * 0.7 + 0.4) - F.y) * u;
+        F.x += ((lp.x + hp.x) / 2 - F.x) * w; F.z += ((lp.z + hp.z) / 2 - F.z) * w; F.y += ((lp.y + hp.y + 1.2) / 2 - F.y) * w;
+        return orbit(eye, at, F, sx, sz, ax, az, 0, wide.dist + (6.6 - wide.dist) * u + (5.4 - 6.6) * w, 1.7 + 0.3 * u, 46 - 5 * u - 3 * w);
+      }
+      // the hard cut at the contact: tight and low on the lamp, turned a little toward the hero's side of it; then an eased pull back to see him land and the Ferryman reel
+      const r = E(H + 0.12, H + 0.95, t), a0 = 0.35 * (1 - r);
+      F.set(lp.x + (hp.x - lp.x) * 0.4 * (1 - r), lp.y - 0.6, lp.z + (hp.z - lp.z) * 0.4 * (1 - r));
+      F.x += ((sim.x + hp.x) / 2 - F.x) * r; F.z += ((sim.z + hp.z) / 2 - F.z) * r; F.y += (1.2 - F.y) * r;
+      return orbit(eye, at, F, sx, sz, ax, az, a0, 3.8 + 4.4 * r, 1.6 - 0.1 * r, 36 + 8 * r);
     },
     hero: (t, o) => { if (!geo.ready) geo.init(sim, m); const hp = geo.hero(t, P); o.set(hp.x - m.x, hp.y, hp.z - m.z); run.last.copy(o); },
     rate: t => run.rate(t, H, performance.now()),
-    letterbox: true,
+    letterbox: true, snap: true,
     cues: [{ t: LEAP.from, name: 'leap' }, { t: H, name: 'shatter' }, { t: LEAP_END, name: 'land' }],
   };
 }
@@ -111,12 +131,21 @@ export function chainSpec(sim: River, m: Motor, kit: RiverRewardKit, run: Reward
   const ready = () => { if (!geo.ready) geo.init(sim, m, handAt()); };
   return {
     frame: (t, eye, at) => {
-      ready(); handAt(); const B = geo.cut(Hh), hp = geo.hero(t, P), k = E(0.3, H, t), r = E(H, H + 0.5, t), cs = geo.side;
-      // the camera stands on the hero's side, low and square to the chain, so the leap, the blade and the chain are all in profile
-      F.set((B.x + hp.x) / 2, 1.0, (B.z + hp.z) / 2); F.x += (B.x - F.x) * k; F.z += (B.z - F.z) * k; F.y += (0.9 - F.y) * k;
+      ready(); handAt(); const B = geo.cut(Hh), hp = geo.hero(t, P), cs = geo.side;
+      // One side of the chain for the whole scene (the camera never crosses it), low and square to it: the anchor on one side of the frame, the Ferryman's hand on the other, the hero's run in profile.
+      const dx = Hh.x - geo.A.x, dz = Hh.z - geo.A.z, dl = Math.hypot(dx, dz) || 1, ax = dx / dl, az = dz / dl, sx = geo.perp.x * cs, sz = geo.perp.z * cs;
+      if (t < H) {
+        // 1 establish: the whole chain, the Ferryman and the hero in one frame. 2 an eased push toward the cut as the hero runs, tracking him: the cut is where the eye is already going.
+        const wide = fit([geo.A.x, geo.A.z, Hh.x, Hh.z, geo.start.x, geo.start.z], ax, az, 1.6, 46), u = E(0.4, H - 0.05, t);
+        F.set(wide.cx, 1.0, wide.cz);
+        F.x += ((B.x + hp.x) / 2 - F.x) * u; F.z += ((B.z + hp.z) / 2 - F.z) * u; F.y += (0.95 - F.y) * u;
+        return orbit(eye, at, F, sx, sz, ax, az, 0, wide.dist + (5.2 - wide.dist) * u, 1.5 - 0.3 * u, 46 - 5 * u);
+      }
+      // the hard cut at the contact: tight and low on the cut link, a little toward the hero's side along the chain; then an eased pull back to the halves whipping away and the Ferryman reeling
+      const r = E(H + 0.3, H + 1.3, t), a0 = 0.38 * (1 - r);
+      F.set(B.x + (hp.x - B.x) * 0.3 * (1 - r), 0.95, B.z + (hp.z - B.z) * 0.3 * (1 - r));
       F.x += ((B.x + hp.x + Hh.x) / 3 - F.x) * r; F.z += ((B.z + hp.z + Hh.z) / 3 - F.z) * r; F.y += (1.1 - F.y) * r;
-      const dist = 7.6 - 2.2 * k + 1.6 * r, fov = 46 - 4 * k + 6 * r;
-      eye.set(F.x + geo.perp.x * cs * dist, 1.15 + 0.5 * r, F.z + geo.perp.z * cs * dist); at.copy(F); return fov;
+      return orbit(eye, at, F, sx, sz, ax, az, a0, 3.6 + 4.2 * r, 1.0 + 0.4 * r, 36 + 10 * r);
     },
     hero: (t, o) => { ready(); const hp = geo.hero(t, P); o.set(hp.x - m.x, hp.y, hp.z - m.z); run.last.copy(o); },
     rate: t => run.rate(t, H, performance.now()),
