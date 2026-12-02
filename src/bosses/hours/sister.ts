@@ -24,7 +24,7 @@ export interface Out { e: string; x?: number; z?: number; n?: number }
 /** A linen arm lying on the floor where it struck: it can be cut while it lies there. */
 export interface Laid { x: number; z: number; yaw: number; len: number; t: number; arm: number }
 /** The Weight of Hours, once she has you: lifted to her face, hurled up, slammed down. When it lands, and what it costs. */
-export const GRIP = { throw: 2.4, top: 3.15, impact: 3.5, len: 4.6, dmg: 46 };
+export const GRIP = { throw: 2.4, top: 3.15, impact: 3.5, len: 4.55, dmg: 46 };
 const ease = (a: number, b: number, t: number) => { const u = Math.max(0, Math.min(1, (t - a) / (b - a))); return u * u * (3 - 2 * u); };
 /** How high she holds the hero at her clock t (the view draws him there, the page puts the camera on him). */
 export function gripLift(t: number) { if (t < GRIP.throw) return 2.1 * ease(0, 0.6, t) + 0.12 * Math.sin(t * 5) * ease(0.6, 1, t); if (t < GRIP.top) return 2.1 + 5.6 * (1 - (1 - (t - GRIP.throw) / (GRIP.top - GRIP.throw)) ** 2); if (t < GRIP.impact) return 7.7 * (1 - ((t - GRIP.top) / (GRIP.impact - GRIP.top)) ** 2); return 0; }

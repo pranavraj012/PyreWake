@@ -139,7 +139,8 @@ function wireHours(k: WireKit<HoursParts>): Wired {
         staged = 'climb';
         moment.start(climb);
       }
-      if (staged === 'climb' && sim.mode !== 'pierced') {
+      // the hurl ends with her clip, so it must not wait on the sim's 'released' cue (it never came: the clip ended the grip first)
+      if ((staged === 'hurl' && sim.mode !== 'grip') || (staged === 'climb' && sim.mode !== 'pierced')) {
         moment.stop();
         staged = null;
         follow.snap(m, sim);
