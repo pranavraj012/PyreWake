@@ -1,6 +1,7 @@
 // What the river's mechanics look like: the chain and anchor, lanterns, coins, the tide, the ring of arms, the dead, and the wake.
 import * as THREE from 'three';
-import { hookY, type River } from './river.ts';
+import { DRAG_BEATS, hookY, type River } from './river.ts';
+import { dragEye } from './dragShot.ts';
 import { LEVEL } from '../../render/water.ts';
 import { FOG } from '../../render/surface.ts';
 
@@ -51,9 +52,12 @@ void main(){ if (hh < .02) discard; float foam = smoothstep(.55, 1.05, hh) * (.5
       else if (m === 'dragDeep' || m === 'haulIn') { if (m === 'haulIn' && s.mt > 0.6 && s.mt < 1.8) { const L = ch ? ch : { x: s.x + Math.sin(s.yaw) * 10, z: s.z + Math.cos(s.yaw) * 10 }, u = sst(1.45, 1.75, s.mt); a.set(L.x, 0.12, L.z).lerp(hand, u); end = a; } else if (holding) { end = a.copy(hand).add(V(0, -0.5, 0)); slack = 0.9; } }
       else if (holding) { end = a.copy(hand).add(V(0, -0.5, 0)); slack = 0.9; }
     }
-    this.anchor.visible = !!end; if (end) { this.anchorAt.copy(end); this.anchor.position.copy(end); const d = end.clone().sub(hand); this.anchorQ.setFromUnitVectors(V(0, -1, 0), d.lengthSq() > 0.01 ? d.normalize() : V(0, -1, 0)); this.anchor.quaternion.copy(this.anchorQ); this.anchor.position.addScaledVector(V(0, 1, 0), 0); }
+    // first person in the drag: nothing of the chain or the hook is drawn within a metre of the lens (it would be macro links, not a chain)
+    let eyeP: THREE.Vector3 | null = null; if (s.held === 'drag' && s.stage >= DRAG_BEATS.fp) { eyeP = V(); dragEye(s.stage, player.x, player.z, s.x, s.z, eyeP, V()); }
+    if (end && s.held === 'drag') { const tw = [2.3, 3.0].reduce((q, b) => q + (s.stage > b ? Math.exp(-(s.stage - b) * 7) * Math.sin((s.stage - b) * 40) : 0), 0); slack += 0.22 * tw; }
+    this.anchor.visible = !!end && !(eyeP && eyeP.distanceTo(end) < 1.1); if (end) { this.anchorAt.copy(end); this.anchor.position.copy(end); const d = end.clone().sub(hand); this.anchorQ.setFromUnitVectors(V(0, -1, 0), d.lengthSq() > 0.01 ? d.normalize() : V(0, -1, 0)); this.anchor.quaternion.copy(this.anchorQ); this.anchor.position.addScaledVector(V(0, 1, 0), 0); }
     const n = end ? Math.min(72, Math.max(3, Math.round(end.distanceTo(hand) / 0.17))) : 0; this.links.count = n;
-    if (end) for (let i = 0; i < n; i++) { const u = i / Math.max(1, n - 1), p = hand.clone().lerp(end, u); p.y -= Math.sin(u * Math.PI) * slack * (1 + aim * 0) + 0.0; const d = end.clone().sub(hand).normalize(); this.put(this.links, i, p, Math.atan2(d.x, d.z) + (i & 1 ? Math.PI / 2 : 0), 1, 1, 1, (i & 1) ? Math.PI / 2 : 0, 0); }
+    if (end) { let c = 0; for (let i = 0; i < n; i++) { const u = i / Math.max(1, n - 1), p = hand.clone().lerp(end, u); p.y -= Math.sin(u * Math.PI) * slack * (1 + aim * 0) + 0.0; if (eyeP && p.distanceTo(eyeP) < 1.1) continue; const d = end.clone().sub(hand).normalize(); this.put(this.links, c++, p, Math.atan2(d.x, d.z) + (i & 1 ? Math.PI / 2 : 0), 1, 1, 1, (i & 1) ? Math.PI / 2 : 0, 0); } this.links.count = c; }
     // --- the lanterns: three, one real
     this.lanternLit = false; for (let i = 0; i < 4; i++) { this.lanterns[i].visible = this.glows[i].visible = false; }
     s.lanterns.forEach((l, i) => { const o = this.lanterns[i + 1 > 3 ? 3 : i], g = this.glows[i + 1 > 3 ? 3 : i], k = l.gone > 0 ? Math.max(0, 1 - l.gone * 2.4) : sst(0, 0.7, l.t); o.visible = g.visible = k > 0.01; o.position.set(l.x, LEVEL + 1.15 + Math.sin(t * 1.4 + i * 2) * 0.07, l.z); g.position.copy(o.position); g.position.y += 0.05; o.scale.setScalar(1.1 * k); g.scale.setScalar((l.real ? 2.6 : 2.2) * k * (0.9 + 0.1 * Math.sin(t * 9 + i))); if (l.real && water && Math.floor(t * 2.2) !== Math.floor((t - dt) * 2.2)) water.ripple(l.x, l.z, 0.9, t); this.lanternLit = this.lanternLit || k > 0.1; });

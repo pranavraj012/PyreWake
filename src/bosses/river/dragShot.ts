@@ -16,6 +16,22 @@ export function dragWater(stage: number) { return E(DRAG_BEATS.fp + 0.25, DRAG.d
 /** Under the surface (the bubbles, the green wash). */
 export function dragUnder(stage: number) { return E(DRAG.dmg - 0.2, DRAG.dmg + 0.3, stage) * (1 - E(DRAG.heave, DRAG.heave + 0.7, stage)); }
 
+/** The hero's own eye from the cut (stage `fp`) to the end, and where it looks; returns the field of view. The hero is at (hx, hz), the boss at (bx, bz). */
+export function dragEye(t: number, hx: number, hz: number, bx: number, bz: number, eye: { set(x: number, y: number, z: number): unknown }, at: { set(x: number, y: number, z: number): unknown }) {
+  const dx = bx - hx, dz = bz - hz, d = Math.hypot(dx, dz) || 1, ux = dx / d, uz = dz / d, sx = -uz, sz = ux;
+  const fall = E(DRAG_BEATS.fp, DRAG.dmg - 0.05, t), down = fall * fall, rise = E(DRAG.heave, DRAG.heave + 1.1, t), up = 1 - (1 - rise) * (1 - rise), held = down * (1 - up);
+  const bob = 0.012 * Math.sin(t * 6.1) * held, sway = 0.07 * Math.sin(t * 1.4) * held;
+  // the eye is never at the hook: from the cut it stands a little back and to one side, so the chain is a line running away from it to his hand, never links at the lens.
+  // It falls to the bed lying farther back, creeps back through the hold (with one tug toward him), and is carried well back as he is heaved up, so the end is him looming over a level view.
+  const lean = E(DRAG_BEATS.fp, DRAG_BEATS.fp + 0.2, t), drift = E(DRAG.dmg, DRAG.heave, t) * held, tug = 0.3 * Math.sin(Math.PI * E(2.45, 2.95, t)) * held;
+  const back = (0.55 * lean + 0.3 * held + 0.35 * drift - tug) * (1 - up) + 1.4 * up, aside = 0.6 * lean * (1 - up) + sway;
+  eye.set(hx - ux * back + sx * aside, EYE - (EYE - BED) * held + bob, hz - uz * back + sz * aside);
+  // the look: at the man; as he drops it goes up to him against the surface; as he rises, back to level, his head and shoulders above the horizon
+  const lookY = 1.35 + 1.15 * held + 0.95 * up * (1 - held);
+  at.set(bx + sx * 0.3 * Math.sin(t * 1.1) * held, lookY, bz + sz * 0.3 * Math.sin(t * 1.1) * held);
+  return 68 + 18 * held - 6 * up + 4 * drift;
+}
+
 /** The drag's shot on the boss's clock. */
 export function dragSpec(sim: River, m: Motor): MomentSpec {
   const first = (t: number) => t >= DRAG_BEATS.fp;
@@ -31,17 +47,7 @@ export function dragSpec(sim: River, m: Motor): MomentSpec {
         at.set(hx + ux * mid * 0.8, 1.55 + 0.1 * k, hz + uz * mid * 0.8);
         return 50 - 4 * k;
       }
-      const fall = E(DRAG_BEATS.fp, DRAG.dmg - 0.05, t), down = fall * fall, rise = E(DRAG.heave, DRAG.heave + 1.1, t), up = 1 - (1 - rise) * (1 - rise), held = down * (1 - up);
-      const bob = 0.012 * Math.sin(t * 6.1) * held, sway = 0.07 * Math.sin(t * 1.4) * held;
-      // the eye: his head falls from standing to the bed, a little back as he goes over, and rises again as he is heaved
-      // (down on the bed he lies a little back and to one side, so the chain runs up past him to the man, not across the lens)
-      const drift = E(DRAG.dmg, DRAG.heave, t) * held; // the long hold: he sinks away from the man a little, the view creeping wider
-      const back = (0.8 + 0.35 * drift) * held, aside = 0.55 * held + sway, lunge = 0.35 * E(DRAG_BEATS.fp, DRAG_BEATS.fp + 0.5, t) * (1 - fall);
-      eye.set(hx + ux * (lunge - back) + sx * aside, EYE - (EYE - BED) * held + bob, hz + uz * (lunge - back) + sz * aside);
-      // the look: along the chain at the hook and the hand; as he drops it goes up to the boat and the man above him; as he rises, back down to level
-      const lookY = 1.35 + 1.15 * held + 0.55 * up * (1 - held);
-      at.set(bx + sx * 0.3 * Math.sin(t * 1.1) * held, lookY, bz + sz * 0.3 * Math.sin(t * 1.1) * held);
-      return 68 + 18 * held - 2 * up + 4 * drift;
+      return dragEye(t, hx, hz, bx, bz, eye, at);
     },
     // the drop throws the view over on its side, then it settles into a slow, sick roll under the water
     roll: t => {

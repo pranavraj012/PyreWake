@@ -87,12 +87,15 @@ function wireRiver(k: WireKit<RiverParts>): Wired {
   let heroHid = false;
   const showHero = (on: boolean) => { pv.group.visible = on; pv.eye.mesh.visible = on; pv.blade.mesh.visible = on; };
   /** The water on the lens: it climbs the glass from below with a bright edge, then it is all of the view, a green dark with light from above. */
+  // bubbles rising past the lens while he is under: a fixed set that loops from the bottom of the frame to the top at their own speeds
+  const bubbles = Array.from({ length: 22 }, (_, i) => { const b = document.createElement('i'), r = (i * 0.618) % 1, s = 4 + ((i * 7) % 11) * 1.6; b.style.cssText = `position:absolute;border-radius:50%;width:${s}px;height:${s}px;border:1px solid rgba(190,240,225,0.65);background:radial-gradient(circle at 35% 30%,rgba(230,255,245,0.5),rgba(150,220,200,0.08));opacity:0;pointer-events:none`; under.appendChild(b); return { b, x: 6 + r * 88, sp: 0.16 + ((i * 5) % 7) * 0.05, ph: (i * 0.37) % 1, wob: 1 + (i % 4) }; });
   const paintWater = (w: number, u: number, t: number) => {
+    for (const q of bubbles) { if (u < 0.05) { q.b.style.opacity = '0'; continue; } const y = 1 - ((t * q.sp + q.ph) % 1); q.b.style.opacity = String(Math.min(1, u) * (0.4 + 0.6 * Math.sin(Math.PI * y))); q.b.style.left = `${(q.x + Math.sin(t * q.wob + q.ph * 9) * 1.5).toFixed(1)}%`; q.b.style.top = `${(y * 100).toFixed(1)}%`; }
     if (w <= 0.002) { under.style.opacity = '0'; return; }
-    const edge = w * 118 + 2 * Math.sin(t * 5) * (1 - u), deep = 'rgba(6,34,28,0.66)', mid = 'rgba(26,86,70,0.34)', lip = 'rgba(150,215,190,0.5)';
+    const edge = w * 118 + 2 * Math.sin(t * 5) * (1 - u), deep = 'rgba(4,28,24,0.7)', mid = 'rgba(30,96,78,0.12)', lip = 'rgba(150,215,190,0.5)';
     under.style.opacity = '1';
     // the light of the surface overhead, drifting; a dark vignette closes in at the edges while he is under
-    under.style.background = `radial-gradient(ellipse at 50% 50%, rgba(0,0,0,0) 40%, rgba(2,14,12,${(0.55 * u).toFixed(2)}) 100%), radial-gradient(ellipse at ${(50 + 12 * Math.sin(t * 0.9)).toFixed(0)}% -10%, rgba(140,215,190,${(0.45 * u).toFixed(2)}), rgba(0,0,0,0) 65%), linear-gradient(to top, ${deep} 0%, ${mid} ${Math.max(0, edge - 6).toFixed(1)}%, ${lip} ${edge.toFixed(1)}%, rgba(0,0,0,0) ${(edge + 1.6).toFixed(1)}%)`;
+    under.style.background = `radial-gradient(ellipse at 50% 50%, rgba(0,0,0,0) 40%, rgba(2,14,12,${(0.6 * u).toFixed(2)}) 100%), radial-gradient(ellipse 85% 70% at ${(50 + 12 * Math.sin(t * 0.9)).toFixed(0)}% -8%, rgba(170,235,210,${(0.4 * u).toFixed(2)}), rgba(0,0,0,0) 100%), linear-gradient(to top, ${deep} 0%, ${mid} ${Math.max(0, edge - 6).toFixed(1)}%, ${lip} ${edge.toFixed(1)}%, rgba(0,0,0,0) ${(edge + 1.6).toFixed(1)}%)`;
   };
   const kOffer = new Offer(moment, offerSpec(m, () => ({ x: sim.x, y: 2.2, z: sim.z })), (r, secs) => qte.show('attack', RIVER_PRESS[r as 'chain' | 'lantern'], secs, input.lastDevice));
   const rd = new RiverDirector(dir, fight, ghats, v1, v2, post, hud);
