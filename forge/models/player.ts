@@ -21,6 +21,84 @@ function bands(a: V3, c: V3, pitch: number, depth: number, slant: number) {
   };
 }
 
+/** Signed distance to a closed 2D polygon, negative inside. */
+function sdPoly(P: [number, number][], x: number, y: number) {
+  let d = Infinity, s = 1;
+  for (let i = 0, j = P.length - 1; i < P.length; j = i++) {
+    const [ax, ay] = P[j], [bx, by] = P[i], ex = bx - ax, ey = by - ay, wx = x - ax, wy = y - ay;
+    const t = clamp((wx * ex + wy * ey) / (ex * ex + ey * ey)), dx = wx - ex * t, dy = wy - ey * t;
+    d = Math.min(d, dx * dx + dy * dy);
+    const c1 = y >= ay, c2 = y < by, c3 = ex * wy > ey * wx;
+    if ((c1 && c2 && c3) || (!c1 && !c2 && !c3)) s = -s;
+  }
+  return s * Math.sqrt(d);
+}
+
+/** The hood: a cloth shell standing off the skull, cut open at the face with a rolled hem, falling loose behind and onto the mantle. */
+function hood(F: (k: number, voxel: number, mat: number, tris: number) => Field) {
+  const h = F(0.02, 0.0034, 5, 6500); h.bone = b.head;
+  // the outer volume: over the skull, the brim carried forward over the brow, the back falling loose from the crown, the sides and throat down to the shoulders
+  h.put(ell([0, 1.7, -0.006], [0.102, 0.116, 0.124]));
+  h.put(ell([0, 1.738, 0.066], [0.106, 0.066, 0.088], [-0.22, 0, 0]), { k: 0.05 });
+  h.put(cone([0, 1.765, -0.07], [0, 1.775, -0.14], 0.056, 0.03), { k: 0.07 });
+  h.put(ell([0, 1.55, -0.145], [0.1, 0.18, 0.04], [0.3, 0, 0]), { k: 0.04, bone: b.neck });
+  for (const [, s] of SIDES) h.put(cone([0.098 * s, 1.655, 0.03], [0.128 * s, 1.5, -0.025], 0.036, 0.058), { k: 0.05, bone: b.neck });
+  h.put(cone([0, 1.585, 0.0], [0, 1.48, -0.022], 0.104, 0.142), { k: 0.045, bone: b.neck });
+  h.put(cone([0, 1.5, -0.02], [0, 1.465, -0.03], 0.118, 0.128), { k: 0, bone: b.chest }); // inside the cowl: only ties the hem to the chest
+  // the hem: dipping to a soft point between the shoulder blades and a shallow V at the breast, uneven with the folds
+  h.put(any((x, y, z) => { const c = z / (Math.hypot(x, z) || 1); return 1.468 - 0.07 * sstep(-0.35, -1, c) ** 1.5 - 0.022 * sstep(0.5, 1, c) + 0.012 * noise(x * 14, 3, z * 14) + 0.007 * Math.sin(Math.atan2(x, z) * 7) - y; }), { op: 'int', k: 0.004, bone: b.chest });
+  // hollow it round the head and neck
+  h.put(ell([0, 1.688, 0.006], [0.09, 0.115, 0.117]), { op: 'sub', k: 0.02 });
+  h.put(cone([0, 1.6, 0.0], [0, 1.44, -0.02], 0.074, 0.09), { op: 'sub', k: 0.02, bone: b.neck });
+  // the lower drape is a thin layer lying on the mantle, its hem open underneath
+  const outer = h.prims.slice(0, 7);
+  h.put(any((x, y, z) => Math.max(h.raw(x, y, z, outer) + 0.016, y - 1.545)), { op: 'sub', k: 0.02, bone: b.chest });
+  // the face opening: an arched oval, a little pointed at the brow
+  const N = 44, open: [number, number][] = [];
+  for (let i = 0; i < N; i++) {
+    const t = i / N * Math.PI * 2, c = Math.cos(t), s = Math.sin(t);
+    open.push([0.097 * s * (1 - 0.24 * Math.max(0, c) ** 2) * (c < 0 ? 1 - 0.22 * c * c : 1), 1.662 + (c > 0 ? 0.084 : 0.106) * c]);
+  }
+  // the hem rolls round the opening, sitting on the front of the cloth wherever the cut meets it
+  const rim: V3[] = open.map(([x, y]) => {
+    let z = 0.32; while (z > -0.05 && h.raw(x, y, z, h.prims) > 0) z -= 0.0015;
+    const l = Math.hypot(x, y - 1.662) || 1;
+    return [x + x / l * 0.004, y + (y - 1.662) / l * 0.004, z - 0.008] as V3;
+  });
+  rim.push(rim[0]);
+  h.put(any((x, y, z) => Math.max(sdPoly(open, x, y), -z), [0, 1.66, 0.1], 0.2), { op: 'sub', k: 0.008 });
+  h.put(tube(rim, t => 0.0125 + 0.0025 * Math.sin(t * Math.PI * 10) + 0.003 * Math.max(0, Math.cos(t * Math.PI * 2 + Math.PI)) ** 4), { k: 0.012 });
+  // big slack folds laid on the cloth: from each temple back and down to the nape, and from the crown point down the back
+  const C: V3 = [0, 1.69, -0.01], onCloth = (d: V3): V3 => {
+    const l = Math.hypot(...d), u = d.map(v => v / l) as V3; let inside = false;
+    for (let t = 0; t < 0.3; t += 0.001) { const p = add(C, mul(u, t)); if (h.raw(p[0], p[1], p[2], h.prims) < 0) inside = true; else if (inside) return add(C, mul(u, t - 0.006)); }
+    return add(C, mul(u, 0.12));
+  };
+  const fold = (ds: V3[], r: number) => h.put(tube(curve(ds.map(onCloth), 16), t => r * Math.sin(Math.PI * (0.08 + 0.84 * t)) ** 0.7), { k: 0.022 });
+  for (const [, s] of SIDES) {
+    fold([[0.62 * s, 0.62, 0.42], [0.9 * s, 0.35, -0.05], [0.8 * s, -0.05, -0.55], [0.5 * s, -0.55, -0.75]], 0.012);
+    fold([[0.75 * s, 0.1, 0.62], [0.95 * s, -0.25, 0.25], [0.85 * s, -0.7, -0.1]], 0.01);
+    fold([[0.12 * s, 0.75, -0.62], [0.32 * s, 0.25, -0.95], [0.38 * s, -0.3, -0.92], [0.3 * s, -0.75, -0.7]], 0.0115);
+  }
+  fold([[-0.03, 0.55, -0.85], [0.02, 0.0, -1], [-0.04, -0.6, -0.85]], 0.009);
+  h.displace((x, y, z) => {
+    // the hem stays smooth
+    const keep = z > -0.03 ? Math.max(sstep(0.006, 0.04, sdPoly(open, x, y)), sstep(0.03, -0.03, z)) : 1;
+    // folds hang from the crown: taut on top, deepening down the back and sides, a sharp crease and a round ridge
+    const a = Math.atan2(x, -z - 0.03), fall = sstep(1.85, 1.68, y);
+    const u = a * 3.6 + 1.3 * noise(x * 7, y * 3, z * 7) + Math.sign(a) * (1.74 - y) * 5;
+    const fold = (1 - Math.abs(Math.sin(u))) ** 2 * fall * (0.55 + 0.45 * noise(a * 2, y * 9, 1));
+    // the cloth gathers in soft sagging rings under the chin
+    const w = (y - 1.1 * x * x - 0.2 * z * z) * 58 + 1.4 * noise(x * 10, y * 6, z * 10);
+    const ring = (1 - Math.abs(Math.sin(w))) ** 2 * sstep(1.6, 1.52, y) * sstep(-0.3, 0.5, z / (Math.hypot(x, z) || 1));
+    // a sewn seam from brow to nape: a groove with the stitched ridge in it
+    const ax = Math.abs(x), seam = (sstep(0.009, 0.004, ax) - 1.6 * sstep(0.0035, 0.0, ax)) * sstep(1.58, 1.66, y) * sstep(0.13, 0.09, z);
+    // creases cut in only as far as the cloth is thick; the rest of the fold stands out as a ridge
+    const d = keep * (0.02 * fold + 0.009 * ring - 0.012);
+    return Math.min(d, mix(0.0025, 0.006, sstep(1.54, 1.6, y))) + 0.0025 * seam + 0.0012 * noise(x * 60, y * 60, z * 60);
+  }, 0.022);
+}
+
 export async function player(): Promise<Mesh> {
   const parts: [Field, number, number, number][] = []; // field, voxel, mat, tris
   const F = (k: number, voxel: number, mat: number, tris: number) => { const f = new Field(k); parts.push([f, voxel, mat, tris]); return f; };
@@ -49,22 +127,7 @@ export async function player(): Promise<Mesh> {
   face.put(any((x, y, z) => y - (1.652 - 0.14 * Math.max(0, z - 0.1) + 0.004 * noise(x * 40, 0, z * 40) - x * x * 1.2)), { op: 'int', k: 0.005 });
   face.displace((x, y, z) => { const u = (y + 0.35 * Math.abs(x) + 0.1 * z) * 46 + noise(x * 18, y * 18, z * 18) * 0.7, f = u - Math.floor(u); return -0.0035 * Math.sin(f * Math.PI) - 0.002 * ridged(x * 30, y * 55, z * 30, 2) + 0.001; }, 0.008);
 
-  const hood = F(0.03, 0.0042, 5, 3800); hood.bone = b.head;
-  hood.put(ell([0, 1.69, 0.0], [0.118, 0.137, 0.14])).put(ell([0, 1.66, -0.08], [0.08, 0.1, 0.085]), { k: 0.05 }).put(ell([0, 1.765, 0.06], [0.078, 0.052, 0.085]), { k: 0.05 });
-  hood.put(cone([0, 1.62, -0.03], [0, 1.52, -0.025], 0.098, 0.105), { k: 0.05, bone: b.neck });
-  // cowl rolls around the neck
-  for (let i = 0; i < 4; i++) {
-    const y = 1.545 - i * 0.027, r = 0.092 + i * 0.02, pts: V3[] = [];
-    for (let j = 0; j <= 20; j++) { const a = j / 20 * Math.PI * 2; pts.push([Math.sin(a) * r * 1.08, y + Math.cos(a) * -0.022 - 0.012 * Math.sin(a * 2 + i * 2) + 0.008 * Math.sin(a * 3 + i), -0.02 + Math.cos(a) * r * 0.98]); }
-    hood.put(tube(pts, t => 0.021 + 0.006 * Math.sin(t * 12 + i * 2)), { k: 0.022, bone: i < 2 ? b.neck : b.chest });
-  }
-  hood.put(ell([0, 1.665, 0.012], [0.086, 0.108, 0.116]), { op: 'sub', k: 0.016 });
-  hood.put(ell([0, 1.64, 0.165], [0.07, 0.098, 0.1]), { op: 'sub', k: 0.03 });
-  // stiff peaked brim over the eyes, a crown point that droops behind, a heavy cowl fold at each cheek
-  hood.put(ell([0, 1.742, 0.098], [0.09, 0.022, 0.062], [-0.3, 0, 0]), { k: 0.035 });
-  hood.put(cone([0, 1.77, -0.02], [0, 1.74, -0.17], 0.06, 0.022), { k: 0.06 });
-  for (const [, s] of SIDES) hood.put(cone([0.108 * s, 1.68, 0.04], [0.098 * s, 1.55, 0.07], 0.03, 0.04), { k: 0.04 });
-  hood.displace((x, y, z) => { const a = Math.atan2(x, z + 0.01); return -0.012 * ridged(a * 1.7, y * 6 + Math.abs(a) * 1.4, 3, 2) - 0.004 * ridged(a * 4, y * 14, 5, 2) + 0.008 + 0.002 * noise(x * 50, y * 50, z * 50); }, 0.014);
+  hood(F);
 
   // shoulder mantle
   const mantle = F(0.03, 0.0045, 5, 3600); mantle.bone = b.chest;
