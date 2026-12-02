@@ -1,8 +1,8 @@
 // One action map fed by keyboard/mouse, gamepad and touch.
 import { settings } from '../core/settings.ts';
 import { actionOn, padFor } from './bindings.ts';
-export type Action = 'attack' | 'dodge' | 'jump' | 'guard' | 'skill1' | 'skill2' | 'ultimate' | 'heal' | 'pause';
-export const ACTIONS: Action[] = ['attack', 'dodge', 'jump', 'guard', 'skill1', 'skill2', 'ultimate', 'heal', 'pause'];
+export type Action = 'attack' | 'dodge' | 'jump' | 'guard' | 'skill1' | 'skill2' | 'ultimate' | 'heal' | 'pause' | 'interact';
+export const ACTIONS: Action[] = ['attack', 'dodge', 'jump', 'guard', 'skill1', 'skill2', 'ultimate', 'heal', 'pause', 'interact'];
 
 export class Input {
   move = { x: 0, y: 0 };
