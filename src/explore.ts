@@ -1,49 +1,90 @@
-// The world page: ?region=<name> (src/main.ts boots it). A region is walked with the hero and the same motor a fight uses, no referee.
-// Reaches stream in and out (at most two in memory); the shrines rest and save; the one button interacts; a hole is a fall.
+// The world page: ?region=<name> (src/main.ts boots it). A region is walked with the hero and the same motor a fight uses. Reaches stream in and
+// out (at most two in memory); shrines rest and save; the one button interacts (rest, open, take, speak); lesser foes wake as the hero comes near
+// and fight him through the crowd referee (src/combat/encounter.ts); a boss gate hands over to that boss's page and the page brings him back.
 import * as THREE from 'three';
 import type { Ctx } from './core/boot.ts';
 import { attachSaves, type Saves } from './game/save.ts';
-import { progress, type Progress } from './game/progress.ts';
-import { loadTextures, type TexSet } from './render/assets.ts';
-import { FOG, SHARED } from './render/surface.ts';
+import { progress, die, recoverKauri, type Progress } from './game/progress.ts';
+import { loadGeo, loadTextures, type TexSet } from './render/assets.ts';
+import { FOG, SHARED, surface, type SurfOpt } from './render/surface.ts';
+import { makeAsh } from './render/ambient.ts';
 import { startLoop } from './core/loop.ts';
+import { sound } from './audio/sound.ts';
+import { D } from './combat/difficulty.ts';
+import { BOSSES } from './bosses/index.ts';
 import { makeHero, type Hero } from './world/hero.ts';
 import { buildReach, type ReachView } from './world/reachView.ts';
 import { groundAt, solids } from './world/ground.ts';
 import { stepHero, type Place } from './world/walk.ts';
-import { targetAt, press, isDoorOpen } from './world/interact.ts';
-import { Streamer, exitAt } from './world/travel.ts';
+import { targetAt, press, isDoorOpen, here as thereIs, takenFlag } from './world/interact.ts';
+import { Streamer } from './world/travel.ts';
 import { freshVitals, restAt, drink, respawn, fall, type Vitals } from './world/shrine.ts';
 import { ExploreCam } from './world/exploreCam.ts';
 import { Panel } from './world/panel.ts';
+import { Moods } from './world/mood.ts';
+import { Spawns, type Spawn } from './world/spawns.ts';
+import { freeLohar, loharFreed, sendLoharToHub } from './world/lohar.ts';
 import { TEST_REGION } from './world/regions/test.ts';
+import { ASHFIELDS } from './world/regions/ashfields.ts';
+import { HUB } from './world/regions/hub.ts';
+import { INSCRIPTIONS, NOTES } from './world/regions/ashfieldsScript.ts';
 import type { Region, Reach } from './world/reach.ts';
+import { Mourner, Hound, HangingOne } from './foes/ashfields/index.ts';
+import { HangingView, HoundView, MournerView, type FoeView, type MatFactory } from './foes/ashfields/views.ts';
+import { Talk } from './ui/talk.ts';
+import { Shop } from './ui/meta/shop.ts';
+import { Smith } from './ui/meta/upgrade.ts';
+import { Kauri } from './ui/meta/kauri.ts';
+import { padNav } from './ui/padnav.ts';
+import { AMMAJI } from './story/people/ammaji.ts';
+import { LOHAR } from './story/people/lohar.ts';
+import type { Person } from './story/dialogue.ts';
 
-const REGIONS: Record<string, Region> = { test: TEST_REGION };
+const REGIONS: Record<string, Region> = { test: TEST_REGION, ashfields: ASHFIELDS, hub: HUB };
+/** The baked set-dressing models the regions of module F use (public/baked/ash*.bin). */
+const PIECES = ['ashPyre0', 'ashPyre1', 'ashPyre2', 'ashBanyan', 'ashArch0', 'ashArch1', 'ashGrave0', 'ashGrave1', 'ashEarth', 'ashBowl', 'ashPole', 'ashStrip', 'ashShrine', 'ashGateClosed', 'ashGateOpen'];
+const PEOPLE: Record<string, Person> = { ammaji: AMMAJI, lohar: LOHAR };
 /** Seconds of the fade each way across a passage (or a fall). */
 const FADE = 0.3;
+/** Seconds the hero lies dead before the world wakes him at a shrine. */
+const DEATH = 2.4;
+/** Foes this far (m) are not drawn or posed. */
+const FAR = 80;
 
-interface Transit { to: { reach: string; x: number; z: number; yaw: number }; t: number; line: string | null; switched: boolean }
+interface Where { region?: string; reach: string; x: number; z: number; yaw: number }
+interface Transit { to: Where; t: number; line: string | null; switched: boolean; boss?: string }
+interface Row { s: Spawn; v: FoeView }
 
 /** The world page. `regionId` names a region in REGIONS. */
 export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
-  const { tier, renderer, scene, cam, moon, moonDir, post, resize, input, app, focus, status, baseFov } = c;
-  const region = REGIONS[regionId];
+  const { Q, tier, renderer, scene, cam, moon, moonDir, post, resize, input, app, focus, status, baseFov } = c;
+  let region = REGIONS[regionId];
   if (!region) throw new Error(`no region called "${regionId}"`);
   status('Walking in');
+  const wantsPieces = Object.values(REGIONS).some(r => r.mood);
 
   // the save: the slot in play is loaded into progress, and every change is written
   const saves: Saves = attachSaves();
   const tex: TexSet = await loadTextures(tier, Math.min(8, renderer.capabilities.getMaxAnisotropy()));
   const lod = tier.name === 'high' ? '.lo' : '.xs';
   const hero: Hero = await makeHero(scene, tex, tier, lod);
-  const { m, pv } = hero;
+  const { m, pv, fx } = hero;
   m.arena = 400;
+
+  // the models: the set dressing, and the foes' bodies
+  const pieces = new Map<string, THREE.BufferGeometry>();
+  if (wantsPieces) await Promise.all(PIECES.map(async n => { pieces.set(n, await loadGeo(n)); }));
+  const [gM, gMs, gH, gHs, gG, gGs] = await Promise.all([loadGeo('mourner', lod), loadGeo('mourner', '.xs'), loadGeo('hound', lod), loadGeo('hound', '.xs'), loadGeo('hanging', lod), loadGeo('hanging', '.xs')]);
+  const mkFoe: MatFactory = (dis, flash, at) => surface(tex, tier, { ash: 0.25, fx: { dis, flash, at } } as SurfOpt);
+  const ropeMat = surface(tex, tier, { world: false });
+
+  const moods = new Moods(c);
+  scene.add(makeAsh(tier));
 
   // the reaches in memory: at most two, the one the hero stands in and the one before it
   const views = new Map<string, ReachView>();
-  const streamer = new Streamer(2, id => {
-    const v = buildReach(region.reaches[id], tex, tier);
+  const makeStreamer = () => new Streamer(2, id => {
+    const v = buildReach(region.reaches[id], tex, tier, pieces);
     views.set(id, v);
     scene.add(v.group);
   }, id => {
@@ -53,30 +94,85 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
     v.dispose();
     views.delete(id);
   });
+  let streamer = makeStreamer();
 
   const panel = new Panel(app);
   const exp = new ExploreCam();
   const place: Place = { reach: '', h: 0 };
   const v: Vitals = freshVitals(progress.get());
   let transit: Transit | null = null;
+  let dying = -1;
+  let lastReach = '';
+
+  // the talk, the shops, the purse
+  const talk = new Talk(app);
+  const smith = new Smith(app), ash = new Shop(app, 'ash');
+  new Kauri(app);
+  let talkWith = '';
+  talk.onShop = id => (id === 'lohar' ? smith : ash).open();
+  const busy = () => talk.open || document.body.classList.contains('meta');
 
   /** The reach the hero is in (read from the place, so a passage moves it). */
   const here = (): Reach => region.reaches[place.reach];
 
-  /** The fog's glow slots take the shrines of the reach the hero stands in (six at most). */
+  // ---- the foes of the reach the hero stands in
+  const killed = new Set<string>();
+  let foes: { sp: Spawns; rows: Row[] } | null = null;
+  const viewOf = (s: Spawn): FoeView => {
+    if (s.foe instanceof HangingOne) return new HangingView(scene, gG, gGs, mkFoe, ropeMat, s.foe);
+    if (s.foe instanceof Hound) return new HoundView(scene, gH, gHs, mkFoe, s.foe);
+    const mv = new MournerView(scene, gM, gMs, mkFoe, s.foe as Mourner);
+    if (s.kind === 'elite') mv.group.scale.setScalar(1.3); // a stand-in for the Gravedigger: a big Mourner
+    return mv;
+  };
+  const clearFoes = () => {
+    if (!foes) return;
+    for (const r of foes.rows) {
+      r.v.group.removeFromParent();
+      const h = r.v as HangingView; if (h.rope) { h.rope.removeFromParent(); h.shade.removeFromParent(); }
+      (r.v.mesh.material as THREE.Material).dispose();
+    }
+    foes = null;
+  };
+  const buildFoes = () => {
+    clearFoes();
+    if (Q.has('nofoes')) return;
+    const r = here();
+    if (!r.entities.some(e => e.kind === 'foe')) return;
+    const sp = new Spawns(m, r, killed, () => solids(r, isDoorOpen));
+    foes = { sp, rows: sp.list.map(s => ({ s, v: viewOf(s) })) };
+  };
+  // the Kauri that fly to the hero from a fallen foe, and the lock-on mark
+  const emberGeo = new THREE.SphereGeometry(0.09, 8, 6), emberMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, 1.1, 0.3) });
+  const embers = Array.from({ length: 24 }, () => { const o = new THREE.Mesh(emberGeo, emberMat); o.visible = false; scene.add(o); return o; });
+  const lockMark = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.26, 4).rotateX(Math.PI), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 0.9, 0.3), depthTest: false }));
+  lockMark.renderOrder = 10; lockMark.visible = false; scene.add(lockMark);
+  const pile = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, 1.0, 0.25) }));
+  pile.visible = false; scene.add(pile);
+
+  /** The fog's glow slots take the lights nearest the hero in the reach he stands in (six at most). */
   const glowFor = (id: string) => {
-    const sh = views.get(id)?.shrines ?? [];
-    FOG.uGlowP.value.forEach((g, i) => {
-      const s = sh[i];
-      if (s) g.set(s.x, s.y, s.z, 0.0075); else g.set(0, 0, 0, 0);
+    const gl = (views.get(id)?.glows ?? []).map(g => ({ g, d: Math.hypot(g.x - m.x, g.z - m.z) })).sort((a, b) => a.d - b.d);
+    FOG.uGlowP.value.forEach((slot, i) => {
+      const e = gl[i]; if (e && e.d < 90) slot.set(e.g.x, e.g.y, e.g.z, e.g.w); else slot.set(0, 0, 0, 0);
     });
   };
 
+  const setRegion = (rg: Region) => {
+    for (const id of [...views.keys()]) { const vw = views.get(id)!; scene.remove(vw.group); vw.dispose(); }
+    views.clear(); clearFoes();
+    streamer = makeStreamer();
+    region = rg;
+    moods.apply(rg.mood ?? 'night');
+    sound.score?.set(rg.mood === 'hub' ? 'hub' : rg.mood ? 'region' : 'still');
+  };
+
   /** Puts the hero down in a reach (a passage, a fall, the first start): the reach streams in, the hero stands at the spot, facing `yaw`. */
-  const placeIn = (to: { reach: string; x: number; z: number; yaw: number }) => {
+  const placeIn = (to: Where) => {
+    if (to.region && REGIONS[to.region] && REGIONS[to.region] !== region) setRegion(REGIONS[to.region]);
     streamer.ensure(to.reach, to.reach);
     // reaches in memory share the one floor of coordinates: only the one the hero stands in is drawn
-    for (const [id, v] of views) v.group.visible = id === to.reach;
+    for (const [id, vw] of views) vw.group.visible = id === to.reach;
     place.reach = to.reach;
     place.h = groundAt(here(), to.x, to.z) ?? 0;
     m.revive(to.x, to.z, to.yaw);
@@ -84,35 +180,120 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
     m.speed = 0;
     pv.reset();
     exp.follow.yaw = to.yaw + Math.PI;
+    dying = -1;
+    buildFoes();
     glowFor(to.reach);
+    const key = region.id + '/' + to.reach;
+    if (key !== lastReach) { lastReach = key; panel.say(here().name, 2.8); }
   };
 
-  placeIn(respawn(region, v));
+  /** Where the hero wakes: the last shrine, in whichever region it is, else the start. */
+  const wake = (): Where => {
+    const at = progress.get().at, rg = REGIONS[at.region] ?? region;
+    return { ...respawn(rg, v), region: rg.id };
+  };
+
+  const arrive = Q.get('arrive'), at = Q.get('at');
+  if (at) { const [r, x, z, yaw] = at.split(','); placeIn({ reach: r, x: +x, z: +z, yaw: yaw !== undefined ? +yaw : Math.PI }); }
+  else if (arrive === 'court') {
+    // back from a boss: stand at the gate the fight was entered through
+    const ex = Object.values(region.reaches).flatMap(r => r.exits).find(e => e.boss);
+    placeIn(ex ? ex.to : wake());
+  } else { moods.apply(region.mood ?? 'night'); placeIn(wake()); }
+  moods.apply(region.mood ?? 'night');
+  sound.score?.set(region.mood === 'hub' ? 'hub' : region.mood ? 'region' : 'still');
 
   /** A passage between reaches, or a fall: a fade out, the switch at the dark, the fade in. */
-  const go = (to: Transit['to'], line: string | null) => { transit = { to, t: 0, line, switched: false }; };
+  const go = (to: Where, line: string | null, boss?: string) => { transit = { to, t: 0, line, switched: false, boss }; };
+
+  const text = (id: string): string => {
+    if (id === 'ins:pyresHub' && progress.get().burned.length === 0) return INSCRIPTIONS['ins:pyresHubDark'];
+    return INSCRIPTIONS[id] ?? '';
+  };
+  /** The foes rise again: a rest or a death. */
+  const rise = () => { killed.clear(); buildFoes(); };
 
   const act = () => {
     const reach = here();
-    const t = targetAt(reach, m.x, m.z, isDoorOpen);
+    const t = targetAt(reach, m.x, m.z, isDoorOpen, undefined, place.h);
     if (!t) return;
     press(t,
       sid => {
         restAt(region, sid, v, () => saves.write());
-        panel.say('You rest. The fire is kept.');
+        rise();
+        panel.say(NOTES.rest + ' ' + NOTES.rested, 3);
+        sound.play('heal', { gain: 0.9 });
       },
-      () => { /* speech: a person of module G */ });
+      id => {
+        if (id.startsWith('ins:')) { panel.say(text(id), 5.5); return; }
+        const person = PEOPLE[id];
+        if (!person) return;
+        if (id === 'lohar' && !loharFreed() && freeLohar()) panel.say(NOTES.freed, 3);
+        if (!talk.start(person)) { panel.say('Not while foes are near.', 1.8); return; }
+        talkWith = id;
+      });
+    if (t.e.kind === 'door') panel.say(INSCRIPTIONS['ins:gateCut'], 3.5);
+    else if (t.e.kind === 'pickup') {
+      const g = t.e.give;
+      panel.say(g.kauri ? NOTES.took.kauri(g.kauri) : g.beads ? NOTES.took.bead : NOTES.took.iron, 3.5);
+      sound.play('uiPick', { gain: 0.7, wet: 0.4 });
+    }
   };
 
   const doorsNow = () => views.get(place.reach)?.doors ?? new Map<string, THREE.Object3D>();
   let t = 0, frames = 0;
+
+  // a lock-on switch: T or Tab (a boss's page has no lock key; the crowd referee reads a 'lock' press)
+  const extra: { a: string; up: boolean }[] = [];
+  addEventListener('keydown', e => { if (e.code === 'KeyT' || e.code === 'Tab') { e.preventDefault(); extra.push({ a: 'lock', up: false }); } });
+  if (!Q.has('quiet')) sound.load();
+  for (const e of ['pointerdown', 'keydown', 'touchend']) addEventListener(e, () => { sound.unlock(); sound.startScore(); sound.score?.set(region.mood === 'hub' ? 'hub' : region.mood ? 'region' : 'still'); });
+
+  /** The hero's blows and wounds as feel: sparks, a shove of the camera, a sound. */
+  const feel = () => {
+    if (!foes) return;
+    const enc = foes.sp.enc, up = new THREE.Vector3(0, 1, 0);
+    for (const e of enc.ev) {
+      if (e.k === 'foeHit') {
+        const p = new THREE.Vector3(e.foe.x, 1.1, e.foe.z);
+        fx.sparks.emit(p, up, e.dead ? 30 : 12, 3.4, 1.2, 1.4, t);
+        exp.follow.hit(e.power, new THREE.Vector3(Math.sin(m.yaw), 0, Math.cos(m.yaw)));
+        sound.play(e.power > 1.7 ? 'fleshH' : 'flesh', { x: e.foe.x, z: e.foe.z, gain: 0.7 });
+      } else if (e.k === 'foeDead') {
+        sound.play('doom', { gain: 0.25 });
+      } else if (e.k === 'hurt') {
+        pv.flash.value.set(1, 0.1, 0.04, 0.7);
+        exp.follow.trauma = Math.max(exp.follow.trauma, e.down ? 0.9 : 0.6);
+        sound.play('hurt', { gain: 0.85 });
+      } else if (e.k === 'parry') { sound.play('parry', { gain: 1, wet: 0.6 }); exp.follow.trauma = 0.6; }
+      else if (e.k === 'block') sound.play('block', { gain: 0.9 });
+      else if (e.k === 'evade' && e.perfect) sound.play('perfect', { gain: 0.8 });
+      else if (e.k === 'cue') sound.play(e.strike.kind === 'white' ? 'cueWhite' : e.strike.kind === 'red' ? 'cueRed' : 'cueGround', { gain: 0.8, wet: 0.25 });
+      else if (e.k === 'dead') { dying = 0; sound.play('die', { gain: 1 }); }
+    }
+    for (const ev of m.events) {
+      if (ev === 'swing') sound.play('whoosh', { x: m.x, z: m.z, gain: 0.7 });
+      else if (ev.startsWith('clip:dodge')) sound.play('dodge', { x: m.x, z: m.z, gain: 0.85 });
+    }
+  };
 
   const step = (dt: number) => {
     input.poll();
     const ev = input.drain();
     if (transit) {
       transit.t += dt;
-      if (!transit.switched && transit.t >= FADE) { transit.switched = true; placeIn(transit.to); if (transit.line) panel.say(transit.line); }
+      if (!transit.switched && transit.t >= FADE) {
+        transit.switched = true;
+        if (transit.boss) {
+          // the court gate: the King's page, and the page brings him back here
+          const n = BOSSES.find(b => b.id === transit!.boss)?.n ?? 1;
+          saves.write();
+          location.search = `?boss=${n}&from=${region.id}`;
+          return;
+        }
+        placeIn(transit.to);
+        if (transit.line) panel.say(transit.line);
+      }
       if (transit.t >= FADE * 2) transit = null;
       panel.fade(transit ? (transit.switched ? 1 - (transit.t - FADE) / FADE : transit.t / FADE) : 0);
       FOG.uFogP.value.w = SHARED.uTime.value = t;
@@ -120,59 +301,127 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
     }
     t += dt;
     FOG.uFogP.value.w = SHARED.uTime.value = t;
+    // a talk or a shop holds the world; its own keys go to it
+    const wasTalking = talk.open;
+    if (busy()) {
+      if (talk.open) talk.update(ev, input);
+      else padNav(input);
+      pv.update(dt, m, t);
+      if (wasTalking && !talk.open) afterTalk();
+      return;
+    }
+    if (wasTalking) afterTalk();
     for (const e of ev) {
       if (e.up) continue;
       if (e.a === 'interact') act();
-      else if (e.a === 'heal') { if (drink(v)) panel.say('You drink from the flask.', 1.4); }
+      else if (e.a === 'heal') { if (drink(v)) { panel.say('You drink from the flask.', 1.4); sound.play('heal', { gain: 0.9 }); } }
     }
+    const presses = [...ev, ...extra.splice(0)];
     const s = Math.sin(exp.follow.yaw), cc = Math.cos(exp.follow.yaw), mv = input.move;
     const mx = mv.x * cc - mv.y * s, mz = -mv.x * s - mv.y * cc;
     const r = here();
-    const st = stepHero(r, place, m, dt, mx, mz, ev, isDoorOpen);
+    // the encounter is the referee while foes are about: it runs the motor, the blows, the wounds (its hp is the world's, scaled)
+    const sp = foes?.sp ?? null;
+    const drive = sp ? (d: number, x: number, z: number, p: { a: string; up: boolean }[]) => {
+      if (dying >= 0) { m.step(d, 0, 0, []); return; }
+      sp.enc.hp = v.hp / v.max * D.hp;
+      sp.step(d, x, z, p);
+      v.hp = Math.min(v.hp, Math.max(0, sp.enc.hp / D.hp * v.max));
+    } : undefined;
+    const st = stepHero(r, place, m, dt, mx, mz, presses, isDoorOpen, drive);
     pv.offset.y = place.h;
     pv.update(dt, m, t);
-    if (st.fell) {
-      go(fall(region, m.x, m.z, v), 'You fall into the dark. You wake at the last shrine.');
-    } else if (st.exit) {
-      go(st.exit.to, null);
+    if (sp) {
+      feel();
+      if (sp.enc.kauri > 0) { const n = sp.enc.kauri; sp.enc.kauri = 0; progress.change(p => { p.kauri += n; }); }
+    } else if (m.dead && dying < 0) dying = 0;
+    // the dead stay down a while, then the world wakes them at the last shrine, and the foes rise again
+    if (dying >= 0) {
+      dying += dt;
+      if (dying > DEATH) { progress.change(p => die(p, region.id, m.x, m.z)); rise(); go(wake(), NOTES.dead); dying = -1; }
     }
-    // doors slide up as their flags turn on
+    if (st.fell) {
+      rise();
+      const w = wake(); progress.change(p => die(p, region.id, m.x, m.z)); go(w, NOTES.fall);
+    } else if (st.exit && dying < 0) {
+      go(st.exit.to, null, st.exit.boss);
+    }
+    // the Kauri that lay where the hero fell
+    const d = progress.get().dropped;
+    if (d && d.region === region.id && Math.hypot(d.x - m.x, d.z - m.z) < 2) { let n = 0; progress.change(p => { n = recoverKauri(p, region.id, m.x, m.z); }); if (n) panel.say(NOTES.kauriBack(n), 3); }
+    // doors slide up (or swap to their open picture) as their flags turn on
+    const vw = views.get(place.reach);
     for (const [id, leaf] of doorsNow()) {
-      // an open door sinks into the floor
-      const target = isDoorOpen(id) ? -2.45 : 0;
-      leaf.position.y += (target - leaf.position.y) * (1 - Math.exp(-dt * 6));
+      const open = isDoorOpen(id), pic = vw?.doorsOpen.get(id);
+      if (pic) { leaf.visible = !open; pic.visible = open; } else leaf.position.y += ((open ? -2.45 : 0) - leaf.position.y) * (1 - Math.exp(-dt * 6));
     }
   };
 
+  /** A talk has ended: Lohar, once freed, goes up to the Last Pyre. */
+  const afterTalk = () => { if (talkWith === 'lohar') sendLoharToHub(); talkWith = ''; };
+
   const draw = (_: number, ms: number) => {
     const dt = Math.min(ms / 1000, 0.05);
-    // the prompt for the thing in reach
-    const tgt = transit ? null : targetAt(here(), m.x, m.z, isDoorOpen);
+    const tgt = transit || busy() ? null : targetAt(here(), m.x, m.z, isDoorOpen, undefined, place.h);
     panel.setPrompt(tgt?.verb ?? null, input.lastDevice === 'pad' ? 'pad' : 'keys');
     panel.setStatus(here().name, v.hp, v.max, progress.get().flasks.count);
     panel.tick(dt);
+    // the people and the things in the reach follow their flags
+    const vw = views.get(place.reach);
+    if (vw) {
+      for (const e of here().entities) {
+        if (e.kind === 'speak') { const o = vw.people.get(e.id); if (o) o.visible = thereIs(e.when); }
+        else if (e.kind === 'pickup') { const o = vw.pickups.get(e.id); if (o) o.visible = !progress.get().flags[takenFlag(e.id)]; }
+      }
+    }
+    // the foes: pose and place their bodies on the ground
+    if (foes) {
+      const lock = foes.sp.enc.target;
+      for (const r of foes.rows) {
+        const near = Math.hypot(r.s.foe.x - m.x, r.s.foe.z - m.z) < FAR;
+        r.v.show(near && !(r.v.deadT > 2.4));
+        if (!near) continue;
+        r.v.update(dt, t, fx);
+        r.v.group.position.y += groundAt(here(), r.s.foe.x, r.s.foe.z) ?? 0;
+      }
+      const em = foes.sp.enc.embers;
+      embers.forEach((o, i) => { const e = em[i]; o.visible = !!e; if (e) o.position.set(e.x, 0.25 + Math.min(1.2, e.age * 1.5) * 0.5, e.z); });
+      lockMark.visible = !!lock;
+      if (lock) lockMark.position.set(lock.x, 2.15 + Math.sin(t * 5) * 0.05, lock.z);
+      sound.score?.setDanger(Math.min(1, foes.sp.fighting.reduce((k, f) => Math.max(k, 1 - Math.hypot(f.x - m.x, f.z - m.z) / 14), 0)));
+    } else { embers.forEach(o => { o.visible = false; }); lockMark.visible = false; sound.score?.setDanger(0); }
+    const dr = progress.get().dropped;
+    pile.visible = !!dr && dr.region === region.id && Math.hypot(dr.x - m.x, dr.z - m.z) < 120;
+    if (pile.visible && dr) pile.position.set(dr.x, 0.5 + Math.sin(t * 3) * 0.06, dr.z);
+    if (frames % 6 === 0) glowFor(place.reach);
     // the solids the lens may not pass through
-    exp.boxes = solids(here(), isDoorOpen).filter((b): b is Extract<typeof b, { kind: 'box' }> => b.kind === 'box');
-    exp.update(cam, dt, m, place.h, input.takeLook(), t, baseFov());
+    exp.boxes = solids(here(), isDoorOpen).filter((b): b is Extract<typeof b, { kind: 'box' }> => b.kind === 'box' && (b.h ?? 2.6) > 0.5);
+    const lk = foes?.sp.enc.target ?? null;
+    exp.update(cam, dt, m, place.h, input.takeLook(), t, baseFov(), lk ? { x: lk.x, z: lk.z, h: 1.0 } : null);
+    sound.listen(cam.position.x * 0.3 + m.x * 0.7, cam.position.z * 0.3 + m.z * 0.7, exp.follow.yaw);
     // the sun and its shadow follow the hero, as the fight pages do
     focus.set(m.x, 0, m.z);
     moon.target.position.copy(focus);
     moon.position.copy(focus).addScaledVector(moonDir, 55);
     c.sky.position.copy(cam.position);
+    moods.update(cam.position);
     cam.updateMatrixWorld();
+    renderer.info.reset();
     post.render(scene, cam, moon, t);
     frames++;
     Object.assign(window, {
       __frames: frames, __pos: [m.x, place.h, m.z], __m: m, __pv: pv, __cam: exp, __place: place, __reach: () => place.reach,
       __views: () => streamer.loaded.slice(), __vitals: v, __progress: () => progress.get() as Progress, __transit: () => transit,
-      __panel: panel, __saves: saves, __camera: cam,
+      __panel: panel, __saves: saves, __camera: cam, __region: () => region.id, __foes: () => foes, __killed: killed, __talk: talk, __dying: () => dying,
+      __go: (reach: string, x: number, z: number, yaw = Math.PI, rg?: string) => placeIn({ region: rg, reach, x, z, yaw }),
+      __info: renderer.info.render, __fx: fx,
     });
   };
 
   // the first frame, then the page is shown
   resize();
   renderer.compile(scene, cam);
-  document.body.classList.toggle('fps', c.Q.has('fps'));
+  document.body.classList.toggle('fps', Q.has('fps'));
   document.body.classList.add('ready');
   startLoop(step, draw);
 }

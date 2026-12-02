@@ -126,7 +126,7 @@ export function buildReach(reach: Reach, tex: TexSet, tier: Tier, pieces: Map<st
     const g = pieces.get(model); if (!g) continue;
     const im = new THREE.InstancedMesh(g, piece, list.length);
     list.forEach((o, i) => { Q.setFromAxisAngle(UP, o.yaw); M.compose(P.set(o.x, o.y, o.z), Q, S.setScalar(o.s)); im.setMatrixAt(i, M); });
-    im.castShadow = model !== 'ashStrip'; im.receiveShadow = true; im.customDepthMaterial = DEPTH.inst;
+    im.castShadow = model !== 'ashStrip' && model !== 'ashBanyan'; im.receiveShadow = true; im.customDepthMaterial = DEPTH.inst;
     im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere();
     group.add(im);
   }

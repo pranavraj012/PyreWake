@@ -210,6 +210,13 @@ body.talking #touch { opacity: .25; }
 @media (prefers-reduced-motion: reduce) { .meta-kauri.bump i { text-shadow: none; } }
 /* the world (src/world/panel.ts): the status line, the message, the fade between reaches */
 #world-status { position: absolute; left: 16px; top: 14px; color: #e8dfd0; font: 600 13px/1.2 system-ui, sans-serif; text-shadow: 0 1px 4px #000; pointer-events: none; }
-#world-msg { position: absolute; left: 50%; top: 38%; transform: translate(-50%, -50%); color: #f0e8da; font: 600 20px/1.3 Georgia, serif; text-shadow: 0 2px 8px #000; opacity: 0; transition: opacity .3s; pointer-events: none; white-space: nowrap; }
+#world-msg { position: absolute; left: 50%; top: 38%; transform: translate(-50%, -50%); color: #f0e8da; font: 600 20px/1.3 Georgia, serif; text-shadow: 0 2px 8px #000; opacity: 0; transition: opacity .3s; pointer-events: none; white-space: normal; text-align: center; width: max-content; max-width: min(82vw, 44em); }
 #world-msg.on { opacity: 1; }
 #world-fade { position: absolute; inset: 0; background: #000; opacity: 0; transition: opacity .25s linear; pointer-events: none; }
+/* a health bar under the status line; the way back from a boss's fight page */
+#world-hp { position: absolute; left: 16px; top: 36px; width: min(34vw, 260px); height: 9px; background: rgba(0, 0, 0, .55); border: 1px solid rgba(232, 223, 208, .35); pointer-events: none; }
+#world-hp i { display: block; height: 100%; width: 100%; background: linear-gradient(#c8401c, #8a2410); transition: width .12s linear; }
+#world-hp.low i { background: linear-gradient(#e0a02a, #a8661a); }
+.from-return { position: absolute; left: 16px; top: 14px; z-index: 30; padding: 8px 14px; background: rgba(10, 8, 6, .72); color: #e8dfd0; border: 1px solid rgba(232, 223, 208, .4); font: 600 13px/1.2 Georgia, serif; cursor: pointer; }
+.from-return.won { border-color: #e0a02a; color: #f4d58a; box-shadow: 0 0 18px rgba(224, 160, 42, .45); }
+body.cine .from-return, body.menu .from-return { display: none; }

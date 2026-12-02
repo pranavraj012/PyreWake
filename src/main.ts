@@ -56,4 +56,7 @@ else if (Q.get('foes') === 'ashfields') {
   // every boss boots the same way: ?boss=N names the page, and no ?boss= (or an unknown one) is the King
   const page = BOSSES.find(b => String(b.n) === Q.get('boss')) ?? BOSSES[0];
   page.load().then(b => b(ctx)).catch(e => { console.error(e); status('Could not start: ' + e.message); });
+  // ?from=<region>: this fight was entered from a region's boss gate; offer the way back and keep the win (src/world/bossReturn.ts)
+  const from = Q.get('from');
+  if (from) import('./world/bossReturn.ts').then(r => r.mountReturn(from, page.id, app));
 }
