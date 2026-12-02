@@ -199,7 +199,7 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
     // back from a boss: stand at the gate the fight was entered through
     const ex = Object.values(region.reaches).flatMap(r => r.exits).find(e => e.boss);
     placeIn(ex ? ex.to : wake());
-  } else { moods.apply(region.mood ?? 'night'); placeIn(wake()); }
+  } else placeIn({ ...respawn(region, v), region: region.id });
   moods.apply(region.mood ?? 'night');
   sound.score?.set(region.mood === 'hub' ? 'hub' : region.mood ? 'region' : 'still');
 
@@ -241,7 +241,7 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
   };
 
   const doorsNow = () => views.get(place.reach)?.doors ?? new Map<string, THREE.Object3D>();
-  let t = 0, frames = 0;
+  let t = 0, frames = 0, cpu = 0;
 
   // a lock-on switch: T or Tab (a boss's page has no lock key; the crowd referee reads a 'lock' press)
   const extra: { a: string; up: boolean }[] = [];
@@ -269,7 +269,7 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
       else if (e.k === 'block') sound.play('block', { gain: 0.9 });
       else if (e.k === 'evade' && e.perfect) sound.play('perfect', { gain: 0.8 });
       else if (e.k === 'cue') sound.play(e.strike.kind === 'white' ? 'cueWhite' : e.strike.kind === 'red' ? 'cueRed' : 'cueGround', { gain: 0.8, wet: 0.25 });
-      else if (e.k === 'dead') { dying = 0; sound.play('die', { gain: 1 }); }
+      else if (e.k === 'dead' && dying < 0) { dying = 0; sound.play('die', { gain: 1 }); }
     }
     for (const ev of m.events) {
       if (ev === 'swing') sound.play('whoosh', { x: m.x, z: m.z, gain: 0.7 });
@@ -348,7 +348,7 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
     }
     // the Kauri that lay where the hero fell
     const d = progress.get().dropped;
-    if (d && d.region === region.id && Math.hypot(d.x - m.x, d.z - m.z) < 2) { let n = 0; progress.change(p => { n = recoverKauri(p, region.id, m.x, m.z); }); if (n) panel.say(NOTES.kauriBack(n), 3); }
+    if (!transit && dying < 0 && d && d.region === region.id && Math.hypot(d.x - m.x, d.z - m.z) < 2) { let n = 0; progress.change(p => { n = recoverKauri(p, region.id, m.x, m.z); }); if (n) panel.say(NOTES.kauriBack(n), 3); }
     // doors slide up (or swap to their open picture) as their flags turn on
     const vw = views.get(place.reach);
     for (const [id, leaf] of doorsNow()) {
@@ -407,14 +407,16 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
     moods.update(cam.position);
     cam.updateMatrixWorld();
     renderer.info.reset();
+    const t0 = performance.now();
     post.render(scene, cam, moon, t);
+    cpu = performance.now() - t0;
     frames++;
     Object.assign(window, {
       __frames: frames, __pos: [m.x, place.h, m.z], __m: m, __pv: pv, __cam: exp, __place: place, __reach: () => place.reach,
       __views: () => streamer.loaded.slice(), __vitals: v, __progress: () => progress.get() as Progress, __transit: () => transit,
       __panel: panel, __saves: saves, __camera: cam, __region: () => region.id, __foes: () => foes, __killed: killed, __talk: talk, __dying: () => dying,
       __go: (reach: string, x: number, z: number, yaw = Math.PI, rg?: string) => placeIn({ region: rg, reach, x, z, yaw }),
-      __info: renderer.info.render, __fx: fx,
+      __info: renderer.info.render, __fx: fx, __cpu: cpu,
     });
   };
 

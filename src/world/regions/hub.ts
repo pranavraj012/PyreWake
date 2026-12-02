@@ -26,7 +26,7 @@ function lastPyre(): Reach {
     props.push({ model: 'ashBowl', x: p.x + 1.2, z: p.z + 3.6 * S * 0.8, yaw: r() * 6.283 });
   });
   // a ring of poles and bowls about the ground, and a few graves of those who stayed
-  props.push(...row(['ashPole'], 7, -19, 18, 19, 18, r, { jit: 0.8 }), ...row(['ashPole'], 5, -19, 4, -19, 16, r, { jit: 0.6 }), ...row(['ashPole'], 5, 19, 4, 19, 16, r, { jit: 0.6 }));
+  props.push(...row(['ashPole'], 7, -19, 20.5, 19, 20.5, r, { jit: 0.5 }), ...row(['ashPole'], 5, -19, 4, -19, 16, r, { jit: 0.6 }), ...row(['ashPole'], 5, 19, 4, 19, 16, r, { jit: 0.6 }));
   props.push(...row(['ashBowl'], 8, -16, 10, 16, 10, r, { jit: 1.2 }));
   props.push({ model: 'ashGrave0', x: -15, z: 12 }, { model: 'ashGrave1', x: 16, z: 14 }, { model: 'ashEarth', x: -17, z: 8 });
   blockers.push(post(-15, 12, 1.4), post(16, 14, 1.4), post(-17, 8, 1.3));

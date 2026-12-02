@@ -133,8 +133,8 @@ function bayanRoad(): Reach {
     { kind: 'speak', id: 'ins:hounds', x: 12, z: -110, name: 'Heaped bones' },
     { kind: 'pickup', id: IDS.pyreIron, x: 44, z: -88, name: 'Pyre-iron', give: { iron: 1 }, minH: 2 },
     // the Hanging Ones: each anchored under a root of the tunnel
-    { kind: 'foe', id: 'r-h1', x: 22.4, z: -72.5, foe: 'hanging' }, { kind: 'foe', id: 'r-h2', x: 25.8, z: -79, foe: 'hanging' },
-    { kind: 'foe', id: 'r-h3', x: 22.6, z: -86, foe: 'hanging' }, { kind: 'foe', id: 'r-h4', x: 25.4, z: -93.5, foe: 'hanging' },
+    { kind: 'foe', id: 'r-h1', x: 23.2, z: -72.5, foe: 'hanging' }, { kind: 'foe', id: 'r-h2', x: 24.9, z: -79, foe: 'hanging' },
+    { kind: 'foe', id: 'r-h3', x: 23.3, z: -86, foe: 'hanging' }, { kind: 'foe', id: 'r-h4', x: 24.7, z: -93.5, foe: 'hanging' },
     // the pack of hounds in the clearing
     { kind: 'foe', id: 'r-d1', x: 20, z: -110, foe: 'hound', pack: 'p1' }, { kind: 'foe', id: 'r-d2', x: 28, z: -110, foe: 'hound', pack: 'p1' },
     { kind: 'foe', id: 'r-d3', x: 20, z: -122, foe: 'hound', pack: 'p1' }, { kind: 'foe', id: 'r-d4', x: 28, z: -122, foe: 'hound', pack: 'p1' },

@@ -27,11 +27,11 @@ export const INSCRIPTIONS: Record<string, string> = {
 
 /** What the hero sees said as things happen. */
 export const NOTES = {
-  rest: 'You rest. The fire is kept.',
+  rest: 'The fire is kept.',
   rested: 'The foes rise again.',
-  fall: 'You fall into the dark. You wake at the last shrine.',
-  dead: 'The ash takes you. You wake at the last shrine.',
-  kauriBack: (n: number) => `You take back what the ash kept: ${n} Kauri.`,
+  fall: 'Into the dark. Thou wakest at the last shrine.',
+  dead: 'The ash takes thee. Thou wakest at the last shrine.',
+  kauriBack: (n: number) => `Thou takest back what the ash kept: ${n} Kauri.`,
   kauriLost: 'What you carried lies where you fell.',
   took: { kauri: (n: number) => `${n} Kauri, left in the bowl.`, bead: 'A Name-bead, from the rosary of one who was never burned.', iron: 'Pyre-iron, dark and heavy, raked from a cold fire.' },
   freed: 'The earth gives. Lohar climbs out of the pit and shakes the ash from his arms.',

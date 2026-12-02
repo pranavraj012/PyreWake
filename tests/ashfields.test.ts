@@ -253,7 +253,7 @@ describe('the foes of the Ashfields', () => {
     expect(s.awake).toBe(false); expect(s.foe.life).toBe(s.foe.spec.life); expect(s.foe.x).toBe(s.home.x);
   });
   it('the hanging ones drop when the hero walks under; hounds circle in one pack; the elite wakes in its ring', () => {
-    const r = stage(A.road, 22.4, -72.5);
+    const r = stage(A.road, 23.2, -72.5);
     run(r.sp, 2);
     const h1 = r.sp.list.find(s => s.id === 'r-h1')!.foe as HangingOne;
     expect(h1.phase === 'fight' || h1.phase === 'fall' || h1.phase === 'cue').toBe(true);
