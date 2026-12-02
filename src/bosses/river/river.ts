@@ -15,6 +15,11 @@ export const isMove = (m: string) => m in C && !QUIET.includes(m);
 /** Where the turn stops, so the mark it threw is where it lands: the line is drawn at the cue. */
 const LOCK: Record<string, number> = { cast: 0.3, dragDeep: 0.4, haulIn: 0 };
 /** The staged moments (module A): a grab that always plays out, and a reward the hero earns. Times are the moment's own clock, `stage`, in seconds. */export const DRAG = { under: 0.55, hold: 1.6, dmg: 1.7, heave: 3.6, end: 5.2 }, CHAIN = { hit: 1.5, len: 3.4 }, LANTERN = { hit: 1.25, len: 3.4 };export const GRAB_DRAG = { drag: 44 }, RIVER_REWARD_SHARE = 0.09, RIVER_OFFER = 1.8;
+/** The drag's own beats on the stage clock (stage 0 is the hook landing, which is mt `HOOK` of his clip): the hero is yanked in to him by `pull`, the eye goes down from `fp`. */
+export const DRAG_BEATS = { pull: 0.45, fp: 0.6, hook: 1.58, reach: 1.6 };
+const ease3 = (a: number, b: number, x: number) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+/** How high the hook stands in the hero on the stage clock: his chest, down to the floor as he is dragged under, and back up as he is heaved out. */
+export function hookY(stage: number) { return 1.1 - 0.95 * ease3(DRAG_BEATS.fp, DRAG.dmg, stage) + 0.95 * ease3(DRAG.heave, DRAG.heave + 0.9, stage); }
 
 export interface Chain { x: number; z: number; len: number; hp: number; t: number; cut: number }
 export interface Lantern { x: number; z: number; real: boolean; t: number; gone: number }
@@ -35,7 +40,7 @@ export class River implements Boss {
 
   set(mode: string, rate = 1) { this.mode = mode; this.mt = this.prev = 0; this.moved = 0; this.rate = rate; this.serial++; this.y = 0; if (mode === 'wake') { this.jumped = false; this.from = { x: this.x, z: this.z }; } }
   /** Staged moments: the grab holding the hero, its clock, the reward in progress and the reward on offer. */
-  held: 'drag' | null = null; stage = 0; rite: 'chain' | 'lantern' | null = null; reward: 'chain' | 'lantern' | null = null; rewardLeft = 0; lastAnchor = { x: 0, z: 0 }; private sp = 0;
+  held: 'drag' | null = null; /** Where the hero stood when the hook landed. */ private gx = 0; private gz = 0; stage = 0; rite: 'chain' | 'lantern' | null = null; reward: 'chain' | 'lantern' | null = null; rewardLeft = 0; lastAnchor = { x: 0, z: 0 }; private sp = 0;
   /** One grab per boss: its first throw in a fight is forced to connect. Round 1 starts a fight afresh. */
   grabbedOnce = false; forcesGrab() { return !this.grabbedOnce; }
   reset() { if (this.form === 1) this.grabbedOnce = false; this.clearMoments(); this.chain = null; this.dark = 0; this.lanterns = []; this.coins = []; this.wave = null; this.ring = null; this.souls = []; this.hands = []; this.freed = 0; this.pull = 0; this.exposed = 0; this.sub = false; this.trail = []; this.out = []; this.boil = 0; this.hauling = 0; this.castNow = this.handsNow = this.burstNow = false; this.oneMoreAt = -99; this.y = 0; this.cut.clear(); }
@@ -94,15 +99,23 @@ export class River implements Boss {
       if (m === 'gather' && p < 1.0 && mt >= 1.0) { this.dark = 9.5; this.say('dark'); }
       if (m === 'wrongShore') { if (p < 1.2 && mt >= 1.2) this.conjure(); if (p < s[0].t[0] && mt >= s[0].t[0]) this.burstNow = true; }
       if (m === 'lamps' && mt > 1.0 && mt < 4.6) { this.spin += 1.6 * dt; this.coinAcc += 7 * dt; while (this.coinAcc >= 1) { this.coinAcc -= 1; const k = this.serial + Math.floor(mt * 7), a = Math.atan2(this.px - this.x, this.pz - this.z) + [-0.34, -0.12, 0.12, 0.34][k % 4] + Math.sin(mt * 3) * 0.08, sp = 6.4 + (k % 3) * 0.5; this.coins.push({ x: this.x + Math.sin(a) * 1.6, z: this.z + Math.cos(a) * 1.6, vx: Math.sin(a) * sp, vz: Math.cos(a) * sp, life: 4, back: false }); } }
-      if (mt >= c.dur) { if (m === 'wrongShore') this.lanterns = []; if (m === 'lamps' && this.form === 2) this.offer('lantern'); this.end(m); }
+      if (mt >= c.dur && m === 'dragDeep' && this.held) this.mt = c.dur - 0.01; // holding the hero: he stays in the pose until the heave
+      else if (mt >= c.dur) { if (m === 'wrongShore') this.lanterns = []; if (m === 'lamps' && this.form === 2) this.offer('lantern'); this.end(m); }
     }
   }
   /** The grab connected (the drag's line): the boss takes the hero into a staged moment. It always plays out and always costs. */
   seize(kind: string, f: Fight) {
+    if (this.held) return; // once a hook is in, a second connect of the same throw is the same grab
     if (this.mode !== 'dragDeep') this.set('dragDeep'); // a blow may have reeled him out of the windup: he holds the hero in the drag's pose
+    if (this.mt < DRAG_BEATS.hook) this.mt = this.prev = DRAG_BEATS.hook; // the scene starts where the hook lands, whoever called it (the theatre included)
+    const m = f.m; this.gx = m.x; this.gz = m.z;
     this.stage = this.sp = 0; this.grabbedOnce = true; this.held = 'drag'; f.brain.seen.add('dragDeep');
     f.invuln = Math.max(f.invuln, 0.15);
+    // whatever the hero was doing (a roll, a jump, a swing, a guard), the hook takes it: he is staggered, facing the hook
+    m.interrupt(); m.hurt(Math.atan2(this.x - m.x, this.z - m.z), false);
   }
+  /** The drag is over, however it ended: the hero is free, the boss stands down. */
+  private letGo(f: Fight) { this.held = null; f.invuln = Math.max(f.invuln, 1.0); if (this.mode === 'haul' || this.mode === 'dragDeep') this.set('idle'); }
   /** A reward is on offer for a while (the chain cut, or the lamps gone out). */
   offer(kind: 'chain' | 'lantern') { if (!this.held && !this.rite) { this.reward = kind; this.rewardLeft = RIVER_OFFER; } }
   /** The hero took the offered reward: the scene plays, and the blow lands at its own moment. */
@@ -123,9 +136,12 @@ export class River implements Boss {
     const pool = f.round === 2 ? D.boss.hp2 : D.boss.hp1;
     if (this.held === 'drag') {
       f.invuln = Math.max(f.invuln, 0.15);
-      if (this.stage < DRAG.heave) { m.x = this.x + Math.sin(this.yaw) * 1.6; m.z = this.z + Math.cos(this.yaw) * 1.6; }
+      // the hook yanks him in across the shallows (over `pull`), then he is held at arm's reach until the heave
+      if (this.stage < DRAG.heave) { const u = Math.min(1, this.stage / DRAG_BEATS.pull), e = 1 - (1 - u) * (1 - u) * (1 - u); m.x = this.gx + (this.x + Math.sin(this.yaw) * DRAG_BEATS.reach - this.gx) * e; m.z = this.gz + (this.z + Math.cos(this.yaw) * DRAG_BEATS.reach - this.gz) * e; }
       if (cross(DRAG.dmg)) { f.invuln = 0; f.strikePlayer(GRAB_DRAG.drag, true, Math.atan2(this.x - m.x, this.z - m.z), 'dragDeep'); }
-      if (this.stage >= DRAG.end) this.held = null;
+      if (cross(DRAG.heave)) this.set('haul'); // the arm that took him under hauls him back
+      // it ends when its time is up, or the moment the hero dies or the boss is made to do something else (a reel, a kill): the scene never outlives its hold
+      if (this.stage >= DRAG.end || m.dead || (this.mode !== 'dragDeep' && this.mode !== 'haul')) this.letGo(f);
     }
     if (this.rite === 'chain') { if (cross(CHAIN.hit)) { f.damage(Math.round(pool * RIVER_REWARD_SHARE), 3.4, true, 0, 'blade', 'heavy'); this.set('snap'); } if (this.stage >= CHAIN.len) this.rite = null; }
     else if (this.rite === 'lantern') { if (cross(LANTERN.hit)) { f.damage(Math.round(pool * RIVER_REWARD_SHARE), 3.4, true, 0, 'blade', 'heavy'); this.set('reel'); } if (this.stage >= LANTERN.len) this.rite = null; }
