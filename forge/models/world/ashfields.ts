@@ -5,7 +5,7 @@ import { bakeAO, decimate, merge, meshField, type Baked, type Mesh } from '../..
 import { sheet } from '../../sheet.ts';
 
 // mats
-const STONE = 16, BANYAN = 17, SHROUD = 18, CHAR = 19, BONE = 20, ASH = 21, ROPE = 11, IRON = 12, CLAY = 25, MARIGOLD = 6, LEAF = 27, TIMBER = 41, DRY = 24;
+const STONE = 16, BANYAN = 17, SHROUD = 18, CHAR = 19, BONE = 20, ASH = 21, ROPE = 11, IRON = 12, CLAY = 25, MARIGOLD = 6, LEAF = 27, TIMBER = 41, DRY = 24, SOOT = 40;
 
 const erode = (a: number, seed: number) => (x: number, y: number, z: number) =>
   a * (0.9 * fbm(x * 1.7 + seed, y * 1.7, z * 1.7, 3) + 0.55 * Math.max(0, fbm(x * 5 + seed, y * 5, z * 5, 3) - 0.08) * 3 + 0.12 * noise(x * 24, y * 24, z * 24));
@@ -76,139 +76,183 @@ export async function coldPyre(variant: 0 | 1 | 2): Promise<Mesh> {
 }
 
 // ------------------------------------------------------------ the Great Banyan
-/** The landmark: a banyan 24 m tall, a crown some 40 m across, a bole fed by buttress strands, limbs that send down aerial roots. Some roots reach the ground as pillars; a few are charred at the tips. Origin at the foot of the bole. */
+/** The landmark: a wide, low banyan. A fluted bole of many twisting stems with buttresses; eight thick limbs running out nearly level to about 19 m, forking; a crown of separate leaf clumps sitting on the limbs with sky between; aerial roots of many lengths hanging in curtains (ropes that stop in mid-air, secondary trunks that reach the ground and flare); a few charred root tips. Origin at the foot of the bole. */
 export async function greatBanyan(): Promise<Mesh> {
-  const r = rng(2026), T = new Field(0.3), Lm = new Field(0.2), Rt = new Field(0.1), C = new Field(0.1);
-  // bole and buttress strands
-  T.put(cone([0, -0.3, 0], [0, 9.6, 0], 2.4, 1.3), { k: 0.5 });
-  for (let i = 0; i < 14; i++) {
-    const a = i / 14 * Math.PI * 2 + r() * 0.2, Rr = 2.5 + r() * 1.0;
-    chain(T, curve([[Math.cos(a) * Rr * 1.5, -0.3, Math.sin(a) * Rr * 1.5], [Math.cos(a) * Rr * 0.9, 1.6, Math.sin(a) * Rr * 0.9], [Math.cos(a + 0.05) * Rr * 0.7, 4.2, Math.sin(a + 0.05) * Rr * 0.7], [Math.cos(a + 0.1) * Rr * 0.65, 7.4, Math.sin(a + 0.1) * Rr * 0.65], [Math.cos(a + 0.12) * 1.2, 9.4, Math.sin(a + 0.12) * 1.2]], 10), t => 1.15 - 0.55 * t, 0.3);
-  }
-  // main limbs out of the bole, with sub-limbs; their points are where the aerial roots hang from
-  const anchors: V3[] = [];
-  for (let i = 0; i < 12; i++) {
-    const a = i / 12 * Math.PI * 2 + (r() - 0.5) * 0.35;
-    let p: V3 = [Math.cos(a) * 1.0, 9.0 + r() * 0.6, Math.sin(a) * 1.0], h = a;
-    const pts: V3[] = [p], dy = [1.1, 0.7, 0.3, -0.1, -0.35];
-    for (let j = 0; j < 5; j++) { h += (r() - 0.5) * 0.22; const s = 3.9 + r() * 0.8; p = add(p, [Math.cos(h) * s, dy[j] * (0.8 + r() * 0.5), Math.sin(h) * s]); pts.push(p); }
-    const cv = curve(pts, 16);
-    chain(Lm, cv, t => mix(0.95, 0.28, t), 0.3);
-    for (let k = 2; k <= 4; k += 2) for (let b = 0; b < 2; b++) {
-      const s = cv[k * 3], hh = h + (r() - 0.5) * 1.6;
-      const sub = curve([s, add(s, [Math.cos(hh) * 2.2, 0.2, Math.sin(hh) * 2.2]), add(s, [Math.cos(hh) * 4.4, -0.2, Math.sin(hh) * 4.4])], 6);
-      chain(Lm, sub, t => mix(0.42, 0.12, t), 0.2); anchors.push(...sub.slice(2));
+  const r = rng(2026);
+  const T = new Field(0.16), Lm = new Field(0.2), K = new Field(0.2), Rt = new Field(0.1), P = new Field(0.14), C = new Field(0.1);
+  // the bole: a core and nine stems twisting round each other, seven buttresses flaring at the foot
+  T.put(cone([0, -0.4, 0], [0, 7.5, 0], 1.5, 0.9), { k: 0.5 });
+  for (let i = 0; i < 9; i++) {
+    const a0 = i / 9 * Math.PI * 2 + r() * 0.3, pts: V3[] = [];
+    for (let k = 0; k <= 12; k++) {
+      const y = -0.4 + k * 0.85, rho = 1.25 - 0.45 * (y / 9) + 0.25 * Math.sin(y * 0.6 + i), a = a0 + 0.22 * y;
+      pts.push([Math.cos(a) * rho, y, Math.sin(a) * rho]);
     }
-    anchors.push(...cv.slice(4));
+    chain(T, pts, t => 0.62 - 0.22 * t, 0.2);
   }
-  const roots = anchors.filter(a => Math.hypot(a[0], a[2]) > 6);
-  // the crown: a dome and a layered ring of lobes at the limb tips, in their own field so its lumps do not swallow the limbs
-  const K = new Field(0.25);
-  K.put(ell([0, 13.6, 0], [10.5, 5.6, 10.5]), { k: 1.6 });
-  for (let i = 0; i < 26; i++) { // a shell of lobes: the crown rises in the middle and spreads and droops at the rim
-    const a = i / 26 * Math.PI * 2 + r() * 0.3, d = 8.5 + r() * 6, rim = Math.min(1, Math.max(0, (d - 8.5) / 6));
-    const y = 14.5 - rim * 4.2 + r() * 2.5, s = 2.6 + r() * 1.8;
-    K.put(ell([Math.cos(a) * d, y, Math.sin(a) * d], [s * 1.4, s * 0.75, s * 1.3], [r() * 0.4, r() * 6, r() * 0.4]), { k: 1.2 });
+  for (let i = 0; i < 7; i++) {
+    const a = i / 7 * Math.PI * 2 + r() * 0.4, R = 3.4 + r() * 0.8;
+    chain(T, curve([[Math.cos(a) * R, -0.3, Math.sin(a) * R], [Math.cos(a) * R * 0.55, 1.2, Math.sin(a) * R * 0.55], [Math.cos(a) * 1.1, 3.6, Math.sin(a) * 1.1]], 6), t => 0.8 - 0.5 * t, 0.3);
   }
-  for (let i = 0; i < 7; i++) { // tall lobes over the middle, so the crown is not one flat cloud
-    const a = i / 7 * Math.PI * 2 + r() * 0.5, d = 2.5 + r() * 5;
-    K.put(ell([Math.cos(a) * d, 17.5 + r() * 2.5, Math.sin(a) * d], [2.4 + r() * 1.2, 2.2 + r() * 1.2, 2.4 + r() * 1.2], [r() * 0.4, r() * 6, r() * 0.4]), { k: 1.2 });
+  // eight limbs out nearly level, forking; every point on them is a place a root can hang from
+  const limbPts: V3[] = [], crownAt: V3[] = [];
+  for (let i = 0; i < 8; i++) {
+    const a = i / 8 * Math.PI * 2 + (r() - 0.5) * 0.3;
+    let p: V3 = [Math.cos(a) * 0.9, 8.6 + r() * 0.8, Math.sin(a) * 0.9], h = a;
+    const pts: V3[] = [p];
+    for (let j = 0; j < 5; j++) {
+      h += (r() - 0.5) * 0.18;
+      const s = 3.8 + r() * 0.6;
+      p = add(p, [Math.cos(h) * s, [0.35, 0.1, -0.05, -0.25, -0.5][j] + (r() - 0.5) * 0.2, Math.sin(h) * s]); pts.push(p);
+    }
+    const cv = curve(pts, 16);
+    chain(Lm, cv, t => mix(1.25, 0.3, Math.pow(t, 0.7)), 0.3);
+    limbPts.push(...cv);
+    for (const k of [6, 11]) for (const sgn of [-1, 1]) {
+      const s = cv[k], hh = h + sgn * (0.35 + r() * 0.3);
+      const sub = curve([s, add(s, [Math.cos(hh) * 2.6, 0.2, Math.sin(hh) * 2.6]), add(s, [Math.cos(hh) * 5.2, -0.3 + r() * 0.3, Math.sin(hh) * 5.2])], 8);
+      chain(Lm, sub, t => mix(0.42, 0.12, t), 0.2);
+      limbPts.push(...sub); crownAt.push(sub[sub.length - 2]);
+    }
+    for (let k = 3; k <= 14; k++) crownAt.push(cv[k]);
   }
-  K.displace((x, y, z) => 0.9 * fbm(x * 0.22, y * 0.22, z * 0.22, 4) + 0.35 * ridged(x * 0.9, y * 0.9, z * 0.9, 3) - 0.2 + 0.03 * noise(x * 4, y * 4, z * 4), 1.6);
-  // aerial roots: ropes that hang from the crown, pillars that reach the ground
-  for (let i = 0; i < 130; i++) {
-    const a = roots[Math.floor(r() * roots.length)];
-    const pillar = r() < 0.3, charred = !pillar && r() < 0.08, outward = Math.atan2(a[2], a[0]) + (r() - 0.5) * 0.5;
-    const ye = pillar ? 0 : 2.5 + r() * 6.5, dist = pillar ? 0 : 0.6 + r() * 1.2;
+  // the crown: leaf clumps all along the limbs, a broken layer with sky between them
+  for (const c of crownAt) if (r() < 0.6) { // each clump: three to five lumps of uneven size, tilted, not one disc
+    const n = 3 + Math.floor(r() * 3), big = 1.8 + r() * 1.2;
+    for (let j = 0; j < n; j++) {
+      const s = big * (0.5 + r() * 0.6), ang = r() * 6.28, d = r() * big * 1.1;
+      K.put(ell([c[0] + Math.cos(ang) * d, c[1] + 0.2 + r() * 0.9, c[2] + Math.sin(ang) * d], [s * 1.2, s * (0.45 + r() * 0.5), s * (0.9 + r() * 0.4)], [(r() - 0.5) * 0.7, r() * 6.28, (r() - 0.5) * 0.7]), { k: 0.35 });
+    }
+  }
+  K.displace((x, y, z) => 0.35 * ridged(x * 1.6, y * 1.6, z * 1.6, 3) - 0.12 + 0.05 * noise(x * 5, y * 5, z * 5), 0.5);
+  // aerial roots: ropes of many lengths that stop in the air, secondary trunks that reach the ground and flare, stubs
+  const roots = limbPts.filter(p => Math.hypot(p[0], p[2]) > 4.5);
+  for (let i = 0; i < 170; i++) {
+    const a = roots[Math.floor(r() * roots.length)], u = r();
+    const kind = u < 0.12 ? 'trunk' : u < 0.82 ? 'rope' : 'stub';
+    const out = Math.atan2(a[2], a[0]) + (r() - 0.5) * 0.6;
+    const ye = kind === 'trunk' ? 0 : kind === 'stub' ? 1.6 + r() * 2.2 : Math.max(0.8, a[1] - (2 + r() * 7));
+    const dist = kind === 'trunk' ? 0.4 + r() * 1.2 : 0.5 + r() * 1.5;
     const ctrl: V3[] = [];
     for (let j = 0; j <= 5; j++) {
-      const t = j / 5, sway = Math.sin(t * 3 + i) * (pillar ? 0.4 : 0.7);
-      ctrl.push([a[0] + Math.cos(outward) * dist * t + sway, mix(a[1], ye, t), a[2] + Math.sin(outward) * dist * t + sway * 0.6]);
+      const t = j / 5, sway = Math.sin(t * 3 + i) * (kind === 'trunk' ? 0.3 : 0.6);
+      ctrl.push([a[0] + Math.cos(out) * dist * t + sway, mix(a[1], ye, t), a[2] + Math.sin(out) * dist * t + sway * 0.6]);
     }
-    const pts = curve(ctrl, 12);
-    const rad = pillar ? (t: number) => mix(0.22, 0.5, t) : (t: number) => mix(0.2 + r() * 0.05, 0.085, t);
-    chain(charred ? C : Rt, pts, rad, 0.12);
+    const pts = curve(ctrl, 10);
+    if (kind === 'trunk') {
+      chain(P, pts, t => 0.36 + 0.3 * t + 0.25 * Math.pow(t, 8), 0.2);
+      const g = pts[pts.length - 1];
+      for (let k = 0; k < 3; k++) { const b = k / 3 * Math.PI * 2 + r(); P.put(cone([g[0] + Math.cos(b) * 0.2, 0.05, g[2] + Math.sin(b) * 0.2], [g[0] + Math.cos(b) * 0.6, 1.1, g[2] + Math.sin(b) * 0.6], 0.2, 0.06), { k: 0.15 }); }
+    } else if (r() < 0.12) {
+      chain(C, pts, t => mix(0.15, 0.1, t), 0.1); // a charred tip: the ember in the root
+    } else {
+      chain(Rt, pts, t => mix(kind === 'stub' ? 0.17 : 0.14, 0.1, t), 0.08);
+    }
   }
-  return bakeParts([[T, 0.16, BANYAN, 5000], [Lm, 0.2, BANYAN, 5000], [K, 0.25, BANYAN, 7000], [Rt, 0.1, BANYAN, 6500], [C, 0.1, CHAR, 900]], 0.9);
+  return bakeParts([[T, 0.16, BANYAN, 5500], [Lm, 0.2, BANYAN, 4000], [K, 0.2, BANYAN, 5000], [Rt, 0.1, BANYAN, 5800], [P, 0.14, BANYAN, 3500], [C, 0.1, CHAR, 900]], 0.9);
 }
 
 // ------------------------------------------------------------ banyan arch
-/** Three roots fused into an arch over the sunken road (the road runs along z; the arch spans x, about 7.4 m, 6 m high). Hanging roots (the Hanging Ones wait on them) drop from its crown. variant 1 has a root spiralling one leg and longer ropes. */
+/** Two banyan trunks leaning in from the banks of the sunken road, each of four strands twisting round a core; their limbs cross overhead as an irregular multi-strand arch; hanging roots of many lengths drop from it, some to a walker's head. variant 1 leans its trunks unevenly, crosses lower, and has a root spiralling the right trunk. */
 export async function banyanArch(variant: 0 | 1): Promise<Mesh> {
-  const r = rng(515 + variant * 77), A = new Field(0.05), Q = new Field(0.035);
-  const thick = [0.5, 0.34, 0.42];
-  for (let i = 0; i < 3; i++) {
-    const zo = (i - 1) * 0.4 + (r() - 0.5) * 0.2;
-    const pts: V3[] = [];
-    for (let k = 0; k <= 28; k++) {
-      const s = k / 28, th = Math.PI * s;
-      pts.push([-3.7 * Math.cos(th), 6.0 * Math.pow(Math.sin(th), 0.6) - 0.9 * (1 - Math.sin(th)), zo + 0.3 * Math.sin(th * 2 + i * 2) * (variant ? 1.5 : 1)]);
+  const r = rng(515 + variant * 77), A = new Field(0.06), Q = new Field(0.035);
+  const base = variant ? 4.9 : 4.5, top = variant ? 0.7 : 1.1;
+  const trunk = (s: number, b: number, tp: number, thick: number) => {
+    const axis = curve([[s * b, -0.5, 0], [s * (b - 0.6), 1.5, 0.15 * s], [s * (b * 0.5 + tp * 0.5), 3.7, -0.1], [s * (tp + 0.5), 5.4, 0.1], [s * tp, 6.2, 0]], 12);
+    chain(A, axis, t => thick * (1 - 0.45 * t) * 0.9, 0.2);
+    for (let j = 0; j < 4; j++) { // four strands twisting round the core: the fluting of a banyan trunk
+      const pts: V3[] = axis.map((p, k) => {
+        const t = k / (axis.length - 1), rho = thick * (1 - 0.45 * t) + 0.08, phi = j * Math.PI / 2 + 2.6 * t + (variant ? 0.4 : 0);
+        return [p[0], p[1] + Math.cos(phi) * rho, p[2] + Math.sin(phi) * rho];
+      });
+      chain(A, pts, t => 0.26 * (1 - 0.4 * t) + 0.05, 0.12);
     }
-    const rr = thick[i];
-    chain(A, pts, t => rr * (0.62 + 0.38 * Math.abs(2 * t - 1)) + 0.04 * Math.sin(t * 17 + i), 0.12);
-    // knots where the strands wind past each other
-    for (const k of [6, 14, 22]) A.put(ball(pts[k], rr * 0.82 + r() * 0.1), { k: 0.15 });
+    return axis;
+  };
+  trunk(-1, base, top, 0.7);
+  trunk(1, variant ? base - 0.4 : base, variant ? 0.5 : top, variant ? 0.66 : 0.7);
+  // the crossing: three strands arching over the road, twisting, at different heights
+  const crossY = variant ? 5.6 : 6.4;
+  for (let j = 0; j < 3; j++) {
+    const pts: V3[] = [];
+    for (let k = 0; k <= 16; k++) {
+      const t = k / 16;
+      pts.push([-top + 2 * top * t, crossY + 0.5 * Math.sin(Math.PI * t) + 0.12 * Math.sin(t * 9 + j), 0.22 * Math.sin(2 * Math.PI * t + j * 2.1)]);
+    }
+    chain(A, pts, t => 0.34 - 0.08 * Math.abs(2 * t - 1) + 0.05 * Math.sin(t * 11 + j), 0.1);
+    for (const k of [4, 8, 12]) A.put(ball(pts[k], 0.3 + 0.1 * Math.sin(k + j)), { k: 0.15 }); // knots where the strands wind
   }
-  // buttress roots that feed the legs into the ground
+  // buttress roots that feed the trunks into the banks
   for (const side of [-1, 1]) for (let i = 0; i < 3; i++) {
-    const z = -0.5 + i * 0.5 + (r() - 0.5) * 0.2, x0 = side * 3.7, x1 = side * (3.7 + 1.2 + r() * 0.8);
+    const z = -0.5 + i * 0.5 + (r() - 0.5) * 0.2, x0 = side * base, x1 = side * (base + 1.1 + r() * 0.8);
     chain(A, curve([[x0, 0.5, z], [x0 + side * 0.4, -0.1, z], [x1, -0.25, z + (r() - 0.5) * 0.6]], 6), t => mix(0.3, 0.14, t), 0.1);
   }
-  // hanging ropes from the crown
-  for (let i = 0; i < (variant ? 12 : 9); i++) {
-    const x0 = -2.2 + r() * 4.4, y0 = 4.4 + r() * 1.3, z0 = -0.8 + r() * 1.6, ye = 1.1 + r() * (variant ? 2.6 : 2.0), sw = (r() - 0.5) * 0.4;
-    const ctrl: V3[] = [];
-    for (let j = 0; j <= 4; j++) { const t = j / 4; ctrl.push([x0 + sw * Math.sin(t * 3 + i), mix(y0, ye, t), z0 + 0.25 * Math.sin(t * 2 + i)]); }
-    chain(Q, curve(ctrl, 10), t => mix(0.13, 0.065, t), 0.08);
+  if (variant) { // a root spiralling the right trunk
+    const pts: V3[] = [];
+    for (let k = 0; k <= 30; k++) { const t = k / 30, ph = t * 6.2; pts.push([base - 0.5 - 0.7 * t + 0.2 * Math.cos(ph), 0.2 + 4.2 * t, 0.7 * Math.sin(ph)]); }
+    chain(Q, pts, t => mix(0.15, 0.08, t), 0.06);
   }
-  if (variant === 1) { // a root spiralling the left leg
-    const ctrl: V3[] = [];
-    for (let k = 0; k <= 30; k++) { const t = k / 30, ph = t * 6.2; ctrl.push([-3.5 + 0.7 * Math.cos(ph), 0.2 + 3.6 * t, 0.7 * Math.sin(ph)]); }
-    chain(Q, ctrl, t => mix(0.14, 0.08, t), 0.06);
+  // hanging roots from the crossing and the trunks: long and short, two nearly touching a walker's head
+  const hang = variant ? 15 : 12;
+  for (let i = 0; i < hang; i++) {
+    const x0 = -2.2 + r() * 4.4, y0 = crossY + 0.2 * Math.sin(x0) - 0.05, z0 = -0.7 + r() * 1.4;
+    const tipY = i < (variant ? 2 : 2) ? (variant && i === 0 ? 1.6 : 1.9) : 1.3 + r() * 3.2;
+    const sw = (r() - 0.5) * 0.4, ctrl: V3[] = [];
+    for (let j = 0; j <= 4; j++) { const t = j / 4; ctrl.push([x0 + sw * Math.sin(t * 3 + i), mix(y0, tipY, t), z0 + 0.25 * Math.sin(t * 2 + i)]); }
+    chain(Q, curve(ctrl, 10), t => mix(0.17, 0.07, t), 0.08);
   }
-  const bb: [V3, V3] = [[-4.4, -1.2, -1.5], [4.4, 6.8, 1.5]];
-  return bakeParts([[A, 0.05, BANYAN, 5200, bb], [Q, 0.035, BANYAN, 3200, bb]], 0.5);
+  const bb: [V3, V3] = [[-5.4, -1.2, -1.8], [5.4, 7.6, 1.8]];
+  return bakeParts([[A, 0.06, BANYAN, 5600, bb], [Q, 0.035, BANYAN, 3300, bb]], 0.5);
 }
 
 // ------------------------------------------------------------ graves
-/** An open grave cut into the ground: a pit with earth walls, a spoil ridge on one side. variant 0: a skull and bones on the floor, a spade stuck in the spoil. variant 1: a bound shroud bundle and a spade lying on the spoil. */
+/** An open grave cut into a low spoil mound: vertical earth walls about 1.5 m deep, a dark floor, a broken lip, a spade stuck in the spoil beside it. variant 0: a skull and bones on the floor. variant 1: a plank across the pit and a shroud bundle at the edge. */
 export async function grave(variant: 0 | 1): Promise<Mesh> {
-  const r = rng(88 + variant * 19), E = new Field(0.03), B = new Field(0.012), S = new Field(0.012), W = new Field(0.012);
-  const fy = variant ? -0.95 : -1.15, hx = variant ? 0.85 : 0.95, hz = 0.42;
-  E.put(box([0, -0.6, 0], [2.2, 0.8, 1.5], 0.42))
-    .put(box([0, (fy + 1) / 2, 0], [hx, (1 - fy) / 2, hz], 0.04), { op: 'sub', k: 0.06 })
-    .put(box([0, 0.02, 0], [hx + 0.22, 0.2, hz + 0.18], 0.12), { op: 'sub', k: 0.08 }) // the lip of the cut, sloping in
-    .put(ell([1.55, 0.02, 0], [0.5, 0.2, 1.2]), { k: 0.12 })
-    .displace(erode(0.06, 3), 0.12);
-  if (variant === 0) {
-    B.put(ball([0.2, fy + 0.12, 0.05], 0.1)).put(ball([0.26, fy + 0.13, 0.12], 0.08), { op: 'sub', k: 0.02 });
-    for (let i = 0; i < 4; i++) { const z = -0.2 + i * 0.1; B.put(cone([-0.12, fy + 0.04, z], [0.12, fy + 0.02, z + 0.05], 0.018, 0.016)); }
-    B.put(cone([-0.65, fy + 0.04, -0.2], [0.5, fy + 0.04, 0.25], 0.03, 0.025)).put(ball([-0.65, fy + 0.04, -0.2], 0.04)).put(ball([0.5, fy + 0.04, 0.25], 0.04));
-    B.put(cone([1.45, 0.25, -0.35], [1.7, 0.2, 0.3], 0.02, 0.018));
-  } else {
-    S.put(ell([-0.2, fy + 0.14, 0], [0.55, 0.14, 0.22], [0, 0.1, 0.3]), { k: 0.06 }).displace((x, y, z) => 0.012 * ridged(x * 6, y * 6, z * 6, 2), 0.02);
-    B.put(ball([0.5, fy + 0.1, 0.12], 0.1)).put(ball([0.56, fy + 0.11, 0.2], 0.08), { op: 'sub', k: 0.02 });
+  const r = rng(88 + variant * 19);
+  const E = new Field(0.03), D = new Field(0.02), B = new Field(0.012), S = new Field(0.012), W = new Field(0.012), Pl = new Field(0.02), Bu = new Field(0.015);
+  const fy = variant ? -1.1 : -1.3, hx = variant ? 0.8 : 0.85, hz = 0.42;
+  // the spoil dome, the cut with vertical walls, a lip of clods
+  E.put(ell([0, -0.75, 0], [1.75, 0.9, 1.3]), { k: 0.1 })
+    .put(box([0, (fy + 1) / 2, 0], [hx, (1 - fy) / 2, hz], 0.03), { op: 'sub', k: 0.02 })
+    .displace(erode(0.07, 3), 0.14);
+  for (let i = 0; i < 9; i++) {
+    const side = r() < 0.5 ? -1 : 1, x = side * (hx + 0.05 + r() * 0.3), z = (r() - 0.5) * 1.2;
+    E.put(ball([x, 0.08 + r() * 0.06, z], 0.05 + r() * 0.07), { k: 0.04 });
   }
-  const spade = (f: Field, shaft: [V3, V3]) => { f.put(cone(shaft[0], shaft[1], 0.028, 0.02)); };
-  if (variant === 0) { // spade upright in the spoil
-    spade(S, [[1.72, 0.1, 0.5], [1.8, 1.3, 0.6]]);
-    W.put(box([1.7, 0.08, 0.5], [0.15, 0.14, 0.012], 0.006, [0, 0, 0.12]), { k: 0.02 });
-  } else { // spade lying on the spoil
-    spade(S, [[1.2, 0.25, -0.6], [1.9, 0.25, -0.22]]);
-    W.put(box([1.98, 0.24, -0.12], [0.15, 0.13, 0.012], 0.006, [0, -0.7, 0]), { k: 0.02 });
+  D.put(ell([0, fy + 0.02, 0], [hx - 0.03, 0.05, hz - 0.03]), { k: 0.05 }); // dark soil on the floor
+  // the spade, stuck in the spoil beside the pit, the blade in the earth
+  S.put(cone([1.5, 0.05, 0.55], [1.62, 1.25, 0.62], 0.028, 0.022));
+  W.put(box([1.5, 0.08, 0.55], [0.14, 0.13, 0.012], 0.006, [0, 0, 0.1]), { k: 0.02 });
+  if (variant === 0) { // a skull and bones on the floor
+    B.put(ball([-0.1, fy + 0.12, 0.05], 0.1)).put(ball([-0.04, fy + 0.13, 0.12], 0.08), { op: 'sub', k: 0.02 });
+    for (let i = 0; i < 4; i++) { const z = -0.2 + i * 0.1; B.put(cone([-0.22, fy + 0.04, z], [0.1, fy + 0.03, z + 0.05], 0.018, 0.016)); }
+    B.put(cone([-0.6, fy + 0.04, -0.2], [0.45, fy + 0.04, 0.22], 0.03, 0.025)).put(ball([-0.6, fy + 0.04, -0.2], 0.04)).put(ball([0.45, fy + 0.04, 0.22], 0.04));
+  } else { // a plank across the pit, a shroud bundle at the edge
+    Pl.put(box([0, 0.2, 0], [1.2, 0.035, 0.2], 0.01, [0, 0.05, 0]), { k: 0.02 });
+    Bu.put(ell([-1.02, 0.12, 0.25], [0.3, 0.13, 0.2], [0, 0, 0.4]), { k: 0.06 }).displace((x, y, z) => 0.012 * ridged(x * 6, y * 6, z * 6, 2), 0.02);
   }
-  const bb: [V3, V3] = [[-2.4, -1.5, -1.7], [2.4, 1.2, 1.7]];
-  return bakeParts([[E, 0.03, ASH, 2000, bb], [B, 0.012, BONE, 450, bb], [S, 0.012, variant ? SHROUD : TIMBER, 350, bb], [W, 0.012, IRON, 300, bb]], 0.4);
+  const bbE: [V3, V3] = [[-2.8, -1.8, -2.0], [2.8, 0.7, 2.0]], bbS: [V3, V3] = [[-2.0, -1.5, -1.3], [2.0, 1.4, 1.3]];
+  return bakeParts([[E, 0.03, ASH, 2000, bbE], [D, 0.02, SOOT, 200, bbS], [B, 0.012, BONE, 400, bbS], [S, 0.012, TIMBER, 200, bbS], [W, 0.012, IRON, 200, bbS], [Pl, 0.02, DRY, 300, bbS], [Bu, 0.015, SHROUD, 300, bbS]], 0.4);
 }
 
-/** A heap of dug earth with clods round its foot and two bones poking out. */
+/** A heap of dug earth: a rough mound made of many angular clods and stones of different sizes, a few roots and bones sticking out, a spade planted in it. */
 export async function earthHeap(): Promise<Mesh> {
-  const r = rng(301), H = new Field(0.035), B = new Field(0.012), C = new Field(0.03);
-  H.put(ell([0, 0.1, 0], [1.25, 0.42, 0.9]), { k: 0.3 }).put(ell([-0.6, 0.05, 0.4], [0.6, 0.25, 0.5]), { k: 0.3 }).put(ell([0.7, 0.04, -0.35], [0.55, 0.2, 0.5]), { k: 0.3 })
-    .displace(erode(0.07, 11), 0.15);
-  for (let i = 0; i < 14; i++) { const a = r() * Math.PI * 2, d = 1.3 + r() * 0.7; C.put(ball([Math.cos(a) * d, 0.04, Math.sin(a) * d], 0.08 + r() * 0.08)); }
+  const r = rng(301), M = new Field(0.04), C = new Field(0.02), St = new Field(0.02), Rr = new Field(0.02), B = new Field(0.012), W = new Field(0.012), S = new Field(0.012);
+  M.put(ell([0, 0.05, 0], [1.25, 0.5, 1.0]), { k: 0.3 }).displace(erode(0.08, 11), 0.16);
+  for (let i = 0; i < 70; i++) {
+    const a = r() * Math.PI * 2, d = Math.pow(r(), 0.7) * 1.15, h = 0.5 * Math.pow(Math.max(0, 1 - (d / 1.3) ** 2), 0.6);
+    const s = 0.06 + Math.pow(r(), 2.2) * 0.22;
+    const c: V3 = [Math.cos(a) * d * 1.25, 0.02 + h * (0.55 + r() * 0.5), Math.sin(a) * d * 0.95];
+    const target = r() < 0.3 ? St : C;
+    target.put(box(c, [s, s * (0.5 + r() * 0.4), s * (0.7 + r() * 0.4)], 0.02, [r() * 3, r() * 3, r() * 3]), { k: 0.03 });
+  }
+  chain(Rr, curve([[0.6, 0.2, -0.5], [0.8, 0.05, -0.6], [1.1, -0.05, -0.5]], 4), t => 0.05 - 0.02 * t, 0.02);
   B.put(cone([-0.2, 0.25, 0.1], [-0.45, 0.42, 0.25], 0.025, 0.02)).put(cone([0.35, 0.22, -0.2], [0.6, 0.38, -0.32], 0.022, 0.018));
-  return bakeParts([[H, 0.035, ASH, 2200], [C, 0.03, ASH, 800], [B, 0.012, BONE, 200]], 0.35);
+  // the spade, planted in the heap
+  S.put(cone([0.2, 0.25, -0.25], [0.36, 1.25, -0.32], 0.028, 0.022));
+  W.put(box([0.2, 0.3, -0.25], [0.14, 0.13, 0.012], 0.006, [0, 0, -0.1]), { k: 0.02 });
+  const bb: [V3, V3] = [[-1.6, -0.4, -1.4], [1.6, 1.4, 1.4]];
+  return bakeParts([[M, 0.04, ASH, 1200, bb], [C, 0.02, ASH, 1400, bb], [St, 0.02, STONE, 500, bb], [Rr, 0.02, BANYAN, 200, bb], [B, 0.012, BONE, 150, bb], [W, 0.012, IRON, 150, bb], [S, 0.012, TIMBER, 150, bb]], 0.35);
 }
 
 // ------------------------------------------------------------ offerings
@@ -228,7 +272,7 @@ export async function offeringBowl(): Promise<Mesh> {
   // the lamp
   La.put(cyl([0.38, 0.02, 0.05], 0.07, 0.03, 0.008, 10)).put(cyl([0.38, 0.045, 0.05], 0.05, 0.03, 0.006, 10), { op: 'sub', k: 0.01 });
   La.put(cone([0.38, 0.05, 0.05], [0.44, 0.058, 0.05], 0.01, 0.006));
-  return bakeParts([[Bo, 0.01, CLAY, 1100], [F, 0.008, MARIGOLD, 900], [Lf, 0.008, LEAF, 150], [La, 0.008, CLAY, 300]], 0.3);
+  return bakeParts([[Bo, 0.008, CLAY, 1100], [F, 0.007, MARIGOLD, 900], [Lf, 0.007, LEAF, 150], [La, 0.007, CLAY, 300]], 0.3);
 }
 
 /** A bamboo pole, 2.7 m, with nodes and a crossbar at the top. The strip hangs from the crossbar (see clothStrip). */
@@ -311,4 +355,3 @@ async function rootGate(open: boolean): Promise<Mesh> {
 }
 export const rootGateClosed = () => rootGate(false);
 export const rootGateOpen = () => rootGate(true);
-
