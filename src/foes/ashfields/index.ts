@@ -7,7 +7,7 @@ import { HANGING, HangingOne } from './hanging.ts';
 export { Mourner, MOURNER, GRAB_GAP } from './mourner.ts';
 export { Hound, HOUND, LUNGE_LEAD } from './hound.ts';
 export { HangingOne, HANGING, DROP_RANGE, DROP_CUE, LAND_LEAD } from './hanging.ts';
-export { HoundPack, PACK_RING, PACK_SPACING, PACK_SPIN } from './pack.ts';
+export { HoundPack, PACK_RING, PACK_GAP, PACK_REST, PACK_BREATH, LUNGE_STRIKE_END, PACK_SPIN } from './pack.ts';
 
 /** Every kind of the region: its data, and how many hero blows (light, 13 damage each) it takes. */
 export const ASHFIELD_KINDS: Record<'mourner' | 'hound' | 'hanging', { spec: FoeSpec; blows: number }> = {

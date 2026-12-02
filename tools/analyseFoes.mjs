@@ -13,6 +13,8 @@ const KINDS = {
   mourner: () => [new Mourner(0, 2.5)],
   hound: () => spawnPack(3).hounds,
   hanging: () => [new HangingOne(0, 0)],
+  // a crowd, for the dodger's rate only: a four-pack and two mourners together
+  crowd: () => [...spawnPack(4).hounds, new Mourner(-2.5, 2.2), new Mourner(2.5, -2.2)],
 };
 
 /** One bout: the hero stands at the origin, facing +z. mode: passive | dodger | attacker. */

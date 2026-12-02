@@ -8,7 +8,7 @@ import type { Strike } from '../src/boss/strike.ts';
 import { Mourner, GRAB_GAP } from '../src/foes/ashfields/mourner.ts';
 import { spawnPack, type Hound } from '../src/foes/ashfields/hound.ts';
 import { HangingOne, DROP_CUE, DROP_RANGE } from '../src/foes/ashfields/hanging.ts';
-import { PACK_SPACING } from '../src/foes/ashfields/pack.ts';
+import { PACK_GAP, PACK_REST, LUNGE_STRIKE_END } from '../src/foes/ashfields/pack.ts';
 
 const DT = 1 / 60;
 const tap = (a: string): Press[] => [{ a, up: false }, { a, up: true }];
@@ -138,21 +138,39 @@ describe('ashfields: the mourner grab', () => {
   });
 });
 
-describe('ashfields: pack lunges are staggered', () => {
-  it('hounds lunge in turn, at least a quarter second apart, never two on one frame', () => {
+describe('ashfields: the pack lunges one at a time', () => {
+  it('one lunge in flight at a time; the next winds up only after the last strike window plus the rest', () => {
     const { hounds } = spawnPack(4);
     const e = mk(...hounds);
     const starts: number[] = [];
     const last = new Map<Hound, number>(hounds.map(h => [h, h.serial]));
-    for (let i = 0; i < 8 * 60; i++) {
+    let worst = 0;
+    for (let i = 0; i < 20 * 60; i++) {
       e.step(DT, 0, 0, []);
+      // in flight: a lunge still inside its wind-up or strike window
+      const inFlight = hounds.filter(h => h.attack?.name === 'lunge' && h.mt <= LUNGE_STRIKE_END).length;
+      worst = Math.max(worst, inFlight);
       for (const h of hounds) if (h.serial !== last.get(h)) { last.set(h, h.serial); starts.push(i); }
     }
-    expect(starts.length).toBeGreaterThanOrEqual(4);
+    expect(worst).toBe(1);
+    expect(starts.length).toBeGreaterThanOrEqual(5);
     for (let i = 1; i < starts.length; i++) {
       expect(starts[i] - starts[i - 1]).toBeGreaterThan(0);
-      expect((starts[i] - starts[i - 1]) * DT).toBeGreaterThanOrEqual(PACK_SPACING - 0.01);
+      expect((starts[i] - starts[i - 1]) * DT).toBeGreaterThanOrEqual(LUNGE_STRIKE_END + PACK_REST - 0.01);
+      expect((starts[i] - starts[i - 1]) * DT).toBeGreaterThanOrEqual(PACK_GAP - 0.02);
     }
+  });
+
+  it('the rest of the pack feints: a hop in with no strike', () => {
+    const { hounds } = spawnPack(4);
+    const e = mk(...hounds);
+    let feints = 0, strikes = 0;
+    for (let i = 0; i < 12 * 60; i++) {
+      e.step(DT, 0, 0, []);
+      for (const h of hounds) { if (h.mode === 'feint') feints++; if (h.attack && h.attack.name !== 'lunge') strikes++; }
+    }
+    expect(feints).toBeGreaterThan(0);
+    expect(strikes).toBe(0);
   });
 });
 
