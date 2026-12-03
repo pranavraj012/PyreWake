@@ -23,6 +23,8 @@ const RUNP = makePose({ hy: -0.06, hp: 12, sp: 11, np: -18, ra: -128, re: -60, r
 const FEET = CH.map(c => /^f[lr]/.test(c)), LOWER = CH.map(c => /^h/.test(c));
 
 export class PlayerView {
+  /** World height of the surface under the hero. */
+  groundY = 0;
   /** Drawn this far from where the hero stands, and rolled head over heels (a staged moment); the motor never sees it. */ offset = new THREE.Vector3(); tumble = 0;
   group = new THREE.Group(); rig = new Rig(HUMAN); body = new Body(this.rig, HUMAN_SPEC); footing = new Footing(); gait = new Gait([0, 0.5]); stride = new Stride(); /** Lean from speeding up (+) or pulling up (-), degrees. */ private push = 0; private spPrev = 0; chains: Chains;
   /** What casts the body's shadow: the mesh itself, or a stand-in. */ shadow!: THREE.Object3D; mesh: THREE.SkinnedMesh; weapon: THREE.Mesh; blade: Ribbon; eye: Ribbon; ghosts: Ghosts; fx: Fx; arm: Weapon;
@@ -41,7 +43,7 @@ export class PlayerView {
     this.blade = new Ribbon(96, 0.2, new THREE.Color(...arm.trail), 0); this.eye = new Ribbon(96, 0.34, new THREE.Color(1.6, 0.5, 0.1), 1);
     scene.add(this.blade.mesh, this.eye.mesh);
     this.ghosts = new Ghosts(scene, geoLo, this.rig.skeleton, ghostN);
-    const specs: ChainSpec[] = CLOTHS.flatMap(c => Array.from({ length: c.cols }, (_, i): ChainSpec => ({ bones: Array.from({ length: c.rows }, (_, j) => `${c.name}${i}_${j}`), anchor: c.anchor, tip: V(...c.at(colU(c, i), 1)), stiff: c.stiff, group: c.cols > 1 ? c.name : c.name + i, wind: c.name === 'cape' ? 1.5 : 0.8, drag: c.name === 'cape' ? 1.6 : 1.2 })));
+    const specs: ChainSpec[] = CLOTHS.flatMap(c => Array.from({ length: c.cols }, (_, i): ChainSpec => ({ bones: Array.from({ length: c.rows }, (_, j) => `${c.name}${i}_${j}`), anchor: c.anchor, tip: V(...c.at(colU(c, i), 1)), stiff: c.stiff, group: c.cols > 1 ? c.name : c.name + i, wind: c.name === 'scarf' ? 3.1 : c.name === 'cape' ? 1.45 : 0.8, drag: c.name === 'cape' ? 2.4 : 1.2 })));
     specs.push({ bones: ['braid1', 'braid2', 'braid3', 'braid4'], anchor: 'head', tip: V(0.008, 1.06, -0.145), stiff: 0.05, group: 'braid', wind: 0.3, drag: 0.8 });
     this.chains = new Chains(this.rig, specs, [{ a: 'hips', b: 'chest', r: 0.145 }, { a: 'chest', b: 'neck', r: 0.135 }, { a: 'thigh.L', b: 'shin.L', r: 0.105 }, { a: 'thigh.R', b: 'shin.R', r: 0.105 }, { a: 'shin.L', b: 'foot.L', r: 0.075 }, { a: 'shin.R', b: 'foot.R', r: 0.075 }, { a: 'upperArm.L', b: 'foreArm.L', r: 0.07 }, { a: 'upperArm.R', b: 'foreArm.R', r: 0.07 }]);
   }
@@ -104,12 +106,12 @@ export class PlayerView {
     const gaiting = !inClip && m.speed > 0.35 && m.y === 0;
     if (gaiting) {
       if (!this.wasGait) { this.stride.reset(this.footing.world, this.stepped ? 0.12 : 0.62); this.stepped = !this.stepped; }
-      const run = sst(2.2, 4.6, m.speed); this.stride.update(dt, V(m.vx, 0, m.vz), root, run, sst(5.4, 6.8, m.speed), L, R);
+      const run = sst(2.2, 4.6, m.speed); this.stride.update(dt, V(m.vx, 0, m.vz), root, run, sst(5.4, 6.8, m.speed), L, R, this.groundY);
       p[IX.flp] = this.stride.pitch[0]; p[IX.frp] = this.stride.pitch[1]; p[IX.flw] = 0; p[IX.frw] = 0;
       this.steps += this.stride.landed.length; for (const i of this.stride.landed) this.fx.puffs.emit(this.stride.pos[i], run > 0.6 ? 2 : 1, 0.3 + 0.3 * run, 0.6, t);
       this.footing.adopt(this.stride.pos[0], this.stride.pos[1]);
     } else {
-      this.body.footTargets(p, L, R); this.footing.update(L, R, root, dt, p[IX.air], 0.09); this.steps += this.footing.events.length;
+      this.body.footTargets(p, L, R); this.footing.update(L, R, root, dt, p[IX.air], this.groundY + 0.09); this.steps += this.footing.events.length;
     }
     this.wasGait = gaiting;
     // never let the hips outrun the planted feet
@@ -118,7 +120,11 @@ export class PlayerView {
       if (d <= reach) return; if (gaiting && !this.stride.stance[k]) { const q = (reach * 0.995) / d; f.set(hx + (f.x - hx) * q, hipY - (hipY - f.y) * q, f.z * q); } else over = Math.max(over, Math.min(0.14, (d - reach) * 0.9)); });
     this.drop += (over - this.drop) * Math.min(1, dt * 22); p[IX.hy] -= this.drop;
     this.body.solve(p); this.weapon.quaternion.copy(this.body.gripAdj).multiply(this.weaponQ);
-    const sp = Math.hypot(m.vx, m.vz); this.chains.update(root, dt, t, 1.1, -0.5, sp * 0.05); this.rig.apply(); this.group.updateMatrixWorld(true);
+    const sp = Math.hypot(m.vx, m.vz);
+    // Limit the apparent wind in a lunge so the hem stays clear of the blade.
+    const wake = Math.min(0.95, 6 / Math.max(1, sp));
+    this.chains.update(root, dt, t, 1.1 - m.vx * wake, -0.5 - m.vz * wake, 0, this.groundY);
+    this.rig.apply(); this.group.updateMatrixWorld(true);
 
     // --- trails and embers
     this.weapon.localToWorld(this.tip.set(0, this.arm.blade[1] + (inClip && m.clip!.name === 'rites' ? this.long : 0), 0)); this.weapon.localToWorld(this.base.set(0, this.arm.blade[0], 0));
@@ -128,36 +134,36 @@ export class PlayerView {
     const hb = this.rig.bones[this.rig.i('head')]; this.eyeW.set(0.029, 0.067, 0.078); hb.localToWorld(this.eyeW);
     const ew = (hot ? 0.25 : 0) + (this.auraStep >= 2 ? 0.45 : 0) + (inClip && /^dodge|rush/.test(m.clip!.name) ? 0.3 : 0); const up = V(0, 0.0075, 0); this.eye.push(this.eyeW.clone().sub(up), this.eyeW.clone().add(up), ew, t); this.eye.update(t);
     // the blade tip scraping stone
-    if (!hot && this.tip.y < 0.09 && this.tipSpeed > 0.7 && Math.random() < Math.min(0.75, this.tipSpeed * 0.16)) this.fx.sparks.emit(V(this.tip.x, 0.03, this.tip.z), V(-m.vx * 0.1, 0.5, -m.vz * 0.1), 2, 1.5 + this.tipSpeed * 0.25, 1.2, 0.45, t);
+    if (!hot && this.tip.y < this.groundY + 0.09 && this.tipSpeed > 0.7 && Math.random() < Math.min(0.75, this.tipSpeed * 0.16)) this.fx.sparks.emit(V(this.tip.x, this.groundY + 0.03, this.tip.z), V(-m.vx * 0.1, 0.5, -m.vz * 0.1), 2, 1.5 + this.tipSpeed * 0.25, 1.2, 0.45, t);
     if (hot && this.tipSpeed > 12 && Math.random() < 0.8) this.fx.sparks.emit(this.tip, V(0, 0.3, 0), 2, 0.9, 1.6, -0.9, t);
     this.aura.value += (this.auraStep - this.aura.value) * Math.min(1, dt * 3); const rites = inClip && m.clip!.name === 'rites', wantLong = inClip && m.clip!.name === 'pyreWheel' && m.t > 0.12 && m.t < 0.95 ? 0.9 : rites && m.t > 0.4 && m.t < 3.6 ? (m.t < 1.4 ? sst(0.4, 0.8, m.t) * 0.6 : m.t < 1.95 ? 0.6 + sst(1.4, 1.75, m.t) * 3.4 : m.t < 2.9 ? 2.2 : 2.6 * sst(3.5, 2.95, m.t)) : this.auraStep >= 4 ? 1.1 : 0; this.long += (wantLong - this.long) * Math.min(1, dt * 18); this.blaze.set(Math.max(0.2, this.long), rites ? Math.min(1, this.long) : Math.min(0.3, this.long * 0.3));
     this.auraFx(m, t, dt, sp);
     const charging = inClip && m.clip!.name === this.arm.charge ? Math.min(1, m.t / 1.2) : 0, want = 0.35 + this.fireK * 0.75 + this.aura.value * 0.16 + charging * 1.1 + (hot ? 0.35 : 0) + (m.calm < 2 ? 0.15 : 0);
     this.ember += (want - this.ember) * Math.min(1, dt * 5); SHARED.uEmber.value = this.ember;
-    if (this.glow) { const f = this.rig.bones[this.rig.i('foreArm.R')].getWorldPosition(V()); this.glow.position.set(f.x + Math.sin(m.yaw) * 0.35, 0.95, f.z + Math.cos(m.yaw) * 0.35); this.glow.intensity = 0.5 + this.ember * 1.25 + this.shake * 2.5; this.glow.distance = 6; if (this.boomK > 0.02) { this.glow.position.copy(this.boomAt); this.glow.distance = 16; this.glow.intensity = 90 * this.boomK; } } this.boomK *= Math.exp(-dt * 5);
+    if (this.glow) { const f = this.rig.bones[this.rig.i('foreArm.R')].getWorldPosition(V()); this.glow.position.set(f.x + Math.sin(m.yaw) * 0.35, f.y, f.z + Math.cos(m.yaw) * 0.35); this.glow.intensity = 0.5 + this.ember * 1.25 + this.shake * 2.5; this.glow.distance = 6; if (this.boomK > 0.02) { this.glow.position.copy(this.boomAt); this.glow.distance = 16; this.glow.intensity = 90 * this.boomK; } } this.boomK *= Math.exp(-dt * 5);
     if (Math.random() < dt * (3 + charging * 60)) { const h = this.rig.bones[this.rig.i(Math.random() < 0.5 ? 'foreArm.L' : 'foreArm.R')], q = V(0, 0, 0); h.localToWorld(q); this.fx.sparks.emit(q, V(0, 0.8, 0), 1, 0.35, 1.2, -1.6, t); }
     for (const e of m.events) {
-      if (e.startsWith('clip:dodge')) { this.ghostT = 0.26; this.ghosts.snap(t); this.fx.sparks.emit(V(m.x, 0.9, m.z), V(0, 0.2, 0), 22, 1.6, 2, -1.1, t); this.fx.puffs.emit(V(m.x, 0, m.z), 5, 0.9, 0.9, t); }
+      if (e.startsWith('clip:dodge')) { this.ghostT = 0.26; this.ghosts.snap(t); this.fx.sparks.emit(V(m.x, 0.9, m.z), V(0, 0.2, 0), 22, 1.6, 2, -1.1, t); this.fx.puffs.emit(V(m.x, this.groundY, m.z), 5, 0.9, 0.9, t); }
       if (e === 'fx:slam') { this.shake = 0.5; const g = V(this.tip.x, 0.05, this.tip.z); this.fx.sparks.emit(g, V(0, 0.9, 0), 70, 4.6, 1.9, 0.9, t); this.fx.sparks.emit(g, V(0, 0.4, 0), 40, 2.2, 2.2, -1.8, t); this.fx.puffs.emit(g, 14, 2.4, 1.3, t); }
       if (e === 'fx:erupt') { this.shake = 0.75; const f = V(Math.sin(m.yaw), 0, Math.cos(m.yaw)), g = V(m.x, 0.06, m.z).addScaledVector(f, 0.6); this.fx.bursts.add('ground', g, 7, 0.6, t); for (let i = 0; i < 7; i++) { const a = m.yaw + (i - 3) * 0.5, r = 1.5 + (i & 1) * 0.5; this.fx.bursts.add('pillar', V(m.x + Math.sin(a) * r, 0, m.z + Math.cos(a) * r), 1.9 + Math.random() * 0.8, 0.6, t + 0.03 + Math.abs(i - 3) * 0.04); } this.fx.sparks.emit(g, V(0, 1.1, 0), 80, 5, 2, 0.9, t); this.fx.sparks.emit(g, V(0, 0.6, 0), 40, 2.4, 2.2, -2, t); this.fx.puffs.emit(g, 14, 2.8, 1.4, t); }
       if (e === 'fx:thrust') { const f = V(Math.sin(m.yaw), 0.05, Math.cos(m.yaw)); for (const [d, z] of [[0.9, 1.1], [1.9, 1.7]]) this.fx.bursts.add('ring', V(m.x + f.x * d, 1.25, m.z + f.z * d), z, 0.3, t + d * 0.02); this.fx.sparks.emit(this.tip, f, 36, 7, 0.5, 0.5, t); }
-      if (e === 'fx:scrapeFeet') { for (const w of this.footing.world) { this.fx.sparks.emit(V(w.x, 0.03, w.z), V(Math.sin(m.yaw) * 0.7, 0.4, Math.cos(m.yaw) * 0.7), 8, 2.4, 1.0, 0.4, t); } this.fx.puffs.emit(V(m.x, 0, m.z), 4, 0.8, 0.8, t); }
+      if (e === 'fx:scrapeFeet') { for (const w of this.footing.world) { this.fx.sparks.emit(V(w.x, 0.03, w.z), V(Math.sin(m.yaw) * 0.7, 0.4, Math.cos(m.yaw) * 0.7), 8, 2.4, 1.0, 0.4, t); } this.fx.puffs.emit(V(m.x, this.groundY, m.z), 4, 0.8, 0.8, t); }
       if (e === 'fx:heal') { this.ember = 1.6; this.flash.value.set(1, 0.36, 0.07, 0.16); for (let i = 0; i < 14; i++) { const a = i / 14 * 6.283; this.fx.sparks.emit(V(m.x + Math.cos(a) * 0.55, 0.1, m.z + Math.sin(a) * 0.55), V(-Math.cos(a) * 0.25, 1.5, -Math.sin(a) * 0.25), 3, 1.3, 0.5, -1.5, t); } }
-      if (e === 'fx:vanish') { this.ghosts.snap(t); this.fx.sparks.emit(V(m.x, 1, m.z), V(0, 0.4, 0), 60, 2.4, 2.4, -1.6, t); this.fx.bursts.add('fire', V(m.x, 0.8, m.z), 1.7, 0.5, t, 1); this.fx.puffs.emit(V(m.x, 0, m.z), 8, 1.4, 1.0, t); }
-      if (e === 'fx:reform') { this.shake = 0.2; this.fx.sparks.emit(V(m.x, 0.8, m.z), V(Math.sin(m.yaw), 0.2, Math.cos(m.yaw)), 40, 3, 2, -1.2, t); this.fx.puffs.emit(V(m.x, 0, m.z), 8, 1.6, 1.0, t); }
-      if (e === 'land') { const hard = m.clip?.name === this.arm.air.hit; if (!hard) this.fx.puffs.emit(V(m.x, 0, m.z), 8, 1.5, 0.9, t); }
-      if (e === 'clip:jump') { this.ghosts.snap(t); this.fx.puffs.emit(V(m.x, 0, m.z), 4, 1.4, 0.7, t); this.fx.sparks.emit(V(m.x, 0.1, m.z), V(0, 0.7, 0), 14, 2, 2, 0.4, t); }
+      if (e === 'fx:vanish') { this.ghosts.snap(t); this.fx.sparks.emit(V(m.x, 1, m.z), V(0, 0.4, 0), 60, 2.4, 2.4, -1.6, t); this.fx.bursts.add('fire', V(m.x, 0.8, m.z), 1.7, 0.5, t, 1); this.fx.puffs.emit(V(m.x, this.groundY, m.z), 8, 1.4, 1.0, t); }
+      if (e === 'fx:reform') { this.shake = 0.2; this.fx.sparks.emit(V(m.x, 0.8, m.z), V(Math.sin(m.yaw), 0.2, Math.cos(m.yaw)), 40, 3, 2, -1.2, t); this.fx.puffs.emit(V(m.x, this.groundY, m.z), 8, 1.6, 1.0, t); }
+      if (e === 'land') { const hard = m.clip?.name === this.arm.air.hit; if (!hard) this.fx.puffs.emit(V(m.x, this.groundY, m.z), 8, 1.5, 0.9, t); }
+      if (e === 'clip:jump') { this.ghosts.snap(t); this.fx.puffs.emit(V(m.x, this.groundY, m.z), 4, 1.4, 0.7, t); this.fx.sparks.emit(V(m.x, 0.1, m.z), V(0, 0.7, 0), 14, 2, 2, 0.4, t); }
       if (e === 'fx:dive') { this.ghosts.snap(t); this.ghostT = 0.3; this.fx.bursts.add('ring', V(m.x, m.y + 1.1, m.z), 2.6, 0.3, t); this.fx.sparks.emit(V(m.x, m.y + 1, m.z), V(0, 0.4, 0), 24, 2.4, 2, -0.6, t); }
       if (e === 'fx:plunge') { this.shake = 0.8; this.ember = 1.8; const g = V(m.x + Math.sin(m.yaw) * 0.5, 0.06, m.z + Math.cos(m.yaw) * 0.5), hot = m.sky > 0; this.fx.bursts.add('ground', g, hot ? 8 : 5.5, 0.5, t); for (let i = 0; i < (hot ? 7 : 4); i++) { const a = m.yaw + (i - (hot ? 3 : 1.5)) * 0.66, r = 1.5 + (i & 1) * 0.5; this.fx.bursts.add('pillar', V(m.x + Math.sin(a) * r, 0, m.z + Math.cos(a) * r), 1.3 + Math.random() * 0.6, 0.5, t + 0.02 + i * 0.015); } this.fx.sparks.emit(g, V(0, 1, 0), 80, 5.2, 2, 0.9, t); this.fx.sparks.emit(g, V(0, 0.5, 0), 36, 2.4, 2.2, -1.8, t); this.fx.puffs.emit(g, 7, 2.6, 1.1, t); this.boomAt.copy(g).setY(1.2); this.boomK = Math.max(this.boomK, 0.35); }
       if (e === 'fx:wipe') { this.ember = 1.7; for (let i = 0; i < 10; i++) this.fx.sparks.emit(this.base.clone().lerp(this.tip, i / 9), V(0, 0.8, 0), 4, 1, 1.6, -1.4, t + i * 0.025); }
       if (e === 'fx:wheel') { this.ember = 1.8; this.ghosts.snap(t); this.fx.bursts.add('ring', V(m.x + Math.cos(m.yaw) * -0.5, 1.15, m.z + Math.sin(m.yaw) * 0.5), 2.4, 0.35, t, 0, 1.5, 0.7, 0.3); }
       if (e === 'fx:pillar') { this.shake = 0.5; this.ember = 2; for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283; this.fx.bursts.add('pillar', V(m.x + Math.cos(a) * 1.5, 0, m.z + Math.sin(a) * 1.5), 2.4, 0.7, t + i * 0.02); } this.fx.bursts.add('ground', V(m.x, 0.06, m.z), 7, 0.7, t); }
       if (e === 'fx:rcut') { this.ghosts.snap(t); this.shake = 0.35; }
-      if (e === 'fx:rlast') { this.ghosts.snap(t); this.shake = 0.5; this.fx.puffs.emit(V(m.x, 0, m.z), 12, 2, 1.1, t); this.fx.sparks.emit(V(m.x, 0.05, m.z), V(Math.sin(m.yaw), 0.3, Math.cos(m.yaw)), 40, 4.5, 1, 0.6, t); }
+      if (e === 'fx:rlast') { this.ghosts.snap(t); this.shake = 0.5; this.fx.puffs.emit(V(m.x, this.groundY, m.z), 12, 2, 1.1, t); this.fx.sparks.emit(V(m.x, 0.05, m.z), V(Math.sin(m.yaw), 0.3, Math.cos(m.yaw)), 40, 4.5, 1, 0.6, t); }
       if (e === 'fx:riposte') { this.shake = 0.6; this.ember = 1.8; const f = V(Math.sin(m.yaw), 0, Math.cos(m.yaw)); for (let i = 0; i < 3; i++) this.fx.bursts.add('pillar', V(m.x + f.x * (0.9 + i * 0.7), 0, m.z + f.z * (0.9 + i * 0.7)), 1.6 + i * 0.3, 0.5, t + i * 0.03); }
       if (e === 'fx:impale' || e === 'fx:twist') { this.shake = 0.6; this.ember = 1.9; }
       if (e === 'fx:finale') { this.shake = 1; this.ember = 2; this.ghosts.snap(t); }
-      if (e === 'fx:dust') this.fx.puffs.emit(V(m.x, 0, m.z), 8, 1.4, 1.0, t);
+      if (e === 'fx:dust') this.fx.puffs.emit(V(m.x, this.groundY, m.z), 8, 1.4, 1.0, t);
       if (e === 'fx:crescent') { this.shake = 0.3; this.fx.sparks.emit(this.tip, dirOf(0, 60), 40, 4, 1.8, 0.8, t); }
       if (e === 'fx:flare') { this.ember = 1.5; for (const h of ['hand.L', 'hand.R']) { const q = V(); this.rig.bones[this.rig.i(h)].localToWorld(q); this.fx.sparks.emit(q, V(0, 1, 0), 12, 0.8, 1.5, -1.6, t); } }
       if (e === 'fx:flick') this.fx.sparks.emit(this.tip, V(Math.sin(m.yaw - 1.4), -0.1, Math.cos(m.yaw - 1.4)), 26, 5, 0.9, 0.5, t);
@@ -166,7 +172,7 @@ export class PlayerView {
       if (e === 'fx:palm') { this.shake = 0.4; this.ember = 1.7; const f = V(Math.sin(m.yaw), 0.05, Math.cos(m.yaw)), p = V(); this.rig.bones[this.rig.i('hand.L')].getWorldPosition(p); for (let i = 0; i < 3; i++) this.fx.bursts.add('fire', p.clone().addScaledVector(f, 0.3 + i * 0.5), 1.1 + i * 0.5, 0.45, t + i * 0.03, i * 2); this.fx.bursts.add('ring', p.clone().addScaledVector(f, 0.4), 2.2, 0.3, t); this.fx.sparks.emit(p, f, 60, 6, 0.9, 0.5, t); this.fx.sparks.emit(p, f, 30, 3, 1.4, -1.3, t); }
       if (e === 'fx:blur') { this.ghosts.snap(t); this.fx.sparks.emit(V(m.x, 1, m.z), V(0, 0.2, 0), 10, 2, 2, -1, t); }
       if (e === 'fx:reckon' || e === 'fx:wrench') { this.shake = 0.7; this.ember = 1.8; }
-      if (e === 'fx:wave') { this.shake = 0.7; for (let i = 0; i < 8; i++) { const d = 1.2 + i * 0.85, q = V(m.x + Math.sin(m.yaw) * d, 0, m.z + Math.cos(m.yaw) * d); this.fx.bursts.add('pillar', q, 2.0 + Math.random() * 0.7, 0.6, t + i * 0.035); this.fx.sparks.emit(V(q.x, 0.3, q.z), V(0, 1, 0), 8, 3.5, 1.6, 0.7, t + i * 0.035); } this.fx.bursts.add('ground', V(m.x, 0.06, m.z), 5, 0.5, t); this.fx.puffs.emit(V(m.x, 0, m.z), 12, 2.6, 1.3, t); }
+      if (e === 'fx:wave') { this.shake = 0.7; for (let i = 0; i < 8; i++) { const d = 1.2 + i * 0.85, q = V(m.x + Math.sin(m.yaw) * d, 0, m.z + Math.cos(m.yaw) * d); this.fx.bursts.add('pillar', q, 2.0 + Math.random() * 0.7, 0.6, t + i * 0.035); this.fx.sparks.emit(V(q.x, 0.3, q.z), V(0, 1, 0), 8, 3.5, 1.6, 0.7, t + i * 0.035); } this.fx.bursts.add('ground', V(m.x, 0.06, m.z), 5, 0.5, t); this.fx.puffs.emit(V(m.x, this.groundY, m.z), 12, 2.6, 1.3, t); }
       if (e === 'fx:throw' || e === 'fx:sunder') { const big = e === 'fx:sunder'; this.shake = big ? 0.5 : 0.2; this.ember = 1.6; const f = V(Math.sin(m.yaw), 0, Math.cos(m.yaw)); this.fx.sparks.emit(V(m.x + f.x, 1.2, m.z + f.z), f, big ? 70 : 24, 5, 1.2, 0.6, t); if (big) this.fx.bursts.add('flare', V(m.x + f.x, 1.4, m.z + f.z), 3, 0.25, t); }
       if (e === 'fx:rekindle') { this.shake = 0.8; this.ember = 2; this.flash.value.set(1, 0.36, 0.07, 1.2); this.fx.bursts.add('ground', V(m.x, 0.06, m.z), 10, 0.7, t); this.fx.bursts.add('flare', V(m.x, 1.2, m.z), 6, 0.35, t); for (let i = 0; i < 9; i++) { const a = i / 9 * 6.283; this.fx.bursts.add('pillar', V(m.x + Math.cos(a) * 1.4, 0, m.z + Math.sin(a) * 1.4), 2.6, 0.8, t + 0.03); } this.fx.sparks.emit(V(m.x, 1.2, m.z), V(0, 0.4, 0), 120, 5, 2.4, -1.6, t); this.boomAt.set(m.x, 1.6, m.z); this.boomK = 1; }
       if (e === 'fx:rites') { this.shake = 1; this.ember = 2; }
@@ -174,7 +180,7 @@ export class PlayerView {
       if (e === 'fx:stepCut') { this.shake = 0.7; this.ember = 1.9; const g = V(this.tip.x, 0.05, this.tip.z); this.fx.bursts.add('ground', g, 4, 0.5, t); this.fx.sparks.emit(g, V(0, 1, 0), 60, 4.5, 2, 0.8, t); this.fx.puffs.emit(g, 8, 2, 1.1, t); }
       if (e === 'fx:wheelFire') { this.ember = 1.9; this.ghosts.snap(t); this.fx.bursts.add('ring', V(m.x, 1.0, m.z), 5.2, 0.32, t, 0, 1.6, 0.6, 0.15); }
       if (e === 'fx:ashfall') { this.ember = 2; const q = V(); this.rig.bones[this.rig.i('hand.L')].localToWorld(q); this.fx.bursts.add('flare', q, 2.4, 0.4, t); this.fx.sparks.emit(q, V(0, 1, 0), 60, 7, 1.4, -0.6, t); this.boomAt.copy(q); this.boomK = Math.max(this.boomK, 0.4); }
-      if (e === 'fx:scrape') this.fx.sparks.emit(V(this.tip.x, 0.03, this.tip.z), V(Math.sin(m.yaw) * 0.7, 0.6, Math.cos(m.yaw) * 0.7), 10, 3, 0.9, 0.5, t);
+      if (e === 'fx:scrape') this.fx.sparks.emit(V(this.tip.x, this.groundY + 0.03, this.tip.z), V(Math.sin(m.yaw) * 0.7, 0.6, Math.cos(m.yaw) * 0.7), 10, 3, 0.9, 0.5, t);
     }
     // Cinder Rush: body to ash and back, a burning wall where it passed
     const rush = inClip && m.clip!.name === 'rush', dead = inClip && m.clip!.name === 'die';

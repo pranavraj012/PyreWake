@@ -21,7 +21,7 @@ export class Chains {
     for (let i = 1; i < this.c.length; i++) if (this.c[i].spec.group === this.c[i - 1].spec.group) this.links.push([i - 1, i, 0]);
   }
   /** Run after the body is solved; writes rig locals for the chain bones. */
-  update(root: THREE.Matrix4, dt: number, time: number, windX: number, windZ: number, velHint = 0) {
+  update(root: THREE.Matrix4, dt: number, time: number, windX: number, windZ: number, velHint = 0, groundY = 0) {
     const r = this.rig; this.mat.copy(root).invert();
     for (let i = 0; i < this.caps.length; i++) { this.capW[i][0].copy(r.pos[this.caps[i].a]).applyMatrix4(root); this.capW[i][1].copy(r.pos[this.caps[i].b]).applyMatrix4(root); }
     const home = (c: Chain, j: number, out: THREE.Vector3) => out.copy(c.rest[j]).sub(r.rest[c.anchor]).applyQuaternion(r.rot[c.anchor]).add(r.pos[c.anchor]).applyMatrix4(root);
@@ -50,7 +50,7 @@ export class Chains {
             this.A.copy(b).sub(a); this.B.copy(p).sub(a); const u = Math.max(0, Math.min(1, this.B.dot(this.A) / (this.A.lengthSq() || 1))); this.t.copy(a).addScaledVector(this.A, u); this.B.copy(p).sub(this.t); const d = this.B.length();
             if (d < rad && d > 1e-5) { p.addScaledVector(this.B, (rad - d) / d); c.o[j].lerp(p, 0.25); }
           }
-          if (p.y < 0.025) { p.y = 0.025; c.o[j].x += (p.x - c.o[j].x) * 0.4; c.o[j].z += (p.z - c.o[j].z) * 0.4; }
+          if (p.y < groundY + 0.025) { p.y = groundY + 0.025; c.o[j].x += (p.x - c.o[j].x) * 0.4; c.o[j].z += (p.z - c.o[j].z) * 0.4; }
         }
       }
     }
