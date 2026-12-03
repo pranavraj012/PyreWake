@@ -2,8 +2,8 @@
 import type { Strike } from '../../boss/strike.ts';
 import type { Attack, FoeSpec } from '../foe.ts';
 
-/** Life is about nine light blows (13 each); a stuck spade takes 1.5x. Drops Pyre-iron and a lot of Kauri. */
-export const GRAVEDIGGER: FoeSpec = { kind: 'gravedigger', life: 120, r: 0.8, speed: 2.4, reach: 1.9, kauri: 150, iron: 2, cooldown: 1.1, stagger: 1.0 };
+/** Life is about 14 light blows (13 each; a stuck spade takes 1.5x, so 10 to 12 landed in practice); a stuck spade takes 1.5x. Drops Pyre-iron and a lot of Kauri. */
+export const GRAVEDIGGER: FoeSpec = { kind: 'gravedigger', life: 180, r: 0.8, speed: 2.4, reach: 1.9, kauri: 150, iron: 2, cooldown: 1.1, stagger: 1.0 };
 export const NAME = 'The Gravedigger';
 
 /** Spade Sweep: white, cue lead 0.5 s, a wide waist-high arc (radius from his centre, half-angle degrees). */
