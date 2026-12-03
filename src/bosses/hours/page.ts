@@ -83,7 +83,9 @@ function wireHours(k: WireKit<HoursParts>): Wired {
   const toHer = () => { const dx = m.x - sim.x, dz = m.z - sim.z, d = Math.hypot(dx, dz) || 1; return [dx / d, dz / d] as const; };
   const hurl: MomentSpec = {
     frame: (t, eye, at) => { const [ux, uz] = toHer(), y = gripLift(t) + 1.0;
-      if (t < GRIP.throw) { const l = Math.min(1, t / 0.6); eye.set(m.x + ux * 4.4 + uz * 2.3, 1.15 + 0.35 * l, m.z + uz * 4.4 - ux * 2.3); at.set(m.x * 0.55 + sim.x * 0.45, 2.5 + 0.7 * l, m.z * 0.55 + sim.z * 0.45); return 52 - 4 * l; }
+      if (t < 0.55) { const l = Math.min(1, t / 0.55); eye.set(m.x + ux * 4.4 + uz * 2.3, 1.15 + 0.35 * l, m.z + uz * 4.4 - ux * 2.3); at.set(m.x * 0.55 + sim.x * 0.45, 2.5 + 0.7 * l, m.z * 0.55 + sim.z * 0.45); return 52 - 4 * l; }
+      // Rise beside the keeper's shoulder, outside both his hood and the Pall's broad linen hem.
+      if (t < GRIP.throw) { eye.set(m.x + ux * 2.6 + uz * 2.8, gripLift(t) + 2.0, m.z + uz * 2.6 - ux * 2.8); v2.mark('head', at); at.lerp(new THREE.Vector3(m.x, gripLift(t) + 1.25, m.z), 0.18); return 52; }
       if (t < GRIP.impact) { eye.set(m.x + ux * 7.5 + uz * 3.2, 0.9, m.z + uz * 7.5 - ux * 3.2); at.set(m.x, y, m.z); return 56; }
       eye.set(m.x + ux * 4.6 + uz * 2.6, 2.6, m.z + uz * 4.6 - ux * 2.6); at.set(m.x, 0.5, m.z); return 46; },
     letterbox: true, hero: (t, o) => o.set(0, gripLift(t), 0), tumble: gripTumble, rate: t => t > GRIP.impact - 0.2 && t < GRIP.impact + 0.15 ? 0.3 : 1,
@@ -160,6 +162,7 @@ function wireHours(k: WireKit<HoursParts>): Wired {
       hd.step(sd, dt, t);
       if (!intro.active) dir.mono = Math.max(turn.mono, 0);
     },
+    end() { ending.compose(); },
     blocker: () => ({ x: sim.x, z: sim.z, r: sim.y > 0.6 ? -9 : sim.r }),
     clock: () => sim.mt,
     reset() {

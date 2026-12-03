@@ -33,6 +33,7 @@ function boxes(list: [number, number, number, number, number, number, number, nu
 export async function buildHouse(tex: TexSet, tier: Tier) {
   const lo = tier.name !== 'high', ph = tier.name === 'phone', r = seeded(41), group = new THREE.Group();
   const stone = surface(tex, tier, { world: true, ash: 0.22 }), floor = surface(tex, tier, { world: true, ash: 0.42, scars: true }), held = surface(tex, tier, { world: false, ash: 0.2 });
+  const linen = surface(tex, tier, { world: false, ash: 0.18, side: THREE.DoubleSide });
   const mesh = (g: THREE.BufferGeometry, m: THREE.Material, cast = true) => { const o = new THREE.Mesh(g, m); o.castShadow = cast; o.receiveShadow = true; o.customDepthMaterial = DEPTH.still; group.add(o); return o; };
   const inst = (g: THREE.BufferGeometry, m: THREE.Material, list: THREE.Matrix4[], cast = true) => { const o = new THREE.InstancedMesh(g, m, Math.max(1, list.length)); list.forEach((x, i) => o.setMatrixAt(i, x)); o.count = list.length; o.castShadow = cast; o.receiveShadow = true; o.customDepthMaterial = DEPTH.inst; o.frustumCulled = false; group.add(o); return o; };
   const M = (x: number, y: number, z: number, ry = 0, s = 1, rx = 0, rz = 0) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz, 'YXZ')), new THREE.Vector3(s, s, s));
@@ -42,7 +43,7 @@ export async function buildHouse(tex: TexSet, tier: Tier) {
   const bed = new THREE.PlaneGeometry(400, 400, 1, 1).rotateX(-Math.PI / 2); bed.setAttribute('aInfo', new THREE.BufferAttribute(new Uint8Array([60, 128, 0, 36, 60, 128, 0, 36, 60, 128, 0, 36, 60, 128, 0, 36]), 4, true)); mesh(bed, floor, false).position.y = -0.08;
   // --- brass hour lines from the dial's foot, and two arcs
   const F = DIAL_FOOT, L: [number, number, number, number, number][] = [];
-  for (let h = -6; h <= 6; h++) { const a = h / 6 * Math.PI / 2 * 0.98, R0 = h === 0 ? 1.2 : 2.5; L.push([F.x + Math.sin(a) * R0, F.z + Math.cos(a) * R0, F.x + Math.sin(a) * 44, F.z + Math.cos(a) * 44, h % 3 === 0 ? 0.055 : 0.035]); }
+  for (let h = -6; h <= 6; h++) { const a = h / 6 * Math.PI / 2 * 0.98, R0 = h === 0 ? 1.2 : 2.5; L.push([F.x + Math.sin(a) * R0, F.z + Math.cos(a) * R0, F.x + Math.sin(a) * 44, F.z + Math.cos(a) * 44, h % 3 === 0 ? 0.075 : 0.045]); }
   for (let q = -24; q <= 24; q++) { if (q % 4 === 0) continue; const a = q / 24 * Math.PI / 2 * 0.98; L.push([F.x + Math.sin(a) * 11.5, F.z + Math.cos(a) * 11.5, F.x + Math.sin(a) * 13.0, F.z + Math.cos(a) * 13.0, 0.022]); L.push([F.x + Math.sin(a) * 28.5, F.z + Math.cos(a) * 28.5, F.x + Math.sin(a) * 30.5, F.z + Math.cos(a) * 30.5, 0.03]); }
   for (const R of [12.2, 29.4]) for (let i = 0; i < 64; i++) { const a0 = (i / 64 - 0.5) * Math.PI * 0.98, a1 = ((i + 1) / 64 - 0.5) * Math.PI * 0.98; L.push([F.x + Math.sin(a0) * R, F.z + Math.cos(a0) * R, F.x + Math.sin(a1) * R, F.z + Math.cos(a1) * R, 0.03]); }
   const brass = mesh(strips(L, 0.013, 37), floor, false); brass.renderOrder = 1;
@@ -55,11 +56,33 @@ export async function buildHouse(tex: TexSet, tier: Tier) {
   mesh(boxes(roof, 19), stone); const sunRoof = roofSun.length ? mesh(boxes(roofSun, 19), stone) : null;
   // the dial, its foot at the edge of the court
   { const d = mesh(gDial, stone, false); d.position.copy(F); const sh = shadowOnly((g, m) => new THREE.Mesh(g, m), gDialXs, DEPTH.still); sh.position.copy(F); group.add(sh); }
+  // The hospice continues uphill behind the dial. Broken terraces give the
+  // landmark a distant silhouette, without putting scenery in the fight lane.
+  const terraces: [number, number, number, number, number, number, number, number?][] = [];
+  for (const [radius, height] of [[30, 2.4], [38, 5.0]]) {
+    for (let i = 0; i < 15; i++) {
+      const a = Math.PI / 2 + (i + 0.5) / 15 * Math.PI;
+      terraces.push([Math.sin(a) * radius, height * 0.5 - 0.15, Math.cos(a) * radius, 3.4, height * 0.5, 0.7, a]);
+      if (i % 3 !== 1) terraces.push([Math.sin(a) * radius, height + 0.2, Math.cos(a) * radius, 3.5, 0.22, 0.9, a]);
+      if (i % 2 === 0) terraces.push([Math.sin(a) * radius, height + 1.5 + (i % 3) * 0.45, Math.cos(a) * radius, 0.5, 1.5 + (i % 3) * 0.45, 0.6, a]);
+    }
+  }
+  mesh(boxes(terraces, 36), stone, false);
   // --- the ward: rows of cots behind the arches, each with its ash shape; bowls hung over them
   const ward: THREE.Matrix4[] = []; bayA.forEach(a => { for (const k of [-1, 1]) { const R = CLOISTER_R + 1.5, t = a + k * 0.045; if (r() < 0.15) continue; ward.push(M(Math.sin(t) * R, 0, Math.cos(t) * R, a + Math.PI / 2 + (r() - 0.5) * 0.1)); } });
   inst(lo ? gCotXs : gCot, stone, ward, false);
   const bowlAt: { p: THREE.Vector3; ph: number; sun: boolean }[] = []; bayA.forEach(a => { const n = 1 + (r() < 0.5 ? 1 : 0); for (let k = 0; k < n; k++) { const t = a + (k - (n - 1) / 2) * 0.05, R = CLOISTER_R + 0.4 + r() * 1.6; bowlAt.push({ p: new THREE.Vector3(Math.sin(t) * R, 5.3 + r() * 0.3, Math.cos(t) * R), ph: r() * 6, sun: onSun(a) }); } });
   const bowls = inst(gBowl, held, bowlAt.map(b => M(b.p.x, b.p.y, b.p.z)), false);
+  // Empty sheets hang between the occupied beds. Their top edge stays tied to
+  // the roof; the frayed lower edge moves in the same breath as the smoke.
+  const clothG = new THREE.PlaneGeometry(1.55, 3.2, ph ? 4 : 8, ph ? 8 : 14).translate(0, -1.6, 0);
+  const clothP = clothG.attributes.position as THREE.BufferAttribute;
+  const clothBase = Float32Array.from(clothP.array);
+  const clothInfo = new Uint8Array(clothP.count * 4);
+  for (let i = 0; i < clothP.count; i++) clothInfo.set([220, 150, 0, 39], i * 4);
+  clothG.setAttribute('aInfo', new THREE.BufferAttribute(clothInfo, 4, true));
+  const clothAt = bayA.filter((a, i) => i % 2 === 0 && !onSun(a));
+  inst(clothG, linen, clothAt.map((a, i) => M(Math.sin(a) * (CLOISTER_R + 1.4), 5.8, Math.cos(a) * (CLOISTER_R + 1.4), a, 0.8 + (i % 3) * 0.12)), false);
   // fallen beams on the ward floors
   const beams: THREE.Matrix4[] = []; for (let i = 0; i < 9; i++) { const a = r() * Math.PI * 2, R = CLOISTER_R + 1.2 + r() * 1.4; beams.push(M(Math.sin(a) * R, 0.15, Math.cos(a) * R, a + (r() - 0.5) * 0.8, 1, 0, (r() - 0.5) * 0.4)); } inst(gBeam, stone, beams);
   // --- stone that breaks: the cots in the court burst into ash at a touch; the columns topple
@@ -93,8 +116,10 @@ void main(){ float t = uT.w; vec2 q = w * .045; float a = fbm(q + vec2(t * .012,
     /** 0-1: the smoke goes down into her mouth, at `at`. */ inhale(k: number, at?: THREE.Vector3) { smokeU.uIn.value = k; if (at) smokeU.uAt.value.copy(at); },
     /** 0-1: round 2's battlefield: the sun side of the cloister lies fallen outward. */
     daylight(k: number) {
-      const on = k > 0.5; if ((dayK > 0.5) === on && dayK >= 0) return; dayK = k; if (sunRoof) sunRoof.visible = !on;
-      for (const { a, i } of sunSide) { const m = M(Math.sin(a) * (CLOISTER_R + (on ? 2.2 : 0)), on ? -0.4 : 0, Math.cos(a) * (CLOISTER_R + (on ? 2.2 : 0)), a + Math.PI, 1, on ? -1.35 + 0.15 * Math.sin(i) : 0, on ? 0.1 * Math.cos(i * 3) : 0); arcade.setMatrixAt(i, m); arcShadow.setMatrixAt(i, m); } arcade.instanceMatrix.needsUpdate = arcShadow.instanceMatrix.needsUpdate = true;
+      if (Math.abs(k - dayK) < 0.0001) return; dayK = k;
+      const u = Math.max(0, Math.min(1, (k - 0.35) / 0.55)), fall = u * u * (3 - 2 * u);
+      if (sunRoof) sunRoof.visible = k < 0.58;
+      for (const { a, i } of sunSide) { const m = M(Math.sin(a) * (CLOISTER_R + 2.2 * fall), -0.4 * fall, Math.cos(a) * (CLOISTER_R + 2.2 * fall), a + Math.PI, 1, (-1.35 + 0.15 * Math.sin(i)) * fall, 0.1 * Math.cos(i * 3) * fall); arcade.setMatrixAt(i, m); arcShadow.setMatrixAt(i, m); } arcade.instanceMatrix.needsUpdate = arcShadow.instanceMatrix.needsUpdate = true;
     },
     flames(_k: number) { }, omen(_k: number) { }, storm(_k: number) { }, breach() { }, tear() { },
     update(t: number, _focus: THREE.Vector3) {
@@ -102,6 +127,13 @@ void main(){ float t = uT.w; vec2 q = w * .045; float a = fbm(q + vec2(t * .012,
       // the bowls turn on their cords; they never touch
       bowlAt.forEach((b, i) => bowls.setMatrixAt(i, M(b.p.x, b.p.y, b.p.z, t * 0.12 + b.ph, b.sun && dayK > 0.5 ? 0 : 1, Math.sin(t * 0.4 + b.ph) * 0.03, Math.cos(t * 0.33 + b.ph) * 0.03))); bowls.instanceMatrix.needsUpdate = true;
       ceilingGlow.forEach((l, i) => { l.intensity = 34 * smokeK * (0.8 + 0.2 * Math.sin(t * 0.7 + i * 2) * Math.sin(t * 0.31 + i)); });
+      for (let i = 0; i < clothP.count; i++) {
+        const x = clothBase[i * 3], y = clothBase[i * 3 + 1], loose = -y / 3.2;
+        clothP.setXYZ(i, x + Math.sin(t * 0.65 + y * 1.7) * loose * 0.055,
+          y + Math.sin(x * 8 + t * 0.6) * loose * loose * 0.045,
+          (Math.sin(t * 0.9 + y * 1.9 + x * 2) * 0.16 + Math.sin(x * 13 + y * 1.2) * 0.045) * loose);
+      }
+      clothP.needsUpdate = true; clothG.computeVertexNormals();
     },
   };
 }

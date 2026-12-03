@@ -29,7 +29,7 @@ export class HoursDirector {
   }
   get sim() { return this.f.boss as Sister; }
   private ambient(f: Fight) { const r2 = f.round === 2; sound.bed('fireBed', r2 ? 0.0 : 0.22); sound.bed('windLow', r2 ? 0.55 : 0.22); sound.bed('wind', r2 ? 0.35 : 0); sound.bed('clothBed', r2 && f.phase !== 'won' ? 0.4 : 0); }
-  reset() { this.fx.reset(); this.lastEmber = 7; this.ritesT = 0; this.v2.burnt = 0; this.second = false; SUNDIR.value.copy(SUNS[0]); if (this.f.round === 1) this.light(0); else this.round2(true); }
+  reset() { this.fx.reset(); this.lastEmber = 7; this.ritesT = this.glideT = this.litT = 0; this.taughtCut = false; this.v2.burnt = 0; this.second = false; SUNDIR.value.copy(SUNS[0]); if (this.f.round === 1) this.light(0); else this.round2(true); }
   round2(first = false) { SUNDIR.value.copy(SUNS[0]); this.light(1); void first; }
   private prop(e: Extract<FightEvent, { k: 'prop' }>, t: number) {
     const p = e.p; if (p.kind !== 'lamp') return false;
@@ -48,6 +48,19 @@ export class HoursDirector {
     if (z.mode === 'wardStands' && z.shape === 'line') { for (let i = 0; i < 8; i++) { const d = 1 + i * 1.4, q = V(z.x + Math.sin(z.yaw) * d, 0.2, z.z + Math.cos(z.yaw) * d); fx.puffs.emit(q, 2, 1.8, 1.2, t + i * 0.03); fx.sparks.emit(q, V(0, 0.6, 0), 3, 1.2, 1.6, -1, t); } sound.play('cotBurst', { x: z.x + Math.sin(z.yaw) * 6, z: z.z + Math.cos(z.yaw) * 6, gain: 0.7 }); cam.trauma = Math.max(cam.trauma, 0.3 * near); return true; }
     if (z.mode === 'binding' && z.shape === 'line') { for (let i = 0; i < 6; i++) { const d = 0.8 + i * 1.5, q = V(z.x + Math.sin(z.yaw) * d, 0.15, z.z + Math.cos(z.yaw) * d); fx.puffs.emit(q, 2, 1.4, 0.9, t + i * 0.02); } sound.play('clothB', { x: z.x + Math.sin(z.yaw) * 4, z: z.z + Math.cos(z.yaw) * 4, gain: 0.8, rate: 1.3 }); cam.trauma = Math.max(cam.trauma, 0.25 * near); return true; }
     if (z.mode === 'cleanSheet' || z.mode === 'drawSheet') { fx.puffs.emit(V(z.x, 0.2, z.z), 24, z.r * 1.2, 1.6, t); fx.bursts.add('ground', V(z.x, 0.06, z.z), z.r * 2.2, 0.5, t, 0, 0.6, 0.4, 0.2); sound.play('sheetFall', { x: z.x, z: z.z, gain: 0.9 }); cam.trauma = Math.max(cam.trauma, 0.6 * near); return true; }
+    if (z.mode === 'noon' && z.shape === 'circle') {
+      // The iron lands before the travelling ring. A compact impact keeps the
+      // next jump tell visible while the dust rolls away from the stake.
+      fx.bursts.add('ground', V(z.x, 0.06, z.z), z.r * 2.6, 0.55, t, 0, 1.1, 0.76, 0.44);
+      fx.puffs.emit(V(z.x, 0.2, z.z), 18, 2.4, 1.1, t);
+      for (let i = 0; i < 12; i++) {
+        const a = i / 12 * Math.PI * 2, direction = V(Math.sin(a), 0.3, Math.cos(a));
+        fx.sparks.emit(V(z.x, 0.2, z.z), direction, 3, 5, 0.9, 1.2, t);
+      }
+      this.house.ruin.scar(2, z.x, z.z, z.r, 0, 0, 0.25);
+      sound.play('crackStone', { x: z.x, z: z.z, gain: 0.8 }); sound.play('boom', { x: z.x, z: z.z, gain: 0.8 });
+      cam.trauma = Math.max(cam.trauma, 0.55 * near); return true;
+    }
     return false;
   }
   step(sd: number, real: number, t: number) {

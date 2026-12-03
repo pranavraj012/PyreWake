@@ -6,7 +6,7 @@ import { attachSaves } from '../game/save.ts';
 const destination: Record<BossId, { label: string; search: string }> = {
   king: { label: 'Descend to the Ghats', search: '?region=ghats&arrive=steps' },
   river: { label: 'Cross to the Hill Road', search: '?region=hill-road' },
-  hours: { label: 'Return to the Last Pyre', search: '?region=hub' },
+  hours: { label: 'Return to the Last Pyre', search: '?region=hub&arrive=hours' },
 };
 
 const retreatNames: Record<string, string> = { ashfields: 'Return to the Ashfields', ghats: 'Return to the Ghats', 'hill-road': 'Return to the Sick-houses' };

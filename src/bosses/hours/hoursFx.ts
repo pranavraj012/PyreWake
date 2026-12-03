@@ -11,6 +11,8 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), E = (a: number, b
 const linen = (g: THREE.BufferGeometry, mat = 32) => { const n = g.attributes.position.count, a = new Uint8Array(n * 4); for (let i = 0; i < n; i++) a.set([220, 140, 0, mat], i * 4); g.setAttribute('aInfo', new THREE.BufferAttribute(a, 4, true)); return g; };
 
 export class HoursFx {
+  private count: THREE.Mesh;
+  private countU = { uT: FOG.uFogP, uK: { value: 0 }, uLeft: { value: 7 } };
   group = new THREE.Group(); private fx: Fx; private strips: THREE.Mesh[] = []; private sheet: THREE.Mesh; private sheetBase: Float32Array; private sheetK = 0; private sheetAt = V(); private sheetFrom = V();
   private stake: THREE.Mesh; private whorl: THREE.Sprite; private whorlT = -1; private whorlAt = V(); private cots: THREE.InstancedMesh; private cotT = -1; private cotFrom = V(); private cotYaw = 0; private hand: THREE.Mesh; private handU = { uT: FOG.uFogP, uK: { value: 0 }, uHot: { value: 0 } }; private gale: THREE.Mesh; private galeU = { uT: FOG.uFogP, uK: { value: 0 } }; private sprayT = 0;
   constructor(scene: THREE.Scene, mat: THREE.Material, scythe: THREE.BufferGeometry, cot: THREE.BufferGeometry, fx: Fx, depth: THREE.Material) {
@@ -31,13 +33,30 @@ void main(){ float z = vP.z, a = atan(vP.y, vP.x); float s = n(vec2(a * 3., z * 
       fragmentShader: `uniform vec4 uT; uniform float uK, uHot; varying vec2 v; float h(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5); } float n(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y); }
 void main(){ float x = abs(v.x) * 2., edge = smoothstep(1., .55, x) * smoothstep(1., .85, v.y) * smoothstep(0., .06, v.y), core = smoothstep(.22, 0., x) * (.5 + .5 * n(vec2(v.y * 40. - uT.w * 3., 1.))); gl_FragColor = vec4(mix(vec3(.01, .004, .003), vec3(1.4, .35, .06) * (1. + uHot), core * uHot * .8), edge * uK * (.82 + .18 * core)); }` }));
     this.hand.visible = false; this.hand.renderOrder = 4; this.group.add(this.hand);
+    // Seven divisions sit on the dangerous side of the count's true safe radius.
+    // They go dark with her embers; the centre stays empty and readable.
+    this.count = new THREE.Mesh(new THREE.RingGeometry(1, 1.075, 112).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+      uniforms: this.countU,
+      vertexShader: `varying vec3 p; void main(){ p = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
+      fragmentShader: `uniform vec4 uT; uniform float uK, uLeft; varying vec3 p;
+void main(){ float a = (atan(p.x, p.z) + 3.141593) / 6.283186 * 7.;
+ float gap = smoothstep(.025, .09, fract(a)) * (1. - smoothstep(.91, .975, fract(a)));
+ float lit = 1. - step(uLeft, floor(a)); float edge = sin(clamp((length(p.xz) - 1.) / .075, 0., 1.) * 3.141593);
+ vec3 c = mix(vec3(.09, .025, .012), vec3(1.5, .72, .25), lit);
+ gl_FragColor = vec4(c * edge * gap * uK * (.85 + .15 * sin(uT.w * 2.)), 1.); }`,
+    }));
+    this.count.name = 'hours-count'; this.count.visible = false; this.count.renderOrder = 5; this.group.add(this.count);
   }
-  reset() { for (const s of this.strips) s.visible = false; this.sheet.visible = false; this.sheetK = 0; this.stake.visible = false; this.whorl.visible = false; this.whorlT = -1; this.cots.visible = false; this.cotT = -1; this.gale.visible = false; }
+  reset() { for (const o of this.group.children) o.visible = false; this.sheetK = 0; this.whorlT = -1; this.cotT = -1; this.sprayT = 0; this.galeU.uK.value = 0; this.handU.uK.value = 0; this.handU.uHot.value = 0; this.countU.uK.value = 0; this.countU.uLeft.value = 7; }
   /** She went into the smoke: a whorl gathers here. */ whorlAt_(x: number, z: number) { this.whorlAt.set(x, 0, z); this.whorlT = 0; }
   burnStrips(t: number) { for (const s of this.strips) if (s.visible) { const d = V(Math.sin(s.rotation.y), 0, Math.cos(s.rotation.y)); for (let i = 0; i < 8; i++) { const p = s.position.clone().addScaledVector(d, (8 - i) * s.scale.z / 8); this.fx.bursts.add('fire', V(p.x, 0.4, p.z), 1.4, 0.5, t + i * 0.03, i); this.fx.sparks.emit(V(p.x, 0.2, p.z), V(0, 1, 0), 6, 2, 1.6, -1, t + i * 0.03); } s.visible = false; } }
   tearSheet(t: number) { if (!this.sheet.visible) return; const p = this.sheet.position; for (let i = 0; i < 10; i++) this.fx.bursts.add('slash', V(p.x + (Math.random() - 0.5) * 4, p.y, p.z + (Math.random() - 0.5) * 4), 3, 0.3, t + i * 0.02, Math.random() * 3, 1.6, 1.4, 1.2); this.fx.puffs.emit(p, 12, 3, 1.4, t); this.sheet.visible = false; this.sheetK = -1; }
   step(f: Fight, k: Sister, hand: THREE.Vector3, head: THREE.Vector3, dt: number, t: number) {
     const m = k.mode, mt = k.mt;
+    const count = f.hazards.find(h => h.mode === m && (m === 'sevenBreaths' || m === 'longCount') && h.t < h.delay);
+    this.count.visible = !!count;
+    if (count) { const radius = count.inner ?? 0; this.count.position.set(count.x, 0.045, count.z); this.count.scale.set(radius, 1, radius); this.countU.uK.value = E(0, 0.35, count.t); this.countU.uLeft.value = k.embers; }
     // --- the linen strips, flung out along the floor
     this.strips.forEach((s, i) => { const q = k.strips[i]; s.visible = !!q; if (!q) return; const u = E(0, 0.18, q.t); s.position.set(q.x, 0, q.z); s.rotation.set(0, q.yaw, 0); s.scale.set(1, 1, q.len * u); });
     // --- the clean sheet: up out of her hands, high over you, billowing, then down on the glowing circle

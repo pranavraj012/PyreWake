@@ -129,6 +129,8 @@ src/ui/ src/input/ src/arena/ src/core/
 
 Address options: `?boss=2` (the Ferryman), `?boss=3` (the Sister of Hours), `?nointro`, `?still`, `?touch`, `?tier=phone|mid|high`, `?bench=player`, `?bench=king`, `?bench=beneath`, `?shot=<name>`, `?round2` (start in round 2), `?turn` (one hit from the cutscene), `?fps`.
 
+The campaign carries you from the Ferryman across to the Hill Road. Follow the lamps uphill, explore the offering terraces, and rest at the Quiet Ward before entering the Waiting House. The Sister's seven-part count marks the safe circle; the Pall brings daylight through the broken cloister. After the final vigil, return to the Last Pyre with your discoveries and equipment saved. The cleared house also leads home on later visits; rematches remain in Boss Rush.
+
 ## Licence
 
 Copyright © 2026 pranavraj012. All rights reserved. The source is visible for reading; it is not licensed for reuse or redistribution. Third-party material is listed in [LICENSES.md](LICENSES.md).

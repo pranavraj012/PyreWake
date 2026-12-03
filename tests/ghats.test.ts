@@ -27,7 +27,7 @@ describe('the river road', () => {
     expect(gateDestination('river', ['king', 'river'])).toBe('hill-road');
     expect(gateDestination('river', ['king', 'river', 'hours'])).toBe('hill-road');
     expect(gateDestination('hours', ['king', 'river'])).toBe('hours');
-    expect(gateDestination('hours', ['king', 'river', 'hours'])).toBeNull();
+    expect(gateDestination('hours', ['king', 'river', 'hours'])).toBe('hub');
   });
 
   it('can walk from the upper steps to the ferry and back up every riser', () => {

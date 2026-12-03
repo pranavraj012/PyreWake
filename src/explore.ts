@@ -43,6 +43,7 @@ import { Drowned } from './foes/ghats/drowned.ts';
 import { DrownedView } from './foes/ghats/drownedView.ts';
 import { HUB } from './world/regions/hub.ts';
 import { INSCRIPTIONS, NOTES } from './world/regions/ashfieldsScript.ts';
+import { HILL_INSCRIPTIONS, HOURS_RETURN } from './world/regions/hillRoadScript.ts';
 import type { Region, Reach } from './world/reach.ts';
 import { Mourner, Hound, HangingOne, Gravedigger } from './foes/ashfields/index.ts';
 import { GravediggerView } from './foes/ashfields/views.ts';
@@ -298,12 +299,15 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
   moods.apply(region.mood ?? 'night');
   sound.score?.set(regionScore());
 
+  if (region === HUB && arrive === 'hours' && progress.get().burned.includes('hours')) panel.say(HOURS_RETURN.home, 5);
+
   /** A passage between reaches, or a fall: a fade out, the switch at the dark, the fade in. */
   const go = (to: Where, line: string | null, boss?: string) => { transit = { to, t: 0, line, switched: false, boss }; };
 
   const text = (id: string): string => {
+    if (id === 'ins:pyresHub' && ['king', 'river', 'hours'].every(boss => progress.get().burned.includes(boss))) return HOURS_RETURN.pyres;
     if (id === 'ins:pyresHub' && progress.get().burned.length === 0) return INSCRIPTIONS['ins:pyresHubDark'];
-    return INSCRIPTIONS[id] ?? '';
+    return HILL_INSCRIPTIONS[id] ?? INSCRIPTIONS[id] ?? '';
   };
   /** The foes rise again: a rest or a death. */
   const rise = () => { killed.clear(); buildFoes(); };
@@ -415,12 +419,13 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
         transit.switched = true;
         if (transit.boss) {
           const destination = gateDestination(transit.boss, progress.get().burned);
-          if (destination === 'ghats' || destination === 'hill-road') {
+          if (destination === 'ghats' || destination === 'hill-road' || destination === 'hub') {
             const next = REGIONS[destination];
             if (next === HILL_ROAD && progress.get().at.region === GHATS.id) {
               progress.change(p => { p.at = { region: HILL_ROAD.id, shrine: '' }; });
             }
             placeIn({ ...next.start, region: next.id });
+            if (destination === 'hub') panel.say(HOURS_RETURN.home, 5);
           } else {
             const boss = BOSSES.find(b => b.id === destination)!;
             saves.write();

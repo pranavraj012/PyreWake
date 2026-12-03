@@ -4,7 +4,8 @@
 export const REGIONS: Record<string, string> = {
   ashfields: 'The Ashfields and the Banyan Road',
   ghats: 'The Ghats',
-  hill: 'The Hill Road and the Sick-houses',
+  'hill-road': 'The Hill Road and the Sick-houses',
+  hub: 'The Last Pyre',
   street: 'The Burning Street',
   pyre: 'Into the Pyre',
 };
