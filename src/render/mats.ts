@@ -63,8 +63,8 @@ export const MATS: MatDef[] = [
   m(50, 3, 1.7, [0.052, 0.06, 0.04], { keep: 0.3, rough: 0.7, roughTex: 0.5, bump: 1.4, edge: 0.55, grime: 1.0 }),  // banyan leaves, dark and dusted with ash
   // --- the Ashfields' foes (the table is indexed by position: every id from 0 up must be present, in order)
   m(51, 3, 1.5, [0.017, 0.0155, 0.015], { keep: 0.35, rough: 0.72, roughTex: 0.6, bump: 1.5, edge: 0.55, grime: 0.9 }),   // charred hide: no glow of its own, its bony ridges rubbed grey
-  m(52, 5, 2.2, [0.33, 0.315, 0.29], { keep: 0.12, rough: 0.95, bump: 1.5, edge: 0.35, grime: 1.15 }),              // funeral shroud, grey-white
-  m(53, 5, 2.6, [0.11, 0.104, 0.098], { keep: 0.15, rough: 0.97, bump: 1.6, edge: 0.25, grime: 1.2 }),               // the shroud's hem, dragged through ash
-  m(54, 4, 2.4, [0.2, 0.185, 0.165], { keep: 0.1, rough: 0.6, bump: 0.9, edge: 0.55, grime: 1.1 }),                   // grey dead skin over bone
-  m(55, 5, 3.4, [0.2, 0.172, 0.135], { keep: 0.15, rough: 0.95, bump: 1.7, edge: 0.5, grime: 1.2 }),                 // old grave linen, yellowed
+  m(52, 5, 4.2, [0.33, 0.315, 0.29], { keep: 0.12, rough: 0.95, bump: 1.05, edge: 0.35, grime: 1.15 }),              // funeral shroud, grey-white
+  m(53, 5, 4.5, [0.11, 0.104, 0.098], { keep: 0.15, rough: 0.97, bump: 1.2, edge: 0.25, grime: 1.2 }),               // the shroud's hem, dragged through ash
+  m(54, 4, 2.4, [0.1, 0.088, 0.075], { keep: 0.1, rough: 0.6, bump: 0.9, edge: 0.6, grime: 1.1 }),                    // grey-brown dead skin over bone, dried dark
+  m(55, 5, 3.4, [0.2, 0.172, 0.135], { keep: 0.15, rough: 0.95, bump: 1.4, edge: 0.2, grime: 1.3 }),                 // old grave linen, yellowed
 ];

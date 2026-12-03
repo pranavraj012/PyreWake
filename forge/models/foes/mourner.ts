@@ -137,11 +137,11 @@ export async function mourner(): Promise<Mesh[]> {
   void all; void skinBySegs;
 
   return lods([
-    { m: vh.mesh, t: [5200, 1900, 1100] }, { m: va.mesh, t: [2600, 800, 400] },
+    { m: vh.mesh, t: [5200, 1550, 1000] }, { m: va.mesh, t: [2600, 600, 360] },
     { m: fing, t: [1e6, 520, 0] }, { m: nails, t: [1e6, 1e6, 0] },
-    { m: mant, t: [1e6, 1300, 800] }, { m: robeTop, t: [1e6, 950, 600] }, { m: robeHem, t: [1e6, 500, 250] },
+    { m: mant, t: [1e6, 1000, 700] }, { m: robeTop, t: [1e6, 760, 520] }, { m: robeHem, t: [1e6, 500, 250] },
     ...strips.map(m => ({ m, t: [1e6, 60, 0] as [number, number, number] })),
-    ...sleeves.map(m => ({ m, t: [1e6, 420, 200] as [number, number, number] })),
+    ...sleeves.map(m => ({ m, t: [1e6, 300, 180] as [number, number, number] })),
   ]);
 }
 const mix3 = (a: V3, b: V3, t: number): V3 => [mix(a[0], b[0], t), mix(a[1], b[1], t), mix(a[2], b[2], t)];

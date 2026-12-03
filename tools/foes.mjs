@@ -79,7 +79,8 @@ const FAR = { mourner: ['swipe', 'grab'], hound: ['lunge', 'feint'], hanging: ['
 await p.evaluate(() => { window.__foes.hero(true); });
 for (const k of kinds) {
   const x = X[k];
-  await p.evaluate(c => { window.__shotCam = c; }, [[x + 3.4, 3.0, 10.4], [x, 0.8, 0.8], 46]);
+  // a hound comes in from the flank (the pack circles), so its camera sits over the shoulder, 35 degrees off its line
+  await p.evaluate(c => { window.__shotCam = c; }, k === 'hound' ? [[x + 6.6, 3.0, 8.6], [x, 0.5, 0.8], 46] : [[x + 3.4, 3.0, 10.4], [x, 0.8, 0.8], 46]);
   await p.evaluate(kk => { window.__foes.only(kk); }, k);
   for (const clip of FAR[k]) {
     const dur = await p.evaluate(([kk, cc]) => window.__foes.dur(kk, cc), [k, clip]);

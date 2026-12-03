@@ -18,7 +18,7 @@ import { CLIPS, HangingView, HoundView, MournerView, tagMat, type FoeView, type 
 import type { FoeCtx } from '../foe.ts';
 
 /** A surface-shader material for a foe, owning its own dissolve and flash. */
-const mkFoe = (surf: (o: SurfOpt) => THREE.Material): MatFactory => (dis, flash, at) => surf({ ash: 0.25, fx: { dis, flash, at } });
+const mkFoe = (surf: (o: SurfOpt) => THREE.Material, ash = 0.25): MatFactory => (dis, flash, at) => surf({ ash, fx: { dis, flash, at } });
 
 export async function bootFoes(c: Ctx): Promise<void> {
   const { Q, tier, renderer, scene, cam, moon, post, status } = c;
@@ -55,9 +55,9 @@ export async function bootFoes(c: Ctx): Promise<void> {
   const mourner = new Mourner(-2.2, 0), hound = spawnPack(1, 0, 0).hounds[0], hanging = new HangingOne(2.2, 0);
   hound.x = 0; hound.z = 0; // a lone hound sits on its ring; the stage puts it at the origin
   const mv = new MournerView(scene, gM, gMs, mkFoe(surf), mourner);
-  const hv = new HoundView(scene, gH, gHs, mkFoe(surf), hound);
+  const hv = new HoundView(scene, gH, gHs, mkFoe(surf, 0.05), hound);
   const ropeMat = surf({ world: false });
-  const hgv = new HangingView(scene, gG, gGs, mkFoe(surf), ropeMat, hanging);
+  const hgv = new HangingView(scene, gG, gGs, mkFoe(surf, 0.1), ropeMat, hanging);
   const views: FoeView[] = [mv, hv, hgv];
   const sims = { mourner, hound, hanging };
   const ctx: FoeCtx = { hx: HERO.x, hz: HERO.z, token: () => true };

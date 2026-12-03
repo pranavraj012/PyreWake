@@ -161,8 +161,8 @@ export async function hound(): Promise<Mesh[]> {
   for (let v = 0; v < crack.col.length / 4; v++) crack.col[v * 4] = 1;
 
   return lods([
-    { m: vb.mesh, t: [10500, 4300, 3000] }, { m: ve.mesh, t: [120, 60, 0] }, { m: vm.mesh, t: [500, 220, 0] }, { m: vf.mesh, t: [80, 40, 0] },
-    { m: tooth, t: [1e6, 1e6, 0] }, { m: claw, t: [1e6, 1e6, 0] }, { m: ear, t: [1e6, 1e6, 200] }, { m: crack, t: [1e6, 1e6, 0] },
+    { m: vb.mesh, t: [10500, 2800, 2400] }, { m: ve.mesh, t: [120, 60, 0] }, { m: vm.mesh, t: [500, 220, 0] }, { m: vf.mesh, t: [80, 40, 0] },
+    { m: tooth, t: [1e6, 1e6, 0] }, { m: claw, t: [1e6, 1e6, 0] }, { m: ear, t: [1e6, 300, 120] }, { m: crack, t: [1e6, 1e6, 0] },
   ]);
 }
 /** Toe offsets of a paw (x, z from its centre), the two middle toes forward. */

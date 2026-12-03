@@ -163,9 +163,9 @@ export async function hanging(): Promise<Mesh[]> {
 
   ao([wrap, loose, fing, nails, rope], samples, 0.07);
   return lods([
-    { m: vs.mesh, t: [8000, 2400, 1500] }, { m: vm.mesh, t: [80, 40, 0] },
-    { m: wrap, t: [9000, 2100, 1200] }, { m: loose, t: [1e6, 1e6, 120] },
-    { m: fing, t: [1e6, 560, 0] }, { m: nails, t: [1e6, 1e6, 0] }, { m: rope, t: [1e6, 520, 200] },
+    { m: vs.mesh, t: [8000, 1700, 1200] }, { m: vm.mesh, t: [80, 40, 0] },
+    { m: wrap, t: [9000, 1400, 900] }, { m: loose, t: [1e6, 1e6, 120] },
+    { m: fing, t: [1e6, 560, 0] }, { m: nails, t: [1e6, 1e6, 0] }, { m: rope, t: [1e6, 420, 200] },
   ]);
 }
 

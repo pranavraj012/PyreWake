@@ -28,8 +28,8 @@ const MOURNER_CLIPS: Record<string, Clip> = {
     const p = t / 1.6 * PI2, s = S(p), c = Math.cos(p), drag = Math.max(0, S(p + 0.6));
     const lurch = Math.pow(Math.max(0, S(p - 0.4)), 3);
     return { ...BASE,
-      at: [0.035 * s, -0.035 * Math.max(0, -s) - 0.03 * lurch, 0.04 * lurch], hips: [2, 5 * s, -6 * s + 3], spine1: [8 + 6 * lurch, -4 * s, 4 * s], spine2: [6, -3 * s, 2 * s], chest: [2 + 4 * lurch, 0, 0],
-      neck: [6 - 10 * lurch + 4 * S(p - 1), -3 * s, 0], head: [4 + 6 * S(p - 1.4), 2 * s, -6 + 4 * s],
+      at: [0.075 * s, -0.05 * Math.max(0, -s) - 0.065 * lurch, 0.05 * lurch], hips: [2, 8 * s, -11 * s + 4], spine1: [8 + 13 * lurch, -6 * s, 8 * s], spine2: [6 + 4 * lurch, -4 * s, 5 * s], chest: [2 + 6 * lurch, 0, 2 * s],
+      neck: [6 - 16 * lurch + 6 * S(p - 1), -5 * s, -6 * s], head: [4 + 9 * S(p - 1.4), 3 * s, -6 - 5 * s],
       'thigh.L': [-6 - 28 * s, 0, 2], 'shin.L': [10 + 34 * Math.max(0, S(p + 1.2)), 0, 0], 'foot.L': [-4 - 10 * c, 0, 0],
       'thigh.R': [14 - 20 * Math.max(0, S(p + Math.PI)), 0, -4], 'shin.R': [14 + 6 * drag, 0, 0], 'foot.R': [30 - 10 * drag, 0, 0],
       'upperArm.L': [-6 + 14 * s, 0, 8 + 4 * lurch], 'upperArm.R': [-4 - 10 * s, 0, -8 - 4 * lurch], 'foreArm.L': [-14 - 8 * Math.max(0, -s), 0, 0], 'foreArm.R': [-16 - 8 * Math.max(0, s), 0, 0],
@@ -45,10 +45,10 @@ const MOURNER_CLIPS: Record<string, Clip> = {
       'upperArm.L': [196, 0, 30], 'foreArm.L': [-60, 0, 0], 'hand.L': [26, 0, 0], 'claw.L': [0, 0, 30], 'upperArm.R': [20, 0, -30], 'foreArm.R': [-34, 0, 0] }),
     K(0.84, { ...BASE, at: [0, -0.02, 0.24], hips: [0, -6, 0], spine1: [14, -12, 4], spine2: [12, -12, 6], chest: [6, -6, 4], neck: [4, 8, 0], head: [0, 10, -4],
       'upperArm.L': [268, 0, 6], 'foreArm.L': [-10, 0, 0], 'hand.L': [0, 0, 0], 'claw.L': [0, 0, 10], 'upperArm.R': [30, 0, -30], 'foreArm.R': [-20, 0, 0],
-      'thigh.L': [-34, 0, 4], 'shin.L': [30, 0, 0], 'thigh.R': [16, 0, -2] }),
+      'thigh.L': [-18, 0, 4], 'shin.L': [18, 0, 0], 'thigh.R': [8, 0, -2] }),
     K(1.0, { ...BASE, at: [0, -0.04, 0.3], hips: [0, -10, 0], spine1: [18, -16, 6], spine2: [14, -16, 8], chest: [8, -8, 6], neck: [8, 12, 0], head: [4, 12, -4],
       'upperArm.L': [310, 0, -46], 'foreArm.L': [-24, 0, 0], 'hand.L': [-10, 0, 0], 'claw.L': [0, 0, -20], 'upperArm.R': [24, 0, -20], 'foreArm.R': [-20, 0, 0],
-      'thigh.L': [-38, 0, 4], 'shin.L': [36, 0, 0], 'thigh.R': [18, 0, -2] }),
+      'thigh.L': [-20, 0, 4], 'shin.L': [20, 0, 0], 'thigh.R': [9, 0, -2] }),
     K(1.3, { ...BASE, at: [0, 0, 0.05], 'upperArm.L': [354, 0, 6] })] },
   // the grab (1.6 s; strike 0.9-1.05): it straightens and spreads both arms wide (the cue), rises, then lurches forward and closes them on whatever is there
   grab: { dur: 1.6, keys: [
@@ -59,10 +59,10 @@ const MOURNER_CLIPS: Record<string, Clip> = {
       'upperArm.L': [-36, 0, 92], 'upperArm.R': [-36, 0, -92], 'foreArm.L': [-30, 0, 0], 'foreArm.R': [-30, 0, 0], 'hand.L': [14, 0, 0], 'hand.R': [14, 0, 0], 'claw.L': [0, 0, 32], 'claw.R': [0, 0, -32] }),
     K(0.95, { ...BASE, at: [0, -0.05, 0.48], spine1: [26, 0, 0], spine2: [20, 0, 0], chest: [10, 0, 0], neck: [10, 0, 0], head: [4, 0, 0],
       'upperArm.L': [-88, 0, 16], 'upperArm.R': [-88, 0, -16], 'foreArm.L': [-44, 0, 0], 'foreArm.R': [-44, 0, 0], 'hand.L': [-10, 0, 0], 'hand.R': [-10, 0, 0], 'claw.L': [0, 0, -24], 'claw.R': [0, 0, 24],
-      'thigh.L': [-40, 0, 4], 'shin.L': [40, 0, 0], 'thigh.R': [20, 0, -2] }),
+      'thigh.L': [-22, 0, 4], 'shin.L': [22, 0, 0], 'thigh.R': [10, 0, -2] }),
     K(1.1, { ...BASE, at: [0, -0.06, 0.5], spine1: [28, 0, 0], spine2: [22, 0, 0], chest: [10, 0, 0], neck: [12, 0, 0],
       'upperArm.L': [-84, 0, 4], 'upperArm.R': [-84, 0, -4], 'foreArm.L': [-58, 0, 0], 'foreArm.R': [-58, 0, 0], 'hand.L': [-10, 0, 0], 'hand.R': [-10, 0, 0], 'claw.L': [0, 0, -30], 'claw.R': [0, 0, 30],
-      'thigh.L': [-40, 0, 4], 'shin.L': [40, 0, 0], 'thigh.R': [20, 0, -2] }),
+      'thigh.L': [-22, 0, 4], 'shin.L': [22, 0, 0], 'thigh.R': [10, 0, -2] }),
     K(1.6, { ...BASE, at: [0, 0, 0.08] })] },
   // struck: thrown back, the arms flying up, the head snapping back, then sagging forward again
   reel: { dur: 0.6, keys: [
