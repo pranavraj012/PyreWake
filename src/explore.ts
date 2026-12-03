@@ -38,7 +38,7 @@ import { HILL_ROAD } from './world/regions/hillRoad.ts';
 import { BURNING_STREET, STREET_HERALD } from './world/regions/burningStreet.ts';
 import { STREET_INSCRIPTIONS, STREET_NOTES } from './world/regions/burningStreetScript.ts';
 import { dressBurningStreet } from './world/burningStreetLook.ts';
-import { Herald, isStreetFoe } from './foes/street/streetFoes.ts';
+import { Herald, Shrouded, isStreetFoe } from './foes/street/streetFoes.ts';
 import { StreetFoeView } from './foes/street/streetViews.ts';
 import { StreetFx } from './foes/street/streetFx.ts';
 import { streetPassageLock } from './world/streetPassage.ts';
@@ -416,6 +416,7 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
   for (const e of ['pointerdown', 'keydown', 'touchend']) addEventListener(e, () => { sound.unlock(); sound.startScore(); sound.score?.set(regionScore()); });
 
   /** The hero's blows and wounds as feel: sparks, a shove of the camera, a sound. */
+  let showedShroudGuard = false;
   const feel = () => {
     if (!foes) return;
     const enc = foes.sp.enc, up = new THREE.Vector3(0, 1, 0);
@@ -427,6 +428,16 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
         fx.sparks.emit(p, up, broken || e.dead ? 30 : 12, 3.4, 1.2, 1.4, t);
         exp.follow.hit(e.power, new THREE.Vector3(Math.sin(m.yaw), 0, Math.cos(m.yaw)));
         sound.play(guarded ? (broken ? 'parry' : 'block') : e.power > 1.7 ? 'fleshH' : 'flesh', { x: e.foe.x, z: e.foe.z, gain: 0.7 });
+      } else if (e.k === 'foeGuard') {
+        const { x, z, r } = e.foe;
+        const angle = Math.atan2(m.x - x, m.z - z);
+        const contact = new THREE.Vector3(x + Math.sin(angle) * r, (groundAt(here(), x, z) ?? 0) + 1.1, z + Math.cos(angle) * r);
+        fx.sparks.emit(contact, up, 8, 2.1, 0.65, 1.4, t);
+        sound.play('block', { x, z, gain: 0.65 });
+        if (!showedShroudGuard && e.foe instanceof Shrouded) {
+          showedShroudGuard = true;
+          panel.say('The shroud stops your blade. Dodge past the thrust and strike from behind.', 4);
+        }
       } else if (e.k === 'trip') {
         exp.follow.trauma = Math.max(exp.follow.trauma, 0.4); sound.play('hurt', { gain: 0.5 });
       } else if (e.k === 'foeDead') {

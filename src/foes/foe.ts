@@ -98,6 +98,8 @@ export abstract class Foe {
   get lockable(): boolean { return true; }
   /** Can the hero's blades reach it now. */
   get hittable(): boolean { return true; }
+  /** A protected surface can deflect a blade while the foe is otherwise unhittable. */
+  get guardsBlade(): boolean { return false; }
   /** Does its body hold back the hero and the other foes. */
   get solid(): boolean { return true; }
   get strikes(): Strike[] { return this.attack?.strikes ?? []; }

@@ -17,6 +17,7 @@ export const KAURI_SPEED = 9, KAURI_WAIT = 0.35, KAURI_REACH = 0.7;
 export type EncounterEvent = Exclude<FightEvent, { k: 'zone' }>
   | { k: 'zone'; z: Hazard; foe: Foe }
   | { k: 'foeHit'; foe: Foe; dmg: number; power: number; dead: boolean }
+  | { k: 'foeGuard'; foe: Foe }
   | { k: 'foeStagger'; foe: Foe }
   | { k: 'foeDead'; foe: Foe; kauri: number; iron: number; x: number; z: number }
   | { k: 'trip' }
@@ -128,13 +129,19 @@ export class Encounter {
       if (m.t < w[0] || m.t > w[1] + 0.02) return;
       const last = i === W.length - 1, p = (c.power ?? 1) * (last ? D.lastHit[c.name] ?? 1 : 1);
       for (const f of this.alive) {
-        if (!f.hittable) continue;
+        const guarded = !f.hittable;
+        if (guarded && !f.guardsBlade) continue;
         const key = m.started + '/' + i + '/' + f.id; if (this.spent.has(key)) continue;
         const dx = f.x - m.x, dz = f.z - m.z, d = Math.hypot(dx, dz) - f.r;
         if (d > (c.reach ?? m.weapon.reach)) continue;
         let a = Math.atan2(dx, dz) - m.yaw; a -= Math.round(a / 6.2832) * 6.2832;
         if (Math.abs(a) * 57.3 > (c.arc ?? m.weapon.arc) && d > 0.2) continue;
         this.spent.add(key); if (this.spent.size > 200) this.spent = new Set([...this.spent].slice(-100));
+        if (guarded) {
+          this.stop = Math.max(this.stop, 0.045);
+          this.ev.push({ k: 'foeGuard', foe: f });
+          continue;
+        }
         const dmg = m.weapon.damage * p, power = Math.min(p, 3.4);
         const dead = f.struck(dmg, p);
         this.hits++; this.stop = Math.max(this.stop, p < 0.9 ? 0.028 : p < 1.2 ? 0.055 : 0.1);

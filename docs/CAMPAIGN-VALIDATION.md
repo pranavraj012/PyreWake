@@ -35,6 +35,6 @@ Local evidence is in `shots_out/campaign-validation.json`, `loadout-validation.j
 
 ## Presentation pass
 
-The later presentation pass passed the production build and all 683 tests. The production campaign check cleared all five fights from a fresh save and verified credits, Continue, and an unchanged save after replay launched through the title menu. Desktop and emulated touch checks covered dialogue advancement, Lohar's move to the hub, shrine interaction, Pause guidance, and Inventory focus.
+The later presentation pass passed the production build and all 683 tests. The production campaign check cleared all five fights from a fresh save and verified credits, Continue, and an unchanged save after replay launched through the title menu. Desktop and emulated touch checks covered dialogue advancement, Lohar's move to the hub, shrine interaction, Pause guidance, and Inventory focus. A separate native attack check confirmed that the Shrouded now visibly deflects a frontal strike at full health and takes damage from behind.
 
 The gameplay camera was reviewed in the newly dressed reaches, and a Cold Pyres recording shows the keeper running, turning, settling and guarding as a Mourner approaches. Browser captures cover the King transformation, the Sister's inhale, the Unburned's cremation, and the First Ember's name reveal and dawn. Selected landscape phone environment frames reached 171,268 triangles and 73 draws. Physical-device frame rates remain unmeasured.

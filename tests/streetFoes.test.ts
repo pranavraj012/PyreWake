@@ -95,16 +95,18 @@ describe('the Burning Street foes', () => {
     expect(h.struck(999, 1)).toBe(true); expect(h.struck(999, 1)).toBe(false);
   });
 
-  it.each([false, true])('the real encounter only registers the blade from behind (rear=%s)', rear => {
+  it.each([false, true])('reports a deflection in front and damage behind (rear=%s)', rear => {
     const m = new Motor(KHANDA), s = new Shrouded(0, 0);
     m.revive(0, rear ? -1.6 : 1.6, rear ? 0 : Math.PI);
     s.hero = () => m; s.stunT = 10;
-    const e = new Encounter(m, [s]); let hits = 0;
+    const e = new Encounter(m, [s]); let hits = 0, deflections = 0;
     for (let i = 0; i < 50; i++) {
       e.step(dt, 0, 0, i === 0 ? [{ a: 'attack', up: false }, { a: 'attack', up: true }] : []);
       hits += e.ev.filter(event => event.k === 'foeHit').length;
+      deflections += e.ev.filter(event => event.k === 'foeGuard').length;
     }
     expect(hits > 0).toBe(rear); expect(s.life < s.spec.life).toBe(rear);
+    expect(deflections).toBe(rear ? 0 : 1);
   });
 
   it('leashing restores a Wailer and its completed-heal state; respawning rewires live allies and hero', () => {

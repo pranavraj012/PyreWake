@@ -74,6 +74,7 @@ export class Shrouded extends Foe {
   hero: () => { x: number; z: number } = () => this.lastHero;
   constructor(x: number, z: number) { super({ kind: 'shrouded', life: 72, r: 0.52, speed: 1.1, reach: 1.8, kauri: 14, cooldown: 1.4, stagger: 1.2 }, x, z); }
   override get hittable() { const p = this.hero(); return (p.x - this.x) * Math.sin(this.yaw) + (p.z - this.z) * Math.cos(this.yaw) < -0.05; }
+  override get guardsBlade() { return true; }
   reset() { this.lastHero = { x: this.x, z: this.z }; }
   protected override pick() { return THRUST; }
   protected override face(ctx: FoeCtx) { if (!this.attack || this.mt < 0.4) super.face(ctx); }
