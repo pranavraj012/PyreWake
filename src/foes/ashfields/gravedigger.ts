@@ -68,6 +68,14 @@ export class Gravedigger extends Foe {
     return h;
   }
 
+  /** Puts him back as he was made: whole, at (x, z), calm, no graves, nothing staged, the first Bury owed again (a rest, a death, the hero going far). */
+  restore(x: number, z: number): void {
+    this.x = x; this.z = z; this.yaw = 0; this.life = this.spec.life; this.dead = false; this.mode = 'idle'; this.attack = null; this.hasToken = false;
+    this.stunT = 0; this.cooldown = 0; this.mt = 0; this.cues = []; this.live = []; this.notes.length = 0;
+    this.holes = []; this.open = 0; this.blind = 0; this.stage = 0; this.mashes = 0; this.buries = 0; this.next = null;
+    this.tripCd = 0; this.fightT = 0; this.linger = 0; this.graveT = 0; this.buryCd = 0; this.shovelCd = 2; this.last = ''; this.last2 = ''; this.freed = false;
+  }
+
   /** The first Bury of a fight always lands. */
   forcesGrab(): boolean { return this.buries === 0; }
 
