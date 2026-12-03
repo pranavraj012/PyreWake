@@ -7,7 +7,7 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 export class FollowCam {
   yaw = 0; pitch = 0.1; private manual = 0; private focus = V(0, 1.35, 9); private dist = 4.2; trauma = 0; private fov = 46; private look = V(); /** Field-of-view kick in degrees; springs back. */ punch = 0; /** Seconds left of a Cinder Rush: hold the old side, then swing round. */ rushT = 0; private kick = V(); private pull = 1; blockers: { x: number; z: number; r: number }[] = []; /** The radius of the arena the lens is kept inside (a world page raises it). */ arena = 22.2;
   /** After a composed shot or a teleport: straight to where it belongs, behind the hero and looking past them. */
-  snap(m: Motor, boss: { x: number; z: number }) { this.yaw = Math.atan2(m.x - boss.x, m.z - boss.z) + 0.12; this.pitch = 0.1; this.focus.set(m.x, 1.28, m.z); this.dist = 4.3; this.pull = 1; this.look.set(0, 0, 0); this.manual = 0; }
+  snap(m: Motor, boss: { x: number; z: number }, ground = 0) { this.yaw = Math.atan2(m.x - boss.x, m.z - boss.z) + 0.12; this.pitch = 0.1; this.focus.set(m.x, 1.28 + ground, m.z); this.dist = 4.3; this.pull = 1; this.look.set(0, 0, 0); this.manual = 0; }
   /** A blow landed: shove the view along the blade. */
   hit(power: number, v: THREE.Vector3) { this.trauma = Math.max(this.trauma, 0.16 + power * 0.14); this.kick.addScaledVector(v, 0.02 + power * 0.022); this.punch = Math.min(this.punch, power > 1.8 ? -3.2 : -0.9); }
   update(cam: THREE.PerspectiveCamera, dt: number, m: Motor, boss: { x: number; z: number; h: number; solid?: boolean } | null, look: { x: number; y: number }, t: number, baseFov: number, lift = 0) {

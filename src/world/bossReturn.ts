@@ -8,16 +8,16 @@ export function mountReturn(from: string, bossId: string, app: HTMLElement = doc
   const saves = attachSaves();
   const btn = document.createElement('button');
   btn.type = 'button'; btn.className = 'from-return';
-  btn.textContent = 'Back to the Ashfields';
+  btn.textContent = from === 'ghats' ? 'Back to the ferry' : 'Back to the Ashfields';
   app.append(btn);
   let done = false;
   const burn = () => {
     if (done) return; done = true;
     progress.change(p => { if (!p.burned.includes(bossId)) p.burned.push(bossId); });
     saves.write();
-    btn.textContent = 'Walk on, out of the court'; btn.classList.add('won');
+    btn.textContent = bossId === 'king' ? 'Descend to the Ghats' : from === 'ghats' ? 'Return to the ferry' : 'Walk on, out of the court'; btn.classList.add('won');
   };
   // the fight's referee says 'won' when the last blow has fallen
   setInterval(() => { const f = (window as unknown as { __f?: { phase: string } }).__f; if (f?.phase === 'won') burn(); }, 250);
-  btn.addEventListener('click', () => { saves.write(); location.search = `?region=${from}&arrive=court`; });
+  btn.addEventListener('click', () => { saves.write(); location.search = done && bossId === 'king' ? '?region=ghats&arrive=steps' : `?region=${from}&arrive=court`; });
 }

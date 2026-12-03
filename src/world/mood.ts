@@ -25,6 +25,11 @@ const LOOKS: Record<string, Look> = {
     fogCol: [0.3, 0.275, 0.26], fogMoon: [0.42, 0.24, 0.11], fogP: [0.00028, 0.0035, 0.5], exposure: 1.45, env: 0.7,
     dome: { zenith: [0.1, 0.095, 0.105], horizon: [0.46, 0.4, 0.35], glow: [0.55, 0.3, 0.14] },
   },
+  river: {
+    moonDir: [0.20, 0.115, -0.97], moon: [0xbadbf5, 2.15], hemi: [0xa5c5dd, 0x333549, 0.72], kick: [0xe19c68, 0.68],
+    fogCol: [0.045, 0.095, 0.13], fogMoon: [0.12, 0.15, 0.18], fogP: [0.0045, 0.007, 0.43], exposure: 1.22, env: 0.55,
+    dome: { zenith: [0.008, 0.025, 0.048], horizon: [0.054, 0.112, 0.16], glow: [0.09, 0.10, 0.12] },
+  },
   hub: {
     moonDir: [0.05, 0.12, -0.99], moon: [0xffb888, 1.5], hemi: [0x9a9088, 0x2a2420, 0.55], kick: [0x8a90a4, 0.55],
     fogCol: [0.13, 0.105, 0.1], fogMoon: [0.3, 0.15, 0.06], fogP: [0.0014, 0.006, 0.5], exposure: 1.7, env: 0.45,
@@ -83,6 +88,7 @@ export class Moods {
   private makeDome(L: Look): THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMaterial> {
     const mat = new THREE.ShaderMaterial({
       side: THREE.BackSide, depthWrite: false, fog: false,
+      defines: L === LOOKS.river ? { RIVER_MOON: 1 } : {},
       uniforms: { uSun: { value: this.c.moonDir }, uZ: { value: new THREE.Color(...L.dome.zenith) }, uH: { value: new THREE.Color(...L.dome.horizon) }, uG: { value: new THREE.Color(...L.dome.glow) }, uT: FOG.uFogP },
       vertexShader: 'varying vec3 d; void main(){ d = position; vec4 p = projectionMatrix * vec4(mat3(modelViewMatrix) * position, 1.); gl_Position = p.xyww; }',
       fragmentShader: `varying vec3 d; uniform vec3 uSun, uZ, uH, uG; uniform vec4 uT;
@@ -95,6 +101,11 @@ void main(){ vec3 r = normalize(d); float y = max(r.y, 0.), s = max(dot(r, uSun)
   vec2 q = r.xz / (r.y + .3); float cl = fbm(vec3(q * 1.3 + uT.w * .004, uT.w * .006));
   float cover = smoothstep(.35, .7, cl) * smoothstep(0., .25, r.y);
   c = mix(c, c * .45 + uZ * .5, cover * .75);
+#ifdef RIVER_MOON
+  float disc = length(r - uSun);
+  float cloud = fbm(vec3(r.xz * 8.0, r.y * 32.0 + uT.w * 0.009));
+  c += vec3(.67,.78,.82) * (.26 * exp(-disc * 22.) + 1.4 * (1. - smoothstep(.021,.023,disc))) * (.48 + .52 * cloud);
+#endif
   if (r.y < 0.) c = mix(c, uH * .35, smoothstep(0., -.08, r.y));
   gl_FragColor = vec4(c, 1.); }`,
     });

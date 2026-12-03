@@ -26,6 +26,11 @@ import { Spawns, type Spawn } from './world/spawns.ts';
 import { freeLohar, loharFreed, sendLoharToHub } from './world/lohar.ts';
 import { TEST_REGION } from './world/regions/test.ts';
 import { ASHFIELDS } from './world/regions/ashfields.ts';
+import { GHATS } from './world/regions/ghats.ts';
+import { dressLanding } from './world/ferryLanding.ts';
+import { gateDestination } from './world/ferryPassage.ts';
+import { Drowned } from './foes/ghats/drowned.ts';
+import { DrownedView } from './foes/ghats/drownedView.ts';
 import { HUB } from './world/regions/hub.ts';
 import { INSCRIPTIONS, NOTES } from './world/regions/ashfieldsScript.ts';
 import type { Region, Reach } from './world/reach.ts';
@@ -42,7 +47,7 @@ import { AMMAJI } from './story/people/ammaji.ts';
 import { LOHAR } from './story/people/lohar.ts';
 import type { Person } from './story/dialogue.ts';
 
-const REGIONS: Record<string, Region> = { test: TEST_REGION, ashfields: ASHFIELDS, hub: HUB };
+const REGIONS: Record<string, Region> = { test: TEST_REGION, ashfields: ASHFIELDS, ghats: GHATS, hub: HUB };
 /** The baked set-dressing models the regions of module F use (public/baked/ash*.bin). */
 const PIECES = ['ashPyre0', 'ashPyre1', 'ashPyre2', 'ashBanyan', 'ashArch0', 'ashArch1', 'ashGrave0', 'ashGrave1', 'ashEarth', 'ashBowl', 'ashPole', 'ashStrip', 'ashShrine', 'ashGateClosed', 'ashGateOpen',
   // the edge (module F art pass): src/world/rim.ts places them
@@ -50,7 +55,7 @@ const PIECES = ['ashPyre0', 'ashPyre1', 'ashPyre2', 'ashBanyan', 'ashArch0', 'as
   // far copies: the model's own lo (names ending Far load <name>.lo.bin)
   'ashTree0Far', 'ashTree1Far', 'ashFarShrineFar',
   // the things to take
-  'ashKauri', 'ashIron', 'ashBead'];
+  'ashKauri', 'ashIron', 'ashBead', 'boat'];
 /** Models drawn only in full (no lo copy for distance: single landmarks and the cloth). */
 const NO_LO = new Set(['ashGateClosed', 'ashGateOpen', 'ashShrine']);
 const PEOPLE: Record<string, Person> = { ammaji: AMMAJI, lohar: LOHAR };
@@ -76,6 +81,8 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
 
   // the save: the slot in play is loaded into progress, and every change is written
   const saves: Saves = attachSaves();
+  const checkpoint = progress.get().at;
+  if (Q.has('resume') && checkpoint.shrine && REGIONS[checkpoint.region]) region = REGIONS[checkpoint.region];
   const tex: TexSet = await loadTextures(tier, Math.min(8, renderer.capabilities.getMaxAnisotropy()));
   const lod = tier.name === 'high' ? '.lo' : '.xs';
   const hero: Hero = await makeHero(scene, tex, tier, lod);
@@ -99,12 +106,17 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
   const folk: Folk = { geo: new Map(), scene, mat: mkAsh(0.08) };
   if (wantsPieces) await Promise.all(['ammaji', 'lohar'].map(async n => { folk.geo.set(n, [await loadGeo(n, lod), await loadGeo(n, '.xs')]); }));
   const moods = new Moods(c);
+  const regionScore = () => region === GHATS ? 'row' : region.mood === 'hub' ? 'hub' : region.mood ? 'region' : 'still';
   scene.add(makeAsh(tier));
 
   // the reaches in memory: at most two, the one the hero stands in and the one before it
   const views = new Map<string, ReachView>();
   const makeStreamer = () => new Streamer(2, id => {
     const v = buildReach(region.reaches[id], tex, tier, pieces, folk);
+    if (region === GHATS) dressLanding(v, tex, tier, pieces, () => {
+      const enemy = foes?.sp.list[0]?.foe;
+      return enemy instanceof Drowned ? enemy : null;
+    });
     views.set(id, v);
     scene.add(v.group);
   }, id => {
@@ -140,6 +152,8 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
   const killed = new Set<string>();
   let foes: { sp: Spawns; rows: Row[] } | null = null;
   const viewOf = (s: Spawn): FoeView => {
+    if (s.foe instanceof Drowned) return new DrownedView(scene, gM, gMs,
+      (dis, flash, at) => surface(tex, tier, { wet: 0.92, ash: 0, fx: { dis, flash, at } }), s.foe);
     if (s.foe instanceof HangingOne) return new HangingView(scene, gG, gGs, mkHanging, ropeMat, s.foe);
     if (s.foe instanceof Hound) return new HoundView(scene, gH, gHs, mkHound, s.foe);
     if (s.foe instanceof Gravedigger) {
@@ -155,8 +169,9 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
     stage?.dispose(); stage = null;
     if (!foes) return;
     for (const r of foes.rows) {
+      if (r.v instanceof DrownedView) r.v.dispose();
       r.v.group.removeFromParent();
-      const h = r.v as HangingView; if (h.rope) { h.rope.removeFromParent(); h.shade.removeFromParent(); }
+      if (r.v instanceof HangingView) { r.v.rope.removeFromParent(); r.v.shade.removeFromParent(); }
       (r.v.mesh.material as THREE.Material).dispose();
     }
     foes = null;
@@ -195,7 +210,7 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
     streamer = makeStreamer();
     region = rg;
     moods.apply(rg.mood ?? 'night');
-    sound.score?.set(rg.mood === 'hub' ? 'hub' : rg.mood ? 'region' : 'still');
+    sound.score?.set(regionScore());
   };
 
   /** Puts the hero down in a reach (a passage, a fall, the first start): the reach streams in, the hero stands at the spot, facing `yaw`. */
@@ -210,7 +225,11 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
     m.moveYaw = to.yaw;
     m.speed = 0;
     pv.reset();
+    if (region === GHATS || lastReach.startsWith('ghats/')) {
+      exp.follow.snap(m, { x: m.x + Math.sin(to.yaw), z: m.z + Math.cos(to.yaw) }, place.h);
+    }
     exp.follow.yaw = to.yaw + Math.PI;
+    if (region === GHATS) exp.follow.pitch = 0.24;
     dying = -1;
     buildFoes();
     glowFor(to.reach);
@@ -226,13 +245,14 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
 
   const arrive = Q.get('arrive'), at = Q.get('at');
   if (at) { const [r, x, z, yaw] = at.split(','); placeIn({ reach: r, x: +x, z: +z, yaw: yaw !== undefined ? +yaw : Math.PI }); }
+  else if (arrive === 'steps' && region === GHATS) placeIn(GHATS.start);
   else if (arrive === 'court') {
     // back from a boss: stand at the gate the fight was entered through
     const ex = Object.values(region.reaches).flatMap(r => r.exits).find(e => e.boss);
     placeIn(ex ? ex.to : wake());
   } else placeIn({ ...respawn(region, v), region: region.id });
   moods.apply(region.mood ?? 'night');
-  sound.score?.set(region.mood === 'hub' ? 'hub' : region.mood ? 'region' : 'still');
+  sound.score?.set(regionScore());
 
   /** A passage between reaches, or a fall: a fade out, the switch at the dark, the fade in. */
   const go = (to: Where, line: string | null, boss?: string) => { transit = { to, t: 0, line, switched: false, boss }; };
@@ -244,10 +264,13 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
   /** The foes rise again: a rest or a death. */
   const rise = () => { killed.clear(); buildFoes(); };
 
+  const riverRoad = (id: string | undefined) => id === 'ins:court' && progress.get().burned.includes('king');
+
   const act = () => {
     const reach = here();
     const t = targetAt(reach, m.x, m.z, isDoorOpen, undefined, place.h);
     if (!t) return;
+    if (riverRoad(t.e.id)) { go({ ...GHATS.start, region: GHATS.id }, null); return; }
     press(t,
       sid => {
         restAt(region, sid, v, () => saves.write());
@@ -278,7 +301,7 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
   const extra: { a: string; up: boolean }[] = [];
   addEventListener('keydown', e => { if (e.code === 'KeyT' || e.code === 'Tab') { e.preventDefault(); extra.push({ a: 'lock', up: false }); } });
   if (!Q.has('quiet')) sound.load();
-  for (const e of ['pointerdown', 'keydown', 'touchend']) addEventListener(e, () => { sound.unlock(); sound.startScore(); sound.score?.set(region.mood === 'hub' ? 'hub' : region.mood ? 'region' : 'still'); });
+  for (const e of ['pointerdown', 'keydown', 'touchend']) addEventListener(e, () => { sound.unlock(); sound.startScore(); sound.score?.set(regionScore()); });
 
   /** The hero's blows and wounds as feel: sparks, a shove of the camera, a sound. */
   const feel = () => {
@@ -286,7 +309,7 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
     const enc = foes.sp.enc, up = new THREE.Vector3(0, 1, 0);
     for (const e of enc.ev) {
       if (e.k === 'foeHit') {
-        const p = new THREE.Vector3(e.foe.x, 1.1, e.foe.z);
+        const p = new THREE.Vector3(e.foe.x, (groundAt(here(), e.foe.x, e.foe.z) ?? 0) + 1.1, e.foe.z);
         fx.sparks.emit(p, up, e.dead ? 30 : 12, 3.4, 1.2, 1.4, t);
         exp.follow.hit(e.power, new THREE.Vector3(Math.sin(m.yaw), 0, Math.cos(m.yaw)));
         sound.play(e.power > 1.7 ? 'fleshH' : 'flesh', { x: e.foe.x, z: e.foe.z, gain: 0.7 });
@@ -318,13 +341,16 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
       if (!transit.switched && transit.t >= FADE) {
         transit.switched = true;
         if (transit.boss) {
-          // the court gate: the next boss not yet burned, in order (King, Ferryman, Sister); its page brings the hero back here
-          const n = (BOSSES.find(b => !progress.get().burned.includes(b.id)) ?? BOSSES[BOSSES.length - 1]).n;
-          saves.write();
-          location.search = `?boss=${n}&from=${region.id}`;
-          return;
-        }
-        placeIn(transit.to);
+          const destination = gateDestination(transit.boss, progress.get().burned);
+          if (destination === 'ghats') {
+            placeIn({ ...GHATS.start, region: GHATS.id });
+          } else {
+            const boss = BOSSES.find(b => b.id === destination)!;
+            saves.write();
+            location.search = `?boss=${boss.n}&from=${region.id}`;
+            return;
+          }
+        } else placeIn(transit.to);
         if (transit.line) panel.say(transit.line);
       }
       if (transit.t >= FADE * 2) transit = null;
@@ -400,7 +426,7 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
   const draw = (_: number, ms: number) => {
     const dt = Math.min(ms / 1000, 0.05);
     const tgt = transit || busy() ? null : targetAt(here(), m.x, m.z, isDoorOpen, undefined, place.h);
-    panel.setPrompt(tgt?.verb ?? null, input.lastDevice === 'pad' ? 'pad' : 'keys');
+    panel.setPrompt(riverRoad(tgt?.e.id) ? 'Take the river road' : tgt?.verb ?? null, input.lastDevice === 'pad' ? 'pad' : 'keys');
     panel.setStatus(here().name, v.hp, v.max, progress.get().flasks.count);
     panel.tick(dt);
     // the people and the things in the reach follow their flags
@@ -424,7 +450,7 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
       const em = foes.sp.enc.embers;
       embers.forEach((o, i) => { const e = em[i]; o.visible = !!e; if (e) o.position.set(e.x, 0.25 + Math.min(1.2, e.age * 1.5) * 0.5, e.z); });
       lockMark.visible = !!lock && !stage?.staged && !qte.on; // no marker over a staged moment or its offer
-      if (lock) lockMark.position.set(lock.x, 2.15 + Math.sin(t * 5) * 0.05, lock.z);
+      if (lock) lockMark.position.set(lock.x, (groundAt(here(), lock.x, lock.z) ?? 0) + 2.15 + Math.sin(t * 5) * 0.05, lock.z);
       sound.score?.setDanger(Math.min(1, foes.sp.fighting.reduce((k, f) => Math.max(k, 1 - Math.hypot(f.x - m.x, f.z - m.z) / 14), 0)));
     } else { embers.forEach(o => { o.visible = false; }); lockMark.visible = false; sound.score?.setDanger(0); }
     const dr = progress.get().dropped;
@@ -444,7 +470,7 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
     if (shot) { cam.position.set(shot[0][0], shot[0][1], shot[0][2]); cam.lookAt(shot[1][0], shot[1][1], shot[1][2]); if (shot[2]) { cam.fov = shot[2]; cam.updateProjectionMatrix(); } }
     sound.listen(cam.position.x * 0.3 + m.x * 0.7, cam.position.z * 0.3 + m.z * 0.7, exp.follow.yaw);
     // the sun and its shadow follow the hero, as the fight pages do
-    focus.set(m.x, 0, m.z);
+    focus.set(m.x, place.h, m.z);
     moon.target.position.copy(focus);
     moon.position.copy(focus).addScaledVector(moonDir, 55);
     c.sky.position.copy(cam.position);
