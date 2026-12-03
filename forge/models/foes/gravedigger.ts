@@ -113,7 +113,7 @@ export async function gravedigger(): Promise<Mesh & { lo: Mesh }> {
   const parts: Part[] = [], F = (k: number, voxel: number, mat: number, tris: number, soft?: number, sm?: number) => { const f = new Field(k); parts.push([f, voxel, mat, tris, soft, sm]); return f; };
 
   // ---- the torso: a barrel of a chest bent forward over a hard gut, the upper back humped with muscle, the shoulders very broad
-  const tor = F(0.05, 0.0065, SKIN, 4000, 0.035, 6);
+  const tor = F(0.05, 0.0065, SKIN, 3600, 0.035, 6);
   tor.put(ell([0, 1.5, -0.04], [0.27, 0.18, 0.22]), { bone: B.hips });
   tor.put(ell([0, 1.69, 0.08], [0.28, 0.24, 0.25]), { bone: B.spine1 });
   tor.put(belly([0, 1.6, -0.02], [0, 2.28, 0.16], 0.22, 0.27, 0.2, 0.55), { bone: B.spine2 });
@@ -124,35 +124,35 @@ export async function gravedigger(): Promise<Mesh & { lo: Mesh }> {
     tor.put(ell(mir([0.17, 2.16, -0.16], s), [0.13, 0.15, 0.075]), { bone: B.chest, k: 0.05 });
     tor.put(cone(mir([0.33, 2.3, 0.12], s), mir([0.08, 2.4, 0.22], s), 0.085, 0.11), { bone: B['clav.' + S] });
     const u = mir(at('upperArm.L'), s), e = mir(at('foreArm.L'), s);
-    tor.put(ell(add(u, [0.045 * s, 0.01, 0]), [0.15, 0.165, 0.16]), { bone: B['upperArm.' + S], k: 0.06 });
+    tor.put(ell(add(u, [0.045 * s, 0.01, 0]), [0.13, 0.15, 0.14]), { bone: B["upperArm." + S], k: 0.035 });
     tor.put(belly(u, e, 0.12, 0.135, 0.1, 0.4), { bone: B['upperArm.' + S], k: 0.04 });
     tor.put(belly(add(lerp3(u, e, 0.22), [0, 0, 0.05]), add(lerp3(u, e, 0.86), [0, 0, 0.045]), 0.05, 0.085, 0.045), { bone: B['upperArm.' + S], k: 0.03 });
     tor.put(belly(add(lerp3(u, e, 0.1), [0, 0, -0.05]), add(lerp3(u, e, 0.8), [0, 0, -0.05]), 0.06, 0.09, 0.05), { bone: B['upperArm.' + S], k: 0.03 });
-    tor.put(cone(mir([0.09, 2.53, 0.45], s), mir([0.03, 2.3, 0.33], s), 0.034, 0.03), { bone: B.neck, k: 0.04 });
+    tor.put(cone(mir([0.09, 2.53, 0.45], s), mir([0.03, 2.3, 0.33], s), 0.045, 0.04), { bone: B.neck, k: 0.04 });
   }
   tor.put(ell([0, 2.23, -0.05], [0.3, 0.2, 0.2]), { bone: B.chest });
   tor.put(ell([0, 2.33, 0.1], [0.27, 0.1, 0.18]), { bone: B.chest });
-  tor.put(cone([0, 2.28, 0.22], [0, 2.5, 0.44], 0.15, 0.11), { bone: B.neck });
+  tor.put(cone([0, 2.28, 0.22], [0, 2.44, 0.4], 0.17, 0.125), { bone: B.neck });
   tor.displace((x, y, z) => {
     const ax = Math.abs(x);
     const spine = -0.014 * sstep(0.035, 0, ax) * sstep(0.0, -0.1, z) * sstep(1.5, 1.7, y);                       // the groove of the spine down the hump
     const crease = -0.007 * (Math.exp(-(((y - 1.6) / 0.012) ** 2)) + 0.7 * Math.exp(-(((y - 1.68 + 0.04 * ax) / 0.01) ** 2))) * sstep(0.1, 0.3, z) * sstep(0.3, 0.1, ax); // folds of the gut
     const pec = -0.008 * Math.exp(-(((y - 2.03 + 0.25 * (ax - 0.13) ** 2 * 4) / 0.018) ** 2)) * sstep(0.2, 0.3, z) * sstep(0.3, 0.2, ax);
-    const mus = -0.006 * ridged(x * 7, y * 5, z * 7, 2) * sstep(1.7, 2.0, y);
-    return spine + crease + pec + mus + 0.0016 * fbm(x * 45, y * 45, z * 45, 2) - 0.0012 * sstep(0.55, 0.8, ridged(x * 18, y * 18, z * 18, 2));
+    const mus = -0.006 * ridged(x * 7, y * 5, z * 7, 2) * sstep(1.7, 2.0, y) * sstep(2.42, 2.32, y);
+    return spine + crease + pec + mus + 0.0016 * fbm(x * 18, y * 18, z * 18, 2) - 0.0012 * sstep(0.55, 0.8, ridged(x * 12, y * 12, z * 12, 2));
   }, 0.016);
 
   // ---- the head: a heavy brow over deep sockets, broad cheekbones, a big jaw, close-cropped skull; small dark eyes far back in the shadow.
   //      Sculpted round a head of ordinary proportions and carried onto his by HP (larger, set forward of the hump).
-  const head = F(0.02, 0.0036, SKIN, 1500, 0.02, 4); head.bone = B.head;
-  const hd = new Field(0.02);
+  const head = F(0.02, 0.0036, SKIN, 1900, 0.02, 4); head.bone = B.head;
+  const hd = new Field(0.02); hd.bone = B.head;
   hd.put(hEll([0, 2.535, 0.455], [0.11, 0.128, 0.132])).put(hEll([0, 2.55, 0.4], [0.106, 0.108, 0.108]));
   hd.put(hEll([0, 2.445, 0.52], [0.094, 0.072, 0.082]), { k: 0.035 }).put(hEll([0, 2.41, 0.572], [0.046, 0.034, 0.036]), { k: 0.025 });
   for (const [, s] of SIDES) hd.put(hEll(mir([0.07, 2.505, 0.562], s), [0.038, 0.024, 0.03]), { k: 0.02 });
   hd.put(hCone([0, 2.552, 0.6], [0, 2.5, 0.636], 0.012, 0.021), { k: 0.018 });
   head.prims.push(...hd.prims);
   // the brow: a hard shelf over the eyes, the temples hollowed under it
-  head.put(hCone([-0.074, 2.566, 0.578], [0.074, 2.566, 0.578], 0.022, 0.022), { k: 0.014 }).put(hEll([0, 2.574, 0.59], [0.036, 0.018, 0.018]), { k: 0.014 });
+  head.put(hCone([-0.074, 2.566, 0.578], [0.074, 2.566, 0.578], 0.017, 0.017), { k: 0.03 }).put(hEll([0, 2.574, 0.59], [0.036, 0.016, 0.016]), { k: 0.025 });
   for (const [, s] of SIDES) {
     head.put(hEll(mir([0.112, 2.52, 0.452], s), [0.016, 0.042, 0.028]), { k: 0.01 });
     head.put(hEll(mir([0.043, 2.535, 0.6], s), [0.03, 0.021, 0.03]), { op: 'sub', k: 0.01 });
@@ -161,9 +161,9 @@ export async function gravedigger(): Promise<Mesh & { lo: Mesh }> {
   head.put(cone(HP([0, 2.43, 0.4]), [0, 2.36, 0.3], 0.1, 0.12), { bone: B.neck, k: 0.04 });
   head.displace((x, y, z) => {
     const q = unHP([x, y, z]);
-    const scalp = sstep(2.56, 2.6, q[1] + 0.3 * Math.max(0, 0.45 - q[2])) * 0.0011 * noise(x * 220, y * 220, z * 220);   // stubble
+    const scalp = sstep(2.56, 2.6, q[1] + 0.3 * Math.max(0, 0.45 - q[2])) * 0.0012 * noise(x * 35, y * 35, z * 35);   // the skull uneven under the stubble
     const brow = -0.002 * (Math.exp(-(((q[1] - 2.588) / 0.0035) ** 2)) + Math.exp(-(((q[1] - 2.6) / 0.0035) ** 2))) * sstep(0.55, 0.59, q[2]) * sstep(0.06, 0.02, Math.abs(q[0])); // furrows
-    return scalp + brow + 0.0006 * fbm(x * 90, y * 90, z * 90, 2);
+    return scalp + brow + 0.0005 * fbm(x * 40, y * 40, z * 40, 2);
   }, 0.004);
   const eyes = F(0, 0.0016, EYE, 120, 0.01, 0); eyes.bone = B.head;
   for (const [, s] of SIDES) eyes.put(ball(HP(mir([0.043, 2.535, 0.586], s)), 0.0145 * HS));
@@ -215,7 +215,7 @@ export async function gravedigger(): Promise<Mesh & { lo: Mesh }> {
   }
   arm.displace((x, y, z) => {
     const v = ridged(x * 9 + y * 2, y * 4, z * 9, 2);                                                          // raised veins down the forearm
-    return 0.0035 * sstep(0.82, 0.94, v) * sstep(1.75, 1.6, y) * sstep(1.25, 1.4, y) + 0.0016 * fbm(x * 55, y * 55, z * 55, 2) - 0.0014 * sstep(0.6, 0.8, ridged(x * 30, y * 30, z * 30, 2));
+    return 0.0035 * sstep(0.82, 0.94, v) * sstep(1.75, 1.6, y) * sstep(1.25, 1.4, y) + 0.0012 * fbm(x * 22, y * 22, z * 22, 2) - 0.0012 * sstep(0.6, 0.8, ridged(x * 16, y * 16, z * 16, 2));
   }, 0.005);
 
   // ---- legs: big knees, hard calves, flat broad feet with splayed toes
@@ -236,7 +236,7 @@ export async function gravedigger(): Promise<Mesh & { lo: Mesh }> {
       leg.put(cone([xx - s * 0.006, 0.04, zz - 0.06], [xx + s * (0.006 - 0.004 * i), 0.022, zz], r * 1.1, r), { k: 0.012 });
     }
   }
-  leg.displace((x, y, z) => 0.002 * fbm(x * 40, y * 40, z * 40, 2) - 0.0015 * sstep(0.6, 0.8, ridged(x * 26, y * 26, z * 26, 2)), 0.004);
+  leg.displace((x, y, z) => 0.002 * fbm(x * 18, y * 18, z * 18, 2) - 0.0015 * sstep(0.6, 0.8, ridged(x * 14, y * 14, z * 14, 2)), 0.004);
 
   // ---- earth caked on the feet and up the shins, cracked into plates; rough wraps round the arch and ankle
   const dirt = F(0.01, 0.0058, EARTH, 900, 0.03, 4);
@@ -244,27 +244,31 @@ export async function gravedigger(): Promise<Mesh & { lo: Mesh }> {
   for (const [S, s] of SIDES) {
     const k = mir(at('shin.L'), s), f = mir(at('foot.L'), s);
     const form = new Field(0.04); form.prims.push(...leg.prims.filter(p => p.bone === B['shin.' + S] || p.bone === B['foot.' + S] || p.bone === B['toe.' + S]));
-    dirt.put(any((x, y, z) => {
+    const crust = (x: number, y: number, z: number) => {
       const top = 0.2 + 0.1 * noise(x * 9, 3, z * 9) + 0.05 * noise(x * 30, 5, z * 30) + 0.06 * Math.max(0, -(z - f[2]) * 2);
       const crack = Math.abs(noise(x * 26, y * 26, z * 26)) < 0.07 ? 0.006 : 0;
-      return Math.max(form.raw(x, y, z, form.prims) - 0.005 - 0.004 * fbm(x * 30, y * 30, z * 30, 2) + crack, y - top);
-    }, add(f, [0, 0.12, 0.05]), 0.42), { bone: B['foot.' + S] });
+      return Math.max(form.raw(x, y, z, form.prims) - 0.005 - 0.004 * fbm(x * 30, y * 30, z * 30, 2) + crack, y - top, (-0.12 - noise(x * 7, y * 6, z * 7) - 0.4 * sstep(0.12, 0.0, y)) * 0.08);
+    };
+    // the crust on the foot moves with the foot, the crust up the shin with the shin
+    dirt.put(any((x, y, z) => Math.max(crust(x, y, z), y - 0.17), add(f, [0, 0.05, 0.05]), 0.35), { bone: B['foot.' + S] });
+    dirt.put(any((x, y, z) => Math.max(crust(x, y, z), 0.17 - y), add(f, [0, 0.2, 0]), 0.3), { bone: B['shin.' + S] });
     // wraps: rough cloth bands round the arch and the instep (loops standing across the foot) and round the ankle (lying flat)
-    for (const [cy, cz, nrm, wd] of [[0.06, 0.07, [0.0, 0.35, 1], 0.026], [0.17, -0.02, [0, 1, -0.15], 0.028], ] as const) {
+    // each band only near its own centre, so a slab standing across the foot does not run up the shin
+    for (const [cy, cz, nrm, wd, reach] of [[0.06, 0.1, [0.0, 0.5, 1], 0.022, 0.11], [0.05, 0.17, [0.15 * s, 0.6, 1], 0.017, 0.1], [0.17, -0.02, [0, 1, -0.15], 0.017, 0.14]] as const) {
       const c: V3 = [f[0], cy, f[2] + cz], nn = norm(nrm as unknown as V3);
       wrap.put(any((x, y, z) => {
         const r = form.raw(x, y, z, form.prims);
-        return rbox(Math.abs(r - 0.016) - 0.008, Math.abs((x - c[0]) * nn[0] + (y - c[1]) * nn[1] + (z - c[2]) * nn[2]) - wd, -1, 0.003);
+        return Math.max(rbox(Math.abs(r - 0.012) - 0.006, Math.abs((x - c[0]) * nn[0] + (y - c[1]) * nn[1] + (z - c[2]) * nn[2]) - wd, -1, 0.003), Math.hypot(x - c[0], y - c[1], z - c[2]) - reach);
       }, c, 0.2), { bone: B['foot.' + S] });
     }
     void k;
   }
   wrap.displace((x, y, z) => -0.003 * ridged(x * 40, y * 60, z * 40, 2) + 0.0015 * noise(x * 90, y * 90, z * 90), 0.004);
-  dirt.displace((x, y, z) => 0.004 * ridged(x * 18, y * 18, z * 18, 2), 0.005);
+  dirt.displace((x, y, z) => 0.005 * ridged(x * 18, y * 18, z * 18, 2) + 0.004 * fbm(x * 40, y * 40, z * 40, 2), 0.009);
 
   // ---- the dhoti: unbleached cotton gone brown, tied high on the thigh, baggy, the hem uneven; a thick roll at the waist under the gut;
   //      the pleats falling in front from the tuck to between the knees; the tail gathered and tucked at the back
-  const dho = F(0.03, 0.0065, DHOTI, 2600, 0.035, 6);
+  const dho = F(0.03, 0.0065, DHOTI, 2400, 0.035, 6);
   {
     const form = new Field(0.09);
     form.put(ell([0, 1.47, -0.03], [0.32, 0.2, 0.275]), { bone: B.hips }).put(ell([0, 1.56, 0.02], [0.31, 0.08, 0.28]), { bone: B.hips });
@@ -304,7 +308,7 @@ export async function gravedigger(): Promise<Mesh & { lo: Mesh }> {
   }
 
   // ---- the kambal: a coarse black-grey wool blanket over the left shoulder, crossing the chest and the back to under the right arm; its end hangs down the back
-  const kam = F(0.02, 0.0068, WOOL, 1900, 0.035, 6);
+  const kam = F(0.02, 0.0068, WOOL, 1700, 0.035, 6);
   {
     const form = new Field(0.06); form.prims.push(...tor.prims.filter(p => p.bone === B.chest || p.bone === B.spine2 || p.bone === B['clav.L'] || p.bone === B['upperArm.L'] || p.bone === B['clav.R']));
     const nb = norm([0.74, -0.67, 0]), c0: V3 = [0.02, 2.0, 0];
@@ -325,7 +329,7 @@ export async function gravedigger(): Promise<Mesh & { lo: Mesh }> {
     kam.displace((x, y, z) => {
       const s = x * nb[0] + y * nb[1], fold = (1 - Math.abs(Math.sin(s * 26 + noise(x * 4, y * 4, z * 4) * 1.4))) ** 2;
       const back = z < -0.25 && x > 0 ? (1 - Math.abs(Math.sin((x - 0.15) * 30 + noise(x * 6, y * 3, z * 6)))) ** 2 : 0;
-      return -0.01 * fold - 0.012 * back + 0.0035 * fbm(x * 30, y * 30, z * 30, 3) + 0.002 * ridged(x * 90, y * 90, z * 90, 1);
+      return -0.01 * fold - 0.012 * back + 0.0035 * fbm(x * 20, y * 20, z * 20, 3);
     }, 0.014);
   }
 
@@ -337,7 +341,7 @@ export async function gravedigger(): Promise<Mesh & { lo: Mesh }> {
   const ex = empty();
   // the girdle: a twisted hemp rope twice round the waist over the roll, knotted at the right hip
   for (const [dy, r0] of [[0.0, 0.0], [0.045, 0.012]] as const) {
-    const pts = ring([0, 1.6 + dy, 0.03], [0, 1, 0], [1, 0, 0], 0.33 + r0, 0.3 + r0, 48, a => 0.015 * Math.sin(a * 3 + dy * 40));
+    const pts = ring([0, 1.6 + dy, 0.03], [0, 1, 0], [1, 0, 0], 0.33 + r0, 0.3 + r0, 40, a => 0.015 * Math.sin(a * 3 + dy * 40));
     for (const p of pts) p[1] += 0.02 * Math.cos(Math.atan2(p[0], p[2] - 0.03));
     pipe(ex, pts, 0.017, ROPE, () => bw('hips'), { sides: 7, closed: true, ply: 3, twist: 0.6 });
   }
@@ -370,7 +374,7 @@ export async function gravedigger(): Promise<Mesh & { lo: Mesh }> {
     for (let i = 0; i < 5; i++) {
       const a = -Math.PI / 2 + (i - 2) * 0.34, top = add(rc, add(mul([1, 0, -0.15], Math.cos(a) * 0.055), [0, Math.sin(a) * 0.055, 0])), dir = norm([Math.cos(a) * 0.5 + (i - 2) * 0.05, -1, 0.15 + 0.04 * i]);
       const len = 0.15 + 0.025 * ((i * 7) % 3), bowC = add(top, mul(dir, 0.028)), side = norm(cross(dir, rn));
-      pipe(ex, ring(bowC, norm(cross(dir, side)), side, 0.026, 0.022, 14), 0.0065, RUST, () => bw('hips'), { sides: 5, closed: true });
+      pipe(ex, ring(bowC, norm(cross(dir, side)), side, 0.026, 0.022, 10), 0.0065, RUST, () => bw("hips"), { sides: 4, closed: true });
       const s0 = add(bowC, mul(dir, 0.026)), s1 = add(bowC, mul(dir, len));
       pipe(ex, [s0, lerp3(s0, s1, 0.5), s1], 0.0068, RUST, () => bw('hips'), { sides: 6, caps: true });
       hardBox(ex, add(s1, add(mul(dir, -0.024), mul(side, 0.02))), side, dir, norm(cross(side, dir)), [0.018, 0.018, 0.0045], RUST, bw('hips'));
@@ -386,15 +390,15 @@ export async function gravedigger(): Promise<Mesh & { lo: Mesh }> {
   for (const [S, s] of SIDES) {
     const e = mir(at('foreArm.L'), s), w = mir(at('hand.L'), s), d = norm(sub(w, e));
     const kc = add(w, mul(d, -0.055)), ax0 = norm(cross(d, [0, 0, 1]));
-    pipe(ex, ring(kc, d, ax0, 0.08, 0.08, 30), 0.014, IRON, () => bw('foreArm.' + S), { sides: 7, closed: true, flat: 0.7, up: d });
-    if (S === 'R') for (let i = 0; i < 3; i++) pipe(ex, ring(add(w, mul(d, -0.1 - i * 0.012)), d, ax0, 0.083 - i * 0.002, 0.083 - i * 0.002, 24, a => 0.02 * Math.sin(a * 3 + i)), 0.0042, i === 1 ? SAFFRON : GAMCHA, () => bw('foreArm.' + S), { sides: 4, closed: true });
+    pipe(ex, ring(kc, d, ax0, 0.08, 0.08, 24), 0.014, IRON, () => bw("foreArm." + S), { sides: 6, closed: true, flat: 0.7, up: d });
+    if (S === 'R') for (let i = 0; i < 3; i++) pipe(ex, ring(add(w, mul(d, -0.1 - i * 0.012)), d, ax0, 0.083 - i * 0.002, 0.083 - i * 0.002, 18, a => 0.02 * Math.sin(a * 3 + i)), 0.0042, i === 1 ? SAFFRON : GAMCHA, () => bw('foreArm.' + S), { sides: 3, closed: true });
     const u = mir(at('upperArm.L'), s), el = e, du = norm(sub(el, u)), ax1 = norm(cross(du, [0, 0, 1]));
     if (S === 'R') for (let i = 0; i < 4; i++) {
       const c = add(lerp3(u, el, 0.42 + i * 0.022), [0, 0, 0.004]);
-      pipe(ex, ring(c, du, ax1, 0.133 + 0.004 * Math.sin(i), 0.135, 32, a => 0.015 * Math.sin(a * 2 + i)), 0.0045, i % 2 ? SAFFRON : GAMCHA, () => bw('upperArm.' + S), { sides: 4, closed: true });
+      pipe(ex, ring(c, du, ax1, 0.133 + 0.004 * Math.sin(i), 0.135, 22, a => 0.015 * Math.sin(a * 2 + i)), 0.0045, i % 2 ? SAFFRON : GAMCHA, () => bw('upperArm.' + S), { sides: 3, closed: true });
     } else {
       const c = lerp3(u, el, 0.4);
-      pipe(ex, ring(c, du, ax1, 0.137, 0.139, 32), 0.0045, ROPE, () => bw('upperArm.' + S), { sides: 4, closed: true, mat: () => 40 });
+      pipe(ex, ring(c, du, ax1, 0.137, 0.139, 22), 0.0045, ROPE, () => bw('upperArm.' + S), { sides: 3, closed: true, mat: () => 40 });
       const tc = add(c, [0, -0.02, 0.15]);
       lathe(ex, [0, 0, 0], [[0.0, -0.028], [0.011, -0.026], [0.014, -0.02], [0.014, 0.02], [0.011, 0.026], [0.0, 0.028]].map(([r, y]) => [r, y] as [number, number]), 8, COPPER, bw('upperArm.' + S));
       // the lathe built at the origin along Y; lay it across the arm in front
@@ -429,11 +433,11 @@ export async function spade(): Promise<Mesh> {
   const m = empty(), w: W = [[0, 1]], { butt, bladeBase, tip } = SPADE;
   const R = 0.029, nodes = [0.08, 0.46, 0.9, 1.3];
   // the haft: a polygonal bamboo pole, swelling at each node
-  const hp: V3[] = []; for (let i = 0; i <= 80; i++) hp.push([0.004 * Math.sin(i * 0.11), butt + (bladeBase - 0.12 - butt) * i / 80, 0.003 * Math.cos(i * 0.07)]);
-  pipe(m, hp, t => { const y = mix(butt, bladeBase - 0.12, t); let r = R - 0.002 * t; for (const n of nodes) r += 0.0045 * Math.exp(-(((y - n) / 0.012) ** 2)); return r; }, BAMBOO, () => w, { sides: 12, caps: true });
+  const hp: V3[] = []; for (let i = 0; i <= 56; i++) hp.push([0.004 * Math.sin(i * 0.16), butt + (bladeBase - 0.12 - butt) * i / 56, 0.003 * Math.cos(i * 0.1)]);
+  pipe(m, hp, t => { const y = mix(butt, bladeBase - 0.12, t); let r = R - 0.002 * t; for (const n of nodes) r += 0.0045 * Math.exp(-(((y - n) / 0.012) ** 2)); return r; }, BAMBOO, () => w, { sides: 10, caps: true });
   // iron bands at the nodes, and binding wire either side of the hands
   for (const [y, h] of [[nodes[1], 0.03], [nodes[3], 0.035], [bladeBase - 0.2, 0.05]] as const) lathe(m, [0, y - h / 2, 0], [[R + 0.001, 0], [R + 0.0055, 0.003], [R + 0.0055, h - 0.003], [R + 0.001, h]], 14, IRON, w);
-  for (const y0 of [0.18, 0.62]) { const pts: V3[] = []; for (let i = 0; i <= 60; i++) { const a = i / 60 * Math.PI * 2 * 7; pts.push([Math.cos(a) * (R + 0.002), y0 + i / 60 * 0.06, Math.sin(a) * (R + 0.002)]); } pipe(m, pts, 0.0022, IRON, () => w, { sides: 4 }); }
+  for (const y0 of [0.18, 0.62]) { const pts: V3[] = []; for (let i = 0; i <= 42; i++) { const a = i / 42 * Math.PI * 2 * 6; pts.push([Math.cos(a) * (R + 0.002), y0 + i / 42 * 0.05, Math.sin(a) * (R + 0.002)]); } pipe(m, pts, 0.0022, IRON, () => w, { sides: 4 }); }
   // the butt cap
   lathe(m, [0, butt - 0.012, 0], [[0, 0], [0.022, 0.002], [0.031, 0.012], [0.032, 0.05], [R + 0.001, 0.056]], 14, RUST, w);
   // the socket: a long iron cone gripping the haft, split down the front and riveted

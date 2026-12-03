@@ -21,12 +21,14 @@ const SHOTS = [
   ['hand_rest', 'pose=bind&dir=0.6,0,1&dist=1.1&tgt=0.66,1.2,0.35'],
   ['lantern', 'pose=bind&dir=0.6,0.1,1&dist=1.3&tgt=0.25,1.35,0.3'],
   ['belt', 'pose=bind&dir=-0.5,0.1,1&dist=1.7&tgt=-0.2,1.45,0.3'],
-  ['spade', 'pose=bind&dir=0.7,0.2,1&dist=1.3&tgt=-1.0,0.25,0.35'],
+  ['spade', 'pose=bind&dir=0.7,0.2,1&dist=1.5&tgt=-1.0,0.2,0.35'],
   ['feet', 'pose=bind&dir=0.4,0.3,1&dist=1.5&tgt=0,0.25,0.1'],
   ['sil15', 'pose=stand&hero=-2.2,0.6&cam=-6,1.6,14.2&tgt=-1.1,1.4,0.3&fov=40'],
   ['sil15_raise', 'pose=raise&hero=-2.2,0.6&cam=-6,1.6,14.2&tgt=-1.1,1.6,0.3&fov=40'],
 ];
-const args = process.argv.slice(2), jobs = args.length ? SHOTS.filter(s => args.includes(s[0])) : SHOTS;
+// an argument name=query adds a one-off shot (e.g. "t1=pose=bind&eul=chest:20&dir=1,0.1,0")
+const args = process.argv.slice(2), extra = args.filter(a => a.includes('=')).map(a => [a.slice(0, a.indexOf('=')), a.slice(a.indexOf('=') + 1)]);
+const jobs = args.length ? [...SHOTS.filter(s => args.includes(s[0])), ...extra] : SHOTS;
 const srv = await createServer({ server: { port: 5217 }, logLevel: 'error' }); await srv.listen();
 const b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--force-high-performance-gpu'] });
 const tier = process.env.TIER ?? 'high', errs = [], files = [];

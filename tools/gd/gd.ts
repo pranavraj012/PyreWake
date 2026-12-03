@@ -70,6 +70,8 @@ const vec = (s: string | null, d: [number, number, number]) => s ? new THREE.Vec
 const lod = q.get('lod') === 'lo' ? '.lo' : '';
 const [body, spadeG, lampG] = await Promise.all([loadGeo('gravedigger', lod), loadGeo('gdSpade', ''), loadGeo('gdLantern', '')]);
 
+// hl=<mat>: show one material as the red cloth, to find what is what
+if (q.get("hl")) { const a = body.attributes.aInfo as THREE.BufferAttribute, arr = a.array as Uint8Array; for (let i = 3; i < arr.length; i += 4) if (arr[i] === +q.get("hl")!) arr[i] = 6; else if (arr[i] === 6) arr[i] = 52; a.needsUpdate = true; }
 const rig = new Rig(DIGGER), man = new THREE.Group();
 const mesh = new THREE.SkinnedMesh(body, skinMat); man.add(rig.bones[0], mesh); mesh.bind(rig.skeleton, new THREE.Matrix4());
 mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false; scene.add(man);
@@ -99,7 +101,7 @@ function pose(name: string) {
   const e = (n: string, x: number, y = 0, z = 0) => rig.euler(n, x * D, y * D, z * D);
   if (name === 'bind') {
     // the bind pose; the spade stands planted beside him, blade in the ground
-    spade.position.set(-1.0, SPADE.tip - 0.12, 0.35); spade.quaternion.setFromEuler(new THREE.Euler(0, 0.4, Math.PI));
+    spade.position.set(-1.0, SPADE.tip - 0.02, 0.35); spade.quaternion.setFromEuler(new THREE.Euler(0, 0.4, Math.PI));
   } else if (name === 'stand') {
     // leaning on the spade: its blade in the ground in front of his right foot, both hands on the top of the haft
     e('spine2', 4); e('chest', 6, -8); e('neck', -6); e('head', -10, 8);
@@ -115,13 +117,16 @@ function pose(name: string) {
     hold(O, dir, V(0, 1, 0.6), 0.42, [V(-1, -0.4, 0.2), V(1, -0.4, 0.2)]);
   } else if (name === 'drive') {
     // the Bury: bent hard over, the blade driven into the earth in front of him, heaving on the haft
-    e('spine1', 10); e('spine2', 16, -8); e('chest', 16, -10); e('neck', -16); e('head', -18);
+    e('spine1', 14); e('spine2', 22, -10); e('chest', 22, -14); e('neck', -12); e('head', 4);
     e('thigh.L', -32, 0, 8); e('shin.L', 38); e('foot.L', -8); e('thigh.R', 18, 0, -8); e('shin.R', 20); e('foot.R', -22);
     rig.rootPos.set(0, 1.38, -0.06);
     rig.fk();
-    const T = V(0.12, -0.28, 1.62), dir = V(0.2, -0.6, 0.66).normalize(), O = T.clone().addScaledVector(dir, -SPADE.tip);
-    hold(O, dir, V(0, 0.4, -1), 0.5, [V(-1, 0.2, -0.6), V(1, 0.4, -0.3)]);
+    const T = V(0.05, -0.26, 1.5), dir = V(0.12, -0.66, 0.6).normalize(), O = T.clone().addScaledVector(dir, -SPADE.tip);
+    hold(O, dir, V(0, 0.4, -1), 0.3, [V(-1, 0.2, -0.6), V(1, 0.4, -0.3)]);
   }
+  // eul=bone:x,y,z;bone:x,y,z (degrees) on top of the pose, to try a joint
+  for (const s of (q.get('eul') ?? '').split(';').filter(Boolean)) { const [n, v] = s.split(':'), [x, y, z] = v.split(',').map(Number); e(n, x, y || 0, z || 0); }
+  rig.fk();
   rig.apply();
   man.updateMatrixWorld(true);
 }
