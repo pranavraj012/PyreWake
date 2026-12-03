@@ -13,7 +13,7 @@ import { sound } from './audio/sound.ts';
 import { D } from './combat/difficulty.ts';
 import { BOSSES } from './bosses/index.ts';
 import { makeHero, type Hero } from './world/hero.ts';
-import { buildReach, type ReachView } from './world/reachView.ts';
+import { buildReach, type Folk, type ReachView } from './world/reachView.ts';
 import { groundAt, solids } from './world/ground.ts';
 import { stepHero, type Place } from './world/walk.ts';
 import { targetAt, press, isDoorOpen, here as thereIs, takenFlag } from './world/interact.ts';
@@ -44,7 +44,13 @@ import type { Person } from './story/dialogue.ts';
 
 const REGIONS: Record<string, Region> = { test: TEST_REGION, ashfields: ASHFIELDS, hub: HUB };
 /** The baked set-dressing models the regions of module F use (public/baked/ash*.bin). */
-const PIECES = ['ashPyre0', 'ashPyre1', 'ashPyre2', 'ashBanyan', 'ashArch0', 'ashArch1', 'ashGrave0', 'ashGrave1', 'ashEarth', 'ashBowl', 'ashPole', 'ashStrip', 'ashShrine', 'ashGateClosed', 'ashGateOpen'];
+const PIECES = ['ashPyre0', 'ashPyre1', 'ashPyre2', 'ashBanyan', 'ashArch0', 'ashArch1', 'ashGrave0', 'ashGrave1', 'ashEarth', 'ashBowl', 'ashPole', 'ashStrip', 'ashShrine', 'ashGateClosed', 'ashGateOpen',
+  // the edge (module F art pass): src/world/rim.ts places them
+  'ashGhat0', 'ashGhat1', 'ashGhat2', 'ashRubble', 'ashTree0', 'ashTree1', 'ashBones',
+  // far copies: the model's own lo (names ending Far load <name>.lo.bin)
+  'ashTree0Far', 'ashTree1Far', 'ashFarShrineFar',
+  // the things to take
+  'ashKauri', 'ashIron', 'ashBead'];
 const PEOPLE: Record<string, Person> = { ammaji: AMMAJI, lohar: LOHAR };
 /** Seconds of the fade each way across a passage (or a fall). */
 const FADE = 0.3;
@@ -75,20 +81,23 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
 
   // the models: the set dressing, and the foes' bodies
   const pieces = new Map<string, THREE.BufferGeometry>();
-  if (wantsPieces) await Promise.all(PIECES.map(async n => { pieces.set(n, await loadGeo(n)); }));
+  if (wantsPieces) await Promise.all(PIECES.map(async n => { pieces.set(n, n.endsWith('Far') ? await loadGeo(n.slice(0, -3), '.lo') : await loadGeo(n)); }));
   const [gM, gMs, gH, gHs, gG, gGs] = await Promise.all([loadGeo('mourner', lod), loadGeo('mourner', '.xs'), loadGeo('hound', lod), loadGeo('hound', '.xs'), loadGeo('hanging', lod), loadGeo('hanging', '.xs')]);
   const mkAsh = (ash: number): MatFactory => (dis, flash, at) => surface(tex, tier, { ash, fx: { dis, flash, at } } as SurfOpt);
   // the same ash dusting as the foes' own stage: the hound's charred hide stays dark, the hanging ones a little dusted
   const mkFoe = mkAsh(0.25), mkHound = mkAsh(0.05), mkHanging = mkAsh(0.1);
   const ropeMat = surface(tex, tier, { world: false });
 
+  // the people's bodies (module F art): Ammaji and Lohar, [drawn, shadow]
+  const folk: Folk = { geo: new Map(), scene, mat: mkAsh(0.08) };
+  if (wantsPieces) await Promise.all(['ammaji', 'lohar'].map(async n => { folk.geo.set(n, [await loadGeo(n, lod), await loadGeo(n, '.xs')]); }));
   const moods = new Moods(c);
   scene.add(makeAsh(tier));
 
   // the reaches in memory: at most two, the one the hero stands in and the one before it
   const views = new Map<string, ReachView>();
   const makeStreamer = () => new Streamer(2, id => {
-    const v = buildReach(region.reaches[id], tex, tier, pieces);
+    const v = buildReach(region.reaches[id], tex, tier, pieces, folk);
     views.set(id, v);
     scene.add(v.group);
   }, id => {
@@ -409,10 +418,14 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
     pile.visible = !!dr && dr.region === region.id && Math.hypot(dr.x - m.x, dr.z - m.z) < 120;
     if (pile.visible && dr) pile.position.set(dr.x, 0.5 + Math.sin(t * 3) * 0.06, dr.z);
     if (frames % 6 === 0) glowFor(place.reach);
+    vw?.update(dt, t);
     // the solids the lens may not pass through
     exp.boxes = solids(here(), isDoorOpen).filter((b): b is Extract<typeof b, { kind: 'box' }> => b.kind === 'box' && (b.h ?? 2.6) > 0.5);
     const lk = foes?.sp.enc.target ?? null;
     exp.update(cam, dt, m, place.h, input.takeLook(), t, baseFov(), lk ? { x: lk.x, z: lk.z, h: 1.0 } : null);
+    // a fixed lens for stills (tools/ashLook.mjs): [[x, y, z], [look x, y, z], fov?]
+    const shot = (window as unknown as { __shotCam?: [number[], number[], number?] }).__shotCam;
+    if (shot) { cam.position.set(shot[0][0], shot[0][1], shot[0][2]); cam.lookAt(shot[1][0], shot[1][1], shot[1][2]); if (shot[2]) { cam.fov = shot[2]; cam.updateProjectionMatrix(); } }
     sound.listen(cam.position.x * 0.3 + m.x * 0.7, cam.position.z * 0.3 + m.z * 0.7, exp.follow.yaw);
     // the sun and its shadow follow the hero, as the fight pages do
     focus.set(m.x, 0, m.z);
