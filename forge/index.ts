@@ -76,6 +76,15 @@ const JOBS: Record<string, () => Promise<Mesh | Mesh[]>> = {
   ashShrine: async () => (await import('./models/world/ashfields.ts')).ashShrine(),
   ashGateClosed: async () => (await import('./models/world/ashfields.ts')).rootGateClosed(),
   ashGateOpen: async () => (await import('./models/world/ashfields.ts')).rootGateOpen(),
+  // the edge of the Ashfields (module F art pass): ghats, rubble, dead trees, far shrines, bones
+  ashGhat0: async () => (await import('./models/world/rim.ts')).ghat(0),
+  ashGhat1: async () => (await import('./models/world/rim.ts')).ghat(1),
+  ashGhat2: async () => (await import('./models/world/rim.ts')).ghat(2),
+  ashRubble: async () => (await import('./models/world/rim.ts')).rubble(),
+  ashTree0: async () => (await import('./models/world/rim.ts')).deadTree(0),
+  ashTree1: async () => (await import('./models/world/rim.ts')).deadTree(1),
+  ashFarShrine: async () => (await import('./models/world/rim.ts')).farShrine(),
+  ashBones: async () => (await import('./models/world/rim.ts')).boneScatter(),
   // the Gravedigger (region-1 elite): his body bakes [full, lo (about 8k), xs], like the other region-1 foes; the spade and the lantern are separate meshes
   gravedigger: async () => (await import('./models/foes/gravedigger.ts')).gravedigger(),
   gdSpade: async () => (await import('./models/foes/gravedigger.ts')).spade(),
