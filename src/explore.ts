@@ -318,8 +318,8 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
       if (!transit.switched && transit.t >= FADE) {
         transit.switched = true;
         if (transit.boss) {
-          // the court gate: the King's page, and the page brings him back here
-          const n = BOSSES.find(b => b.id === transit!.boss)?.n ?? 1;
+          // the court gate: the next boss not yet burned, in order (King, Ferryman, Sister); its page brings the hero back here
+          const n = (BOSSES.find(b => !progress.get().burned.includes(b.id)) ?? BOSSES[BOSSES.length - 1]).n;
           saves.write();
           location.search = `?boss=${n}&from=${region.id}`;
           return;

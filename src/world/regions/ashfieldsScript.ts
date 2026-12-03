@@ -20,7 +20,7 @@ export const INSCRIPTIONS: Record<string, string> = {
   'ins:gateCut': 'The lashings part, and the roots draw back from the road.',
   'ins:yard': 'The earth here hath been turned and turned again. Every grave is open, and not one is empty of a name.',
   'ins:lamp': 'A lantern on a pole, lit by a hand that is gone. Its light falls upon the court gate and no further.',
-  'ins:court': 'Beyond the gate the Hanged King keeps his court beneath the Banyan. Go in only if thou art ready to burn him.',
+  'ins:court': 'Beyond the gate the unburned keep their court, one after another. Go in only if thou art ready to burn them.',
   'ins:pyresHub': 'Five pyres, laid and unlit. A pyre is lit for each that is burned, and the first stands blackened already.',
   'ins:pyresHubDark': 'Five pyres, laid and unlit. Not one hath yet taken the flame.',
 };
