@@ -17,7 +17,7 @@ const HP = (p: V3): V3 => [p[0] * HS, HC[1] + (p[1] - 2.5) * HS, HC[2] + (p[2] -
 const hEll = (c: V3, r: V3) => ell(HP(c), [r[0] * HS, r[1] * HS, r[2] * HS]), hCone = (a: V3, c: V3, ra: number, rb: number) => cone(HP(a), HP(c), ra * HS, rb * HS);
 
 // materials (src/render/mats.ts)
-const SKIN = 51, DHOTI = 52, WOOL = 53, EARTH = 54, SAFFRON = 55, BAMBOO = 56, GAMCHA = 6, EYE = 8, ROPE = 11, RUST = 12, IRON = 4, STEEL = 14, FLAME = 44, COPPER = 38;
+const SKIN = 56, DHOTI = 57, WOOL = 58, EARTH = 59, SAFFRON = 60, BAMBOO = 61, GAMCHA = 6, EYE = 8, ROPE = 11, RUST = 12, IRON = 4, STEEL = 14, FLAME = 44, COPPER = 38;
 
 // ---------------------------------------------------------------- explicit geometry
 const empty = (): Mesh => ({ pos: [], nrm: [], si: [], sw: [], col: [], idx: [] });

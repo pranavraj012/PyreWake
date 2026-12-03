@@ -12,9 +12,10 @@ export class ExploreCam {
   private pos = new THREE.Vector3();
 
   /** Points the camera at the hero. `ground` is the floor height under them; `dt` seconds; `look` is the player's look input. */
-  update(cam: THREE.PerspectiveCamera, dt: number, m: Motor, ground: number, look: { x: number; y: number }, t: number, baseFov: number) {
+  update(cam: THREE.PerspectiveCamera, dt: number, m: Motor, ground: number, look: { x: number; y: number }, t: number, baseFov: number, lock: { x: number; z: number; h: number; solid?: boolean } | null = null) {
     this.follow.blockers = m.blockers;
-    this.follow.update(cam, dt, m, null, look, t, baseFov, ground);
+    this.follow.arena = 1e6; // the world is larger than an arena
+    this.follow.update(cam, dt, m, lock, look, t, baseFov, ground);
     // a wall between the hero and the lens: the lens comes in along the line, up to the wall
     const f = this.pos.set(m.x, ground + 1.28 + m.y * 0.55, m.z), c = cam.position;
     // dir runs from the focus to the lens, so the fraction along it is 0 at the hero and 1 at the lens

@@ -17,10 +17,25 @@ export interface FoeSpec {
   cooldown: number;
   /** Seconds it is staggered for after a heavy blow or a parry. */
   stagger: number;
+  /** Pyre-iron dropped on death (elites only; default 0). */
+  iron?: number;
 }
 
 /** One attack: its strike table (times in seconds from its start) and its length. */
 export interface Attack { name: string; dur: number; strikes: Strike[] }
+
+/** What an elite may do to the hero (given by the encounter in FoeCtx.hero; absent for plain crowds). */
+export interface HeroHold {
+  /** Puts the hero at (x, z) facing yaw and keeps the motor idle. Call each step while holding. */
+  pin(x: number, z: number, yaw: number): void;
+  /** A blow that bypasses the strike tables (a grab's damage): clears invulnerability first. */
+  hurt(dmg: number, down: boolean, from: number): void;
+  /** A short stagger with no damage (a hole). False if the hero is airborne, dodging or already hurt. */
+  trip(from: number): boolean;
+  /** Blows the hero has taken in total (compare before and after a strike to know if it hit). */
+  readonly taken: number;
+  readonly dead: boolean;
+}
 
 /** What the encounter gives a foe each step. */
 export interface FoeCtx {
@@ -28,6 +43,8 @@ export interface FoeCtx {
   hx: number; hz: number;
   /** Asks for an attack token; true if the foe may start winding up now (at most two foes hold one at a time). */
   token(f: Foe): boolean;
+  /** Hold on the hero, for elites with grabs and ground hazards. */
+  hero?: HeroHold;
 }
 
 /** A blow this heavy (power, as the hero's blade reports it) staggers a foe. */
@@ -65,6 +82,15 @@ export abstract class Foe {
 
   get r() { return this.spec.r; }
   get kauri() { return this.spec.kauri; }
+  get iron() { return this.spec.iron ?? 0; }
+  /** Optional: true while it holds the hero (the encounter freezes the motor and forwards attack presses to `mash`). */
+  get holding(): boolean { return false; }
+  /** Optional: a seizing strike connected (or was forced): take the hero. */
+  seize?(kind: string, hero: HeroHold): void;
+  /** Optional: this seize lands wherever the hero is (the first grab of a fight). */
+  forcesGrab?(): boolean;
+  /** Optional: an attack press while held. */
+  mash?(): void;
   get attacking() { return this.attack !== null; }
   /** Dead, or staggered: the hero's blows land clean. */
   get helpless() { return this.dead || this.stunT > 0; }

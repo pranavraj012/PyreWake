@@ -5,7 +5,7 @@ import type { Motor } from '../player/motor.ts';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 export class FollowCam {
-  yaw = 0; pitch = 0.1; private manual = 0; private focus = V(0, 1.35, 9); private dist = 4.2; trauma = 0; private fov = 46; private look = V(); /** Field-of-view kick in degrees; springs back. */ punch = 0; /** Seconds left of a Cinder Rush: hold the old side, then swing round. */ rushT = 0; private kick = V(); private pull = 1; blockers: { x: number; z: number; r: number }[] = [];
+  yaw = 0; pitch = 0.1; private manual = 0; private focus = V(0, 1.35, 9); private dist = 4.2; trauma = 0; private fov = 46; private look = V(); /** Field-of-view kick in degrees; springs back. */ punch = 0; /** Seconds left of a Cinder Rush: hold the old side, then swing round. */ rushT = 0; private kick = V(); private pull = 1; blockers: { x: number; z: number; r: number }[] = []; /** The radius of the arena the lens is kept inside (a world page raises it). */ arena = 22.2;
   /** After a composed shot or a teleport: straight to where it belongs, behind the hero and looking past them. */
   snap(m: Motor, boss: { x: number; z: number }) { this.yaw = Math.atan2(m.x - boss.x, m.z - boss.z) + 0.12; this.pitch = 0.1; this.focus.set(m.x, 1.28, m.z); this.dist = 4.3; this.pull = 1; this.look.set(0, 0, 0); this.manual = 0; }
   /** A blow landed: shove the view along the blade. */
@@ -28,7 +28,7 @@ export class FollowCam {
     cam.position.set(this.focus.x + Math.sin(this.yaw) * cp * D + rx * side, Math.max(0.28, this.focus.y + Math.sin(this.pitch) * D + 0.12), this.focus.z + Math.cos(this.yaw) * cp * D + rz * side).add(this.kick);
     // never inside the boss
     if (boss?.solid) { const ox = cam.position.x - boss.x, oz = cam.position.z - boss.z, bd = Math.hypot(ox, oz), min = 1.9; if (bd < min) { cam.position.x = boss.x + ox / (bd || 1) * min; cam.position.z = boss.z + oz / (bd || 1) * min; } }
-    const R = Math.hypot(cam.position.x, cam.position.z); if (R > 22.2) { cam.position.x *= 22.2 / R; cam.position.z *= 22.2 / R; }
+    const R = Math.hypot(cam.position.x, cam.position.z); if (R > this.arena) { cam.position.x *= this.arena / R; cam.position.z *= this.arena / R; }
     const L = this.focus.clone().add(V(rx * side * 0.6, 0.12, rz * side * 0.6)); if (boss && (this.manual < 0)) L.lerp(V(boss.x, boss.h, boss.z), Math.min(0.42, 0.12 + 1.4 / Math.max(3, d)));
     if (this.look.lengthSq() === 0) this.look.copy(L); this.look.lerp(L, 1 - Math.exp(-dt * 10)); cam.lookAt(this.look);
     this.trauma = Math.min(1, this.trauma); const k = this.trauma * this.trauma * settings.shake; cam.rotateZ(Math.sin(t * 47) * 0.012 * k); cam.rotateX(Math.sin(t * 59 + 1) * 0.014 * k); cam.rotateY(Math.sin(t * 53 + 2) * 0.012 * k); this.trauma = Math.max(0, this.trauma - dt * 1.6);

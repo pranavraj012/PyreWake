@@ -362,7 +362,9 @@ export async function fightPage<P extends Parts>(c: Ctx, spec: FightPageSpec<P>)
   });
   const bars = (on: boolean) => document.body.classList.toggle('cine', on);
   menu = new Menu(app, () => hud.controls());
-  menu.fights(fightList(spec.bossId));
+  // the plain title page (no query) is the game's front door: Play walks into the Last Pyre (src/world), and the King's fight keeps a place in the list
+  const toHub = spec.bossId === 'king' && location.search === '';
+  menu.fights(toHub ? [['The Last Pyre', null], ...fightList(spec.bossId).map(([n, go]): [string, (() => void) | null] => [n, go ?? (() => { location.search = '?boss=1'; })])] : fightList(spec.bossId));
   const toMenu = () => {
     hud.setPaused(false);
     moment.stop();
@@ -416,6 +418,7 @@ export async function fightPage<P extends Parts>(c: Ctx, spec: FightPageSpec<P>)
     sound.score?.set(spec.score.r1);
   };
   menu.onPlay = () => {
+    if (toHub) { location.search = '?region=hub'; return; }
     regainFullscreen();
     if (wired.play) wired.play();
     else intro.start();

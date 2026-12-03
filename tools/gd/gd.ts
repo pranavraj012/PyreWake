@@ -71,7 +71,7 @@ const lod = q.get('lod') === 'lo' ? '.lo' : '';
 const [body, spadeG, lampG] = await Promise.all([loadGeo('gravedigger', lod), loadGeo('gdSpade', ''), loadGeo('gdLantern', '')]);
 
 // hl=<mat>: show one material as the red cloth, to find what is what
-if (q.get("hl")) { const a = body.attributes.aInfo as THREE.BufferAttribute, arr = a.array as Uint8Array; for (let i = 3; i < arr.length; i += 4) if (arr[i] === +q.get("hl")!) arr[i] = 6; else if (arr[i] === 6) arr[i] = 52; a.needsUpdate = true; }
+if (q.get("hl")) { const a = body.attributes.aInfo as THREE.BufferAttribute, arr = a.array as Uint8Array; for (let i = 3; i < arr.length; i += 4) if (arr[i] === +q.get("hl")!) arr[i] = 6; else if (arr[i] === 6) arr[i] = 57; a.needsUpdate = true; }
 const rig = new Rig(DIGGER), man = new THREE.Group();
 const mesh = new THREE.SkinnedMesh(body, skinMat); man.add(rig.bones[0], mesh); mesh.bind(rig.skeleton, new THREE.Matrix4());
 mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false; scene.add(man);

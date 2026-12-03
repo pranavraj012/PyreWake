@@ -6,7 +6,7 @@ import { packMesh } from './pack.ts';
 import { decimate } from './mesher.ts';
 import type { Mesh } from './mesher.ts';
 
-const JOBS: Record<string, () => Promise<Mesh>> = {
+const JOBS: Record<string, () => Promise<Mesh | Mesh[]>> = {
   player: async () => (await import('./models/player.ts')).player(),
   king: async () => (await import('./models/king.ts')).king(),
   beneath: async () => (await import('./models/beneath.ts')).beneath(),
@@ -80,13 +80,22 @@ const JOBS: Record<string, () => Promise<Mesh>> = {
   gravedigger: async () => (await import('./models/foes/gravedigger.ts')).gravedigger(),
   gdSpade: async () => (await import('./models/foes/gravedigger.ts')).spade(),
   gdLantern: async () => (await import('./models/foes/gravedigger.ts')).lantern(),
+  mourner: async () => (await import('./models/foes/mourner.ts')).mourner(),
+  hound: async () => (await import('./models/foes/hound.ts')).hound(),
+  hanging: async () => (await import('./models/foes/hanging.ts')).hanging(),
 };
 const CHAR = ['player', 'king', 'beneath', 'ferryman', 'ferryman2', 'sister', 'pall'];
+// region-1 foes bake their own LODs part by part ([full, lo, xs]: lo is the phone's drawn body, about 6k triangles; xs the shadow stand-in), so fingers, teeth and rope are not eaten by the body's decimation
 
 const OUT = 'public/baked';
 fs.mkdirSync(OUT, { recursive: true });
 if (process.argv[2] === '--one') {
-  const n = process.argv[3], t = Date.now(), m = await JOBS[n](), s = packMesh(m, `${OUT}/${n}.bin`);
+  const n = process.argv[3], t = Date.now(), r = await JOBS[n](), m = Array.isArray(r) ? r[0] : r, s = packMesh(m, `${OUT}/${n}.bin`);
+  if (Array.isArray(r)) {
+    const lo = packMesh(r[1], `${OUT}/${n}.lo.bin`), xs = packMesh(r[2], `${OUT}/${n}.xs.bin`);
+    console.log(`${n.padEnd(9)} ${String(s.tris).padStart(6)} tris (lo ${lo.tris}, xs ${xs.tris})  ${((Date.now() - t) / 1000).toFixed(1)}s`);
+    process.exit(0);
+  }
   // a model may build its own distance LOD (`lo`): leaf tufts and thin roots do not survive the decimator
   const own = (m as Mesh & { lo?: Mesh }).lo;
   packMesh(own ?? await decimate(m, Math.round(m.idx.length / 3 * (CHAR.includes(n) ? 0.29 : n.startsWith('block') ? 0.36 : 0.45))), `${OUT}/${n}.lo.bin`);

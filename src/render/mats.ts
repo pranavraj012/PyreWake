@@ -61,11 +61,17 @@ export const MATS: MatDef[] = [
   // --- the Ashfields
   m(49, 2, 1.3, [0.25, 0.238, 0.222], { keep: 0.2, rough: 0.92, bump: 2.0, edge: 0.6, grime: 1.15 }),              // dead banyan wood, bleached ash-grey
   m(50, 3, 1.7, [0.052, 0.06, 0.04], { keep: 0.3, rough: 0.7, roughTex: 0.5, bump: 1.4, edge: 0.55, grime: 1.0 }),  // banyan leaves, dark and dusted with ash
+  // --- the Ashfields' foes (the table is indexed by position: every id from 0 up must be present, in order)
+  m(51, 3, 1.5, [0.017, 0.0155, 0.015], { keep: 0.35, rough: 0.72, roughTex: 0.6, bump: 1.5, edge: 0.55, grime: 0.9 }),   // charred hide: no glow of its own, its bony ridges rubbed grey
+  m(52, 5, 4.2, [0.33, 0.315, 0.29], { keep: 0.12, rough: 0.95, bump: 1.05, edge: 0.35, grime: 1.15 }),              // funeral shroud, grey-white
+  m(53, 5, 4.5, [0.11, 0.104, 0.098], { keep: 0.15, rough: 0.97, bump: 1.2, edge: 0.25, grime: 1.2 }),               // the shroud's hem, dragged through ash
+  m(54, 4, 2.4, [0.1, 0.088, 0.075], { keep: 0.1, rough: 0.6, bump: 0.9, edge: 0.6, grime: 1.1 }),                    // grey-brown dead skin over bone, dried dark
+  m(55, 5, 3.4, [0.2, 0.172, 0.135], { keep: 0.15, rough: 0.95, bump: 1.4, edge: 0.2, grime: 1.3 }),                 // old grave linen, yellowed
   // --- the Gravedigger
-  m(51, 4, 12, [0.088, 0.072, 0.062], { keep: 0.1, rough: 0.8, roughTex: 0.5, bump: 0.3, edge: 0.6, grime: 1.1 }),          // his skin: dark, grey dust on every ridge
-  m(52, 5, 4.2, [0.2, 0.175, 0.14], { keep: 0.12, rough: 0.95, bump: 1.5, edge: 0.35, grime: 1.35 }),                       // the dhoti and the foot wraps: unbleached cotton gone brown with earth
-  m(53, 5, 2.6, [0.05, 0.043, 0.036], { keep: 0.2, rough: 0.97, bump: 2.2, edge: 0.45, grime: 0.8 }),                       // the kambal: coarse black-grey wool
-  m(54, 7, 2.6, [0.115, 0.092, 0.07], { keep: 0.25, rough: 0.98, bump: 1.6, edge: 0.15, grime: 1.25 }),                      // earth caked on his feet, cracked
-  m(55, 5, 6, [0.36, 0.17, 0.025], { keep: 0.1, rough: 0.85, bump: 0.8, edge: 0.25, grime: 0.8 }),                          // saffron thread
-  m(56, 2, 3.4, [0.15, 0.115, 0.07], { keep: 0.2, rough: 0.55, roughTex: 0.5, bump: 0.9, edge: 0.6, grime: 1.0 }),          // bamboo, polished by the hands
+  m(56, 4, 12, [0.088, 0.072, 0.062], { keep: 0.1, rough: 0.8, roughTex: 0.5, bump: 0.3, edge: 0.6, grime: 1.1 }),          // his skin: dark, grey dust on every ridge
+  m(57, 5, 4.2, [0.2, 0.175, 0.14], { keep: 0.12, rough: 0.95, bump: 1.5, edge: 0.35, grime: 1.35 }),                       // the dhoti and the foot wraps: unbleached cotton gone brown with earth
+  m(58, 5, 2.6, [0.05, 0.043, 0.036], { keep: 0.2, rough: 0.97, bump: 2.2, edge: 0.45, grime: 0.8 }),                       // the kambal: coarse black-grey wool
+  m(59, 7, 2.6, [0.115, 0.092, 0.07], { keep: 0.25, rough: 0.98, bump: 1.6, edge: 0.15, grime: 1.25 }),                      // earth caked on his feet, cracked
+  m(60, 5, 6, [0.36, 0.17, 0.025], { keep: 0.1, rough: 0.85, bump: 0.8, edge: 0.25, grime: 0.8 }),                          // saffron thread
+  m(61, 2, 3.4, [0.15, 0.115, 0.07], { keep: 0.2, rough: 0.55, roughTex: 0.5, bump: 0.9, edge: 0.6, grime: 1.0 }),          // bamboo, polished by the hands
 ];

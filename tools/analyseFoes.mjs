@@ -7,12 +7,14 @@ import { D } from '../src/combat/difficulty.ts';
 import { Mourner } from '../src/foes/ashfields/mourner.ts';
 import { spawnPack } from '../src/foes/ashfields/hound.ts';
 import { HangingOne } from '../src/foes/ashfields/hanging.ts';
+import { Gravedigger } from '../src/foes/ashfields/gravedigger.ts';
 
 const N = +(process.argv[2] ?? 12), DT = 1 / 60, MIN = 60, KILL_CAP = 90, tap = a => [{ a, up: false }, { a, up: true }];
 const KINDS = {
   mourner: () => [new Mourner(0, 2.5)],
   hound: () => spawnPack(3).hounds,
   hanging: () => [new HangingOne(0, 0)],
+  gravedigger: () => [new Gravedigger(0, 3.2)],
   // a crowd, for the dodger's rate only: a four-pack and two mourners together
   crowd: () => [...spawnPack(4).hounds, new Mourner(-2.5, 2.2), new Mourner(2.5, -2.2)],
 };
@@ -23,11 +25,11 @@ function bout(kind, mode, seed) {
   const m = new Motor(KHANDA); m.x = 0; m.z = 0; m.yaw = 0; m.moveYaw = 0;
   const foes = KINDS[kind](), e = new Encounter(m, foes);
   const R = { hits: 0, dmg: 0, blows: 0, killed: false, t: 0 };
-  let dodgeAt = -1, last = -100;
-  const limit = (mode === 'attacker' ? KILL_CAP : MIN) * 60;
+  let dodgeAt = -1, last = -100, wasAtk = false, swings = 0, swingAt = 0, stuckSeen = false;
+  const limit = (mode === 'attacker' || mode === 'duelist' ? (mode === 'duelist' ? 240 : KILL_CAP) : MIN) * 60;
   for (let i = 0; i < limit; i++) {
     const p = [];
-    if (mode === 'dodger') {
+    if (mode === 'dodger' || mode === 'duelist') {
       for (const ev of e.ev) if (ev.k === 'cue' && rnd() < 0.7) dodgeAt = i + Math.round(Math.max(0.1, ev.lead - 0.12) * 60);
       if (dodgeAt === i) p.push(...tap('dodge'));
     }
@@ -35,14 +37,23 @@ function bout(kind, mode, seed) {
       const near = e.alive.some(f => f.hittable && Math.hypot(f.x - m.x, f.z - m.z) - f.r < 2.0);
       if (near && m.state === 'free' && i - last > 30) { last = i; p.push(...tap('attack')); }
     }
+    if (mode === 'duelist') {
+      // a cautious player: swings once in about about one opening in seven after his attack (one in 60% of the stuck spades), mashes in the pit
+      const f = foes[0], atk = !!f.attack; if (wasAtk && !atk && !f.helpless && rnd() < 0.15) { swings = 1; swingAt = i + 18; } if (f.mode !== 'stuck') stuckSeen = false; else if (!stuckSeen) { stuckSeen = true; if (rnd() < 0.6) { swings = 1; swingAt = i + 6; } } wasAtk = atk;
+      const near = Math.hypot(f.x - m.x, f.z - m.z) - f.r < 2.0;
+      if (f.holding && f.staging === 'bury' && i % 14 === 0) p.push(...tap('attack'));
+      else if (swings > 0 && near && m.state === 'free' && i >= swingAt) { swings--; swingAt = i + 30; last = i; p.push(...tap('attack')); }
+    }
     e.hp = D.hp; // the hero stays up for the whole bout: the count is what would have landed
-    e.step(DT, 0, 0, p);
+    let mx = 0, mz = 0;
+    if (mode === 'duelist' && m.state === 'free' && !foes[0].dead) { const f = foes[0], dx = f.x - m.x, dz = f.z - m.z, d = Math.hypot(dx, dz) || 1; if (d - f.r > 1.7) { mx = dx / d; mz = dz / d; } } // the duelist walks in to swing
+    e.step(DT, mx, mz, p);
     for (const ev of e.ev) {
       if (ev.k === 'hurt') { R.hits++; R.dmg += ev.dmg; }
       if (ev.k === 'foeHit') R.blows++;
     }
     R.t = (i + 1) * DT;
-    if (mode === 'attacker' && foes.every(f => f.dead)) { R.killed = true; break; }
+    if ((mode === 'attacker' || mode === 'duelist') && foes.every(f => f.dead)) { R.killed = true; break; }
   }
   return R;
 }
@@ -61,4 +72,11 @@ for (const kind of Object.keys(KINDS)) {
   console.log(`   passive hero: ${perMin(P).toFixed(2)} hits/min, ${dmgMin(P).toFixed(1)} damage/min`);
   console.log(`   dodger (70% of cues): ${perMin(D1).toFixed(2)} hits/min, ${dmgMin(D1).toFixed(1)} damage/min`);
   console.log(`   attacker, light blows: killed ${killed.length}/${N} in ${KILL_CAP} s; ${Number.isFinite(blowsPer) ? blowsPer.toFixed(1) : 'n/a'} light blows per foe, ${Number.isFinite(avg(killed.map(r => r.t))) ? avg(killed.map(r => r.t)).toFixed(1) : 'n/a'} s to clear`);
+}
+// Elites: a duelist bot (dodges 70% of cues, swings when in reach) fights to the death; hits are counted per minute of the fight.
+{
+  const U = Array.from({ length: N }, (_, i) => bout('gravedigger', 'duelist', i + 1));
+  const won = U.filter(r => r.killed), mins = U.reduce((a, r) => a + r.t, 0) / 60;
+  console.log(`== gravedigger duelist (dodges 70%, attacks in reach), ${N} bouts`);
+  console.log(`   killed ${won.length}/${N}; ${avg(won.map(r => r.t)).toFixed(1)} s, ${avg(won.map(r => r.blows)).toFixed(1)} blows to kill (min ${Math.min(...won.map(r => r.t)).toFixed(0)}, max ${Math.max(...won.map(r => r.t)).toFixed(0)}); ${(U.reduce((a, r) => a + r.hits, 0) / mins).toFixed(2)} hits/min, ${(U.reduce((a, r) => a + r.dmg, 0) / mins).toFixed(1)} damage/min`);
 }

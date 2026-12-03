@@ -72,3 +72,63 @@ export const BENEATH: BoneDef[] = [...KING, ...([['2', 'chest', [0.34, 2.84, -0.
 })];
 
 export const boneIndex = (defs: BoneDef[]) => { const m: Record<string, number> = {}; defs.forEach((b, i) => { m[b.name] = i; }); return m; };
+
+/** The pyre-hound: a starved pariah dog on its own frame (metres; standing, facing +Z). Root at the pelvis.
+ * Each leg has its real joints: the foreleg shoulder (fUpper) -> elbow (fLower) -> wrist (fPast) -> toes (fPaw); the hind leg hip (hUpper) -> stifle (hLower) -> hock (hMeta) -> toes (hPaw). The views place the paws by IK. */
+export const HOUND_FRAME: BoneDef[] = [
+  one('hips', null, [0, 0.58, -0.3]),
+  one('spine1', 'hips', [0, 0.57, -0.08]),
+  one('chest', 'spine1', [0, 0.6, 0.12]),
+  one('neck', 'chest', [0, 0.64, 0.33]),
+  one('head', 'neck', [0, 0.78, 0.47]),
+  one('jaw', 'head', [0, 0.745, 0.5]),
+  one('tail1', 'hips', [0, 0.6, -0.4]),
+  one('tail2', 'tail1', [0, 0.52, -0.52]),
+  one('tail3', 'tail2', [0, 0.42, -0.6]),
+  ...both('fUpper', 'chest', [0.075, 0.46, 0.3], true),
+  ...both('fLower', 'fUpper', [0.075, 0.3, 0.22]),
+  ...both('fPast', 'fLower', [0.07, 0.09, 0.25]),
+  ...both('fPaw', 'fPast', [0.07, 0.025, 0.29]),
+  ...both('hUpper', 'hips', [0.075, 0.52, -0.33], true),
+  ...both('hLower', 'hUpper', [0.085, 0.34, -0.2]),
+  ...both('hMeta', 'hLower', [0.075, 0.15, -0.38]),
+  ...both('hPaw', 'hMeta', [0.075, 0.025, -0.33]),
+];
+
+/** The Mourner: a tall gaunt body bent at the back, the head hung forward below the hump, long arms (the claws reach past the knees). Rest is the stoop itself, so its shroud is cut hanging from the stooped shoulders. claw: the finger bones. */
+export const MOURNER_FRAME: BoneDef[] = [
+  one('hips', null, [0, 1.06, -0.06]),
+  one('spine1', 'hips', [0, 1.19, -0.06]),
+  one('spine2', 'spine1', [0, 1.35, -0.03]),
+  one('chest', 'spine2', [0, 1.5, 0.04]),
+  one('neck', 'chest', [0, 1.62, 0.12]),
+  one('head', 'neck', [0, 1.61, 0.22]),
+  ...both('clav', 'chest', [0.05, 1.58, 0.08], true),
+  ...both('upperArm', 'clav', [0.21, 1.57, 0.07]),
+  ...both('foreArm', 'upperArm', [0.27, 1.25, 0.13]),
+  ...both('hand', 'foreArm', [0.3, 0.89, 0.2]),
+  ...both('claw', 'hand', [0.315, 0.79, 0.225]),
+  ...both('thigh', 'hips', [0.1, 1.0, -0.06], true),
+  ...both('shin', 'thigh', [0.11, 0.56, -0.03]),
+  ...both('foot', 'shin', [0.11, 0.09, -0.08]),
+  ...both('toe', 'foot', [0.11, 0.025, 0.06]),
+];
+
+/** The Hanging One: a tall corpse with limbs too long (the hands hang to the knees). Upright at rest; its view hangs it by the neck. claw: the finger bones. */
+export const HANGED_FRAME: BoneDef[] = [
+  one('hips', null, [0, 1.08, 0]),
+  one('spine1', 'hips', [0, 1.2, -0.01]),
+  one('spine2', 'spine1', [0, 1.36, -0.02]),
+  one('chest', 'spine2', [0, 1.52, -0.02]),
+  one('neck', 'chest', [0, 1.7, -0.01]),
+  one('head', 'neck', [0, 1.8, 0.01]),
+  ...both('clav', 'chest', [0.03, 1.64, 0], true),
+  ...both('upperArm', 'clav', [0.17, 1.63, -0.01]),
+  ...both('foreArm', 'upperArm', [0.25, 1.22, -0.01]),
+  ...both('hand', 'foreArm', [0.33, 0.8, 0.0]),
+  ...both('claw', 'hand', [0.355, 0.7, 0.01]),
+  ...both('thigh', 'hips', [0.09, 1.03, 0], true),
+  ...both('shin', 'thigh', [0.1, 0.55, 0.01]),
+  ...both('foot', 'shin', [0.1, 0.08, -0.03]),
+  ...both('toe', 'foot', [0.1, 0.02, 0.1]),
+];
