@@ -100,33 +100,55 @@ function bankAt(f: RimField, x: number, z: number): number {
   return bank * (1 - k) + Math.max(plain, bank * 0.35) * k + (d - foot < 0 ? -0.4 * (1 - d / foot) : 0) + 0.15 * (fbm(x * 0.9, z * 0.9, 2) - 0.5) * Math.min(1, d);
 }
 
-/** The land as a mesh: a fine grid near the walk and a coarse one beyond, ash on the gentle slopes and earth on the cut faces. Not indexed, so each
- *  triangle carries its own material (the shader takes it from the triangle's last vertex). */
-export function landMesh(f: RimField, fine = 1.25, coarse = 6): THREE.BufferGeometry {
-  const pos: number[] = [], nor: number[] = [], info: number[] = [];
+/** The land as meshes: a fine grid near the walk and a coarse one beyond, ash on the gentle slopes and earth on the cut faces. Indexed (a corner shared by
+ *  triangles of the same material is one vertex; the shader takes the material from a triangle's last vertex) and cut into chunks (64 m fine, 192 m
+ *  coarse) so the renderer culls what is out of view. */
+export function landMesh(f: RimField, fine = 1.25, coarse = 6): THREE.BufferGeometry[] {
   const H = (x: number, z: number) => landAt(f, x, z);
   const nrm = (x: number, z: number): [number, number, number] => { const e = 0.4, hx = H(x + e, z) - H(x - e, z), hz = H(x, z + e) - H(x, z - e), l = Math.hypot(hx, 2 * e, hz); return [-hx / l, 2 * e / l, -hz / l]; };
   const X0 = f.x0, Z0 = f.z0, X1 = f.x0 + f.nx * CELL, Z1 = f.z0 + f.nz * CELL;
-  const quad = (xa: number, za: number, s: number, sink: number) => {
+  interface Chunk { pos: number[]; nor: number[]; info: number[]; idx: number[]; at: Map<string, number> }
+  const chunks = new Map<string, Chunk>();
+  const chunkOf = (x: number, z: number, size: number) => {
+    const k = `${size}:${Math.floor(x / size)}:${Math.floor(z / size)}`; let c = chunks.get(k);
+    if (!c) chunks.set(k, c = { pos: [], nor: [], info: [], idx: [], at: new Map() });
+    return c;
+  };
+  const quad = (xa: number, za: number, s: number, sink: number, size: number) => {
     const P = [[xa, za], [xa + s, za], [xa + s, za + s], [xa, za + s]].map(([x, z]) => [x, H(x, z) - sink, z]);
     if (P.every(p => p[1] < -0.3)) return;
+    const c = chunkOf(xa, za, size);
     for (const tri of [[0, 2, 1], [0, 3, 2]]) {
-      const a = P[tri[0]], b = P[tri[1]], c = P[tri[2]];
-      const ny = (() => { const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]]; const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]; return n[1] / (Math.hypot(n[0], n[1], n[2]) || 1); })();
+      const a = P[tri[0]], b = P[tri[1]], cc = P[tri[2]];
+      const ny = (() => { const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [cc[0] - a[0], cc[1] - a[1], cc[2] - a[2]]; const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]; return n[1] / (Math.hypot(n[0], n[1], n[2]) || 1); })();
       // steep faces are cut earth (59), the rest ash (21); a little AO in the cuts
       const mat = ny < 0.72 ? 59 : 21, ao = ny < 0.72 ? 0.75 : 1;
-      for (const p of [a, b, c]) { pos.push(p[0], p[1], p[2]); const n = nrm(p[0], p[2]); nor.push(...n); info.push(Math.round(255 * ao * (0.8 + 0.2 * Math.min(1, Math.max(0, p[1] / 2)))), 128, 0, mat); }
+      for (const p of [a, b, cc]) {
+        const key = `${p[0]}|${p[1].toFixed(4)}|${p[2]}|${mat}`;
+        let i = c.at.get(key);
+        if (i === undefined) {
+          i = c.pos.length / 3; c.at.set(key, i);
+          c.pos.push(p[0], p[1], p[2]); c.nor.push(...nrm(p[0], p[2]));
+          c.info.push(Math.round(255 * ao * (0.8 + 0.2 * Math.min(1, Math.max(0, p[1] / 2)))), 128, 0, mat);
+        }
+        c.idx.push(i);
+      }
     }
   };
-  // the fine band: every fine cell whose centre lies within 16 m of the walk; the coarse land elsewhere (sunk a little under the fine)
-  for (let z = Z0; z < Z1; z += fine) for (let x = X0; x < X1; x += fine) { const d = distAt(f, x + fine / 2, z + fine / 2); if (d > 0 && d < 24) quad(x, z, fine, 0); }
-  for (let z = Z0; z < Z1; z += coarse) for (let x = X0; x < X1; x += coarse) { const d = distAt(f, x + coarse / 2, z + coarse / 2); if (d > 20) quad(x, z, coarse, d < 28 ? 0.3 : 0); }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
-  g.setAttribute('aInfo', new THREE.BufferAttribute(new Uint8Array(info), 4, true));
-  g.computeBoundingSphere();
-  return g;
+  // the fine band: every fine cell whose centre lies within 24 m of the walk; the coarse land elsewhere (sunk a little under the fine)
+  for (let z = Z0; z < Z1; z += fine) for (let x = X0; x < X1; x += fine) { const d = distAt(f, x + fine / 2, z + fine / 2); if (d > 0 && d < 24) quad(x, z, fine, 0, 64); }
+  for (let z = Z0; z < Z1; z += coarse) for (let x = X0; x < X1; x += coarse) { const d = distAt(f, x + coarse / 2, z + coarse / 2); if (d > 20) quad(x, z, coarse, d < 28 ? 0.3 : 0, 192); }
+  const out: THREE.BufferGeometry[] = [];
+  for (const c of chunks.values()) {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(c.pos, 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(c.nor, 3));
+    g.setAttribute('aInfo', new THREE.BufferAttribute(new Uint8Array(c.info), 4, true));
+    g.setIndex(c.pos.length / 3 > 65535 ? new THREE.Uint32BufferAttribute(c.idx, 1) : new THREE.Uint16BufferAttribute(c.idx, 1));
+    g.computeBoundingSphere();
+    out.push(g);
+  }
+  return out;
 }
 
 /** The dressing of the rim, as props: along the foot of the bank (ghats facing the walk, rubble, bones, dead trees, earth heaps), on the crest,
