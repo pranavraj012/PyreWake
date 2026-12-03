@@ -45,7 +45,7 @@ const UP = V(0, 1, 0);
 /** The Bury's beats, on the stage clock: the throws (each spadeful leaves the blade, and hits the lens a beat later). */
 export const BURY_BEATS = { drive: 0.22, crack: 0.3, throw1: 1.62, hit1: 1.92, throw2: 2.27, hit2: 2.57, throw3: 2.92, hit3: 3.22, burst: BURY.free };
 /** The three spadefuls: [throw, hit, how much earth]; each darker than the last. */
-const SPADEFULS = [[BURY_BEATS.throw1, BURY_BEATS.hit1, 0.7], [BURY_BEATS.throw2, BURY_BEATS.hit2, 1.1], [BURY_BEATS.throw3, BURY_BEATS.hit3, 1.6]] as const;
+const SPADEFULS = [[BURY_BEATS.throw1, BURY_BEATS.hit1, 0.7], [BURY_BEATS.throw2, BURY_BEATS.hit2, 1.1], [BURY_BEATS.throw3, BURY_BEATS.hit3, 1.45]] as const;
 /** The ride's beats: the haft springs, the blade lands. */
 export const RIDE_BEATS = { land: 0.5, spring: 0.78, apex: 1.15, hit: RIDE.hit, off: 2.05, ground: 2.5 };
 /** The text of the prompts (STYLE: short, a verb). */
@@ -55,50 +55,81 @@ export const DIGGER_PRESS = { mash: 'Dig free', ride: 'Ride the spade' };
 /** Lumps of earth and bone in flight: a small pool of meshes on the game's gravity, bouncing once and settling into the ground. */
 export class Clods {
   readonly group = new THREE.Group();
-  private items: { o: THREE.Mesh; v: THREE.Vector3; spin: THREE.Vector3; age: number; life: number; s: number }[] = [];
-  private i = 0;
+  private items: { o: THREE.Mesh; v: THREE.Vector3; spin: THREE.Vector3; age: number; life: number; s: number; shed: boolean }[] = [];
+  private bits: { o: THREE.Mesh; v: THREE.Vector3; age: number }[] = [];
+  private i = 0; private b = 0;
   constructor(scene: THREE.Scene, earth: THREE.Material, n = 48) {
-    // a clod: a lumpy, squashed ball (not a die), the jitter fixed by vertex place so the seams stay shut
-    const gE = new THREE.IcosahedronGeometry(1, 1), ep = gE.attributes.position;
-    for (let i = 0; i < ep.count; i++) { const x = ep.getX(i), y = ep.getY(i), z = ep.getZ(i), j = 0.78 + 0.32 * (0.5 + 0.5 * Math.sin(x * 7.1 + y * 3.3 + z * 5.7)); ep.setXYZ(i, x * j * 1.15, y * j * 0.8, z * j); }
-    gE.computeVertexNormals(); tagMat(gE, 59);
-    const gB = tagMat(new THREE.CylinderGeometry(0.25, 0.32, 3, 5).rotateZ(1.2), 20);
-    for (let k = 0; k < n; k++) { const o = new THREE.Mesh(k % 6 === 5 ? gB : gE, earth); o.visible = false; o.castShadow = k % 3 === 0; this.group.add(o); this.items.push({ o, v: V(), spin: V(), age: 9, life: 1, s: 0.1 }); }
+    // a clod of ash soil: a torn, lumpy, flattened lump (three noise octaves on a sphere, one side sheared flat where it broke off the heap),
+    // matte ash ground (mat 21) darkened unevenly in the ao channel, so it reads as dark crumbly earth and not as a stone or a die
+    const soil = (seed: number) => {
+      const g = new THREE.IcosahedronGeometry(1, 2), ps = g.attributes.position, n0 = ps.count, info = new Uint8Array(n0 * 4);
+      for (let k = 0; k < n0; k++) {
+        const x = ps.getX(k), y = ps.getY(k), z = ps.getZ(k);
+        const nz = 0.5 * Math.sin(x * 3.1 + seed) * Math.cos(z * 2.7 - seed) + 0.3 * Math.sin(y * 6.3 + x * 4.1 + seed * 2) + 0.2 * Math.sin(z * 11 + y * 9 - seed);
+        let j = 0.82 + 0.3 * nz;
+        if (y + 0.3 * x > 0.45) j *= 0.45 / Math.max(0.45, y + 0.3 * x) + 0.2; // the torn flat face
+        ps.setXYZ(k, x * j * 1.2, y * j * 0.72, z * j);
+        const dark = 105 + Math.round(70 * (0.5 + 0.5 * Math.sin(x * 9 + z * 7 + seed)));
+        info.set([dark, 128, 0, 21], k * 4);
+      }
+      g.computeVertexNormals(); g.setAttribute('aInfo', new THREE.BufferAttribute(info, 4, true));
+      return g;
+    };
+    const geos = [soil(0.3), soil(1.7), soil(3.1)], gB = tagMat(new THREE.CylinderGeometry(0.25, 0.32, 3, 5).rotateZ(1.2), 20);
+    for (let k = 0; k < n; k++) { const o = new THREE.Mesh(k % 6 === 5 ? gB : geos[k % 3], earth); o.visible = false; o.castShadow = k % 3 === 0; this.group.add(o); this.items.push({ o, v: V(), spin: V(), age: 9, life: 1, s: 0.1, shed: false }); }
+    // the crumbs a flying clod sheds
+    const gC = tagMat(new THREE.TetrahedronGeometry(1, 0), 21, 120);
+    for (let k = 0; k < 60; k++) { const o = new THREE.Mesh(gC, earth); o.visible = false; this.group.add(o); this.bits.push({ o, v: V(), age: 9 }); }
     scene.add(this.group);
   }
   /** count lumps from p, along dir (spread 0-1), speed (m/s), size (m). */
   throw(p: THREE.Vector3, dir: THREE.Vector3, count: number, speed: number, spread = 0.35, size = 0.07, life = 1.6) {
     for (let k = 0; k < count; k++) {
-      const it = this.items[this.i]; this.i = (this.i + 1) % this.items.length;
+      const it = this.next();
       it.o.position.copy(p).add(V((Math.random() - 0.5) * 0.15, (Math.random() - 0.5) * 0.1, (Math.random() - 0.5) * 0.15));
       it.v.copy(dir).normalize().add(V((Math.random() - 0.5) * 2 * spread, (Math.random() - 0.3) * spread, (Math.random() - 0.5) * 2 * spread)).normalize().multiplyScalar(speed * (0.6 + Math.random() * 0.6));
-      it.spin.set(Math.random() * 9, Math.random() * 9, Math.random() * 9); it.age = 0; it.life = life * (0.7 + Math.random() * 0.6); it.s = size * (0.5 + Math.random());
+      it.spin.set(Math.random() * 9, Math.random() * 9, Math.random() * 9); it.age = 0; it.life = life * (0.7 + Math.random() * 0.6); it.s = size * (0.5 + Math.random()); it.shed = false;
       it.o.visible = true; it.o.scale.setScalar(it.s);
     }
   }
-  /** count big lumps lobbed from p to arrive at `to` after `secs` (on the same gravity), gone just short of it (they become the earth on the lens). */
-  lob(p: THREE.Vector3, to: THREE.Vector3, secs: number, count: number, size: number) {
+  /** One big clod (and a few smaller) lobbed from p to arrive at `to` after `secs` on the same gravity, shedding crumbs; gone just short of it
+   *  (it becomes the earth on the lens). `curve` bends it in from the side (m, sideways at mid-flight, along `side`). */
+  lob(p: THREE.Vector3, to: THREE.Vector3, secs: number, count: number, size: number, side = V(), curve = 0) {
     for (let k = 0; k < count; k++) {
-      const it = this.items[this.i]; this.i = (this.i + 1) % this.items.length;
-      const aim = to.clone().add(V((Math.random() - 0.5) * 0.25 * (k ? 1 : 0), (Math.random() - 0.5) * 0.15 * (k ? 1 : 0), (Math.random() - 0.5) * 0.25 * (k ? 1 : 0)));
-      it.o.position.copy(p).add(V((Math.random() - 0.5) * 0.12, 0, (Math.random() - 0.5) * 0.12));
+      const it = this.next();
+      const aim = to.clone().add(V((Math.random() - 0.5) * 0.2 * (k ? 1 : 0), (Math.random() - 0.5) * 0.12 * (k ? 1 : 0), (Math.random() - 0.5) * 0.2 * (k ? 1 : 0)));
+      it.o.position.copy(p).add(V((Math.random() - 0.5) * 0.12, 0, (Math.random() - 0.5) * 0.12)).addScaledVector(side, curve);
       it.v.copy(aim).sub(it.o.position).divideScalar(secs); it.v.y += 0.5 * 22 * secs;
-      it.spin.set(Math.random() * 6, Math.random() * 6, Math.random() * 6); it.age = 0; it.life = secs * 0.8; it.s = size * (k ? 0.35 + Math.random() * 0.4 : 1);
+      it.spin.set(Math.random() * 5, Math.random() * 5, Math.random() * 5); it.age = 0; it.life = secs * 0.8; it.s = size * (k ? 0.3 + Math.random() * 0.35 : 1); it.shed = true;
       it.o.visible = true; it.o.scale.setScalar(it.s);
     }
   }
+  private next() { const it = this.items[this.i]; this.i = (this.i + 1) % this.items.length; return it; }
   step(dt: number, ground: (x: number, z: number) => number) {
     for (const it of this.items) {
       if (!it.o.visible) continue;
       it.age += dt; if (it.age > it.life) { it.o.visible = false; continue; }
       const p = it.o.position, g = ground(p.x, p.z);
       it.v.y -= 22 * dt; p.addScaledVector(it.v, dt);
-      if (it.life > 0.5 && p.y < g + it.s * 0.4) { p.y = g + it.s * 0.4; it.v.multiplyScalar(0.25); it.v.y = Math.abs(it.v.y) * 0.3; it.spin.multiplyScalar(0.3); }
+      if (!it.shed && p.y < g + it.s * 0.4) { p.y = g + it.s * 0.4; it.v.multiplyScalar(0.25); it.v.y = Math.abs(it.v.y) * 0.3; it.spin.multiplyScalar(0.3); }
       it.o.rotation.x += it.spin.x * dt; it.o.rotation.y += it.spin.y * dt; it.o.rotation.z += it.spin.z * dt;
-      if (it.life > 0.5) it.o.scale.setScalar(it.s * (1 - E(it.life - 0.35, it.life, it.age)));
+      if (!it.shed) it.o.scale.setScalar(it.s * (1 - E(it.life - 0.35, it.life, it.age)));
+      // a flying clod sheds crumbs and dust behind it
+      else if (it.s > 0.1 && Math.random() < 0.7) {
+        const c = this.bits[this.b]; this.b = (this.b + 1) % this.bits.length;
+        c.o.position.copy(p).add(V((Math.random() - 0.5) * it.s, (Math.random() - 0.5) * it.s, (Math.random() - 0.5) * it.s));
+        c.v.copy(it.v).multiplyScalar(0.3).add(V((Math.random() - 0.5) * 1.2, Math.random() * 0.6, (Math.random() - 0.5) * 1.2)); c.age = 0;
+        c.o.scale.setScalar(0.012 + Math.random() * 0.018); c.o.rotation.set(Math.random() * 6, Math.random() * 6, 0); c.o.visible = true;
+      }
+    }
+    for (const c of this.bits) {
+      if (!c.o.visible) continue;
+      c.age += dt; if (c.age > 0.7) { c.o.visible = false; continue; }
+      c.v.y -= 22 * dt; c.o.position.addScaledVector(c.v, dt);
+      if (c.o.position.y < ground(c.o.position.x, c.o.position.z)) c.o.visible = false;
     }
   }
-  clear() { for (const it of this.items) it.o.visible = false; }
+  clear() { for (const it of this.items) it.o.visible = false; for (const c of this.bits) c.o.visible = false; }
 }
 
 // ---------------------------------------------------------------- the graves in the floor
@@ -157,85 +188,93 @@ export class Graves {
 }
 
 // ---------------------------------------------------------------- the dirt on the lens
-/** One clump of wet earth on the glass: a ragged outline (radius per angle), a crumb ring and grit, and a drip that runs down from its bottom. */
-interface Clump { x: number; y: number; r: number; edge: number[]; crumbs: number[]; drip: number; dripV: number; dripW: number; tone: number }
-/** Earth on the lens (the Bury's spadefuls) and the brown edges of the Shovelful's blinding: a canvas over the picture, under the HUD and the prompt.
- *  The earth is wet and dark: opaque warm-brown cores with a wet sheen, crumbly edges with grit flung round them, and drips that slide down. */
+/** Value noise and its fbm, for the earth's mask (deterministic per seed). */
+const hash2 = (x: number, y: number, s: number) => { const h = Math.sin(x * 127.1 + y * 311.7 + s * 74.7) * 43758.5453; return h - Math.floor(h); };
+function vnoise(x: number, y: number, s: number) {
+  const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi, u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+  const a = hash2(xi, yi, s), b = hash2(xi + 1, yi, s), c = hash2(xi, yi + 1, s), d = hash2(xi + 1, yi + 1, s);
+  return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+}
+const fbm = (x: number, y: number, s: number) => 0.5 * vnoise(x, y, s) + 0.27 * vnoise(x * 2.03, y * 2.03, s + 1) + 0.15 * vnoise(x * 4.1, y * 4.1, s + 2) + 0.08 * vnoise(x * 8.3, y * 8.3, s + 3);
+
+/** Earth on the lens (the Bury's spadefuls) and the brown edges of the Shovelful's blinding: a low-resolution mask over the picture, under the
+ *  HUD and the prompt. Each splat is stamped into an alpha and a colour buffer: a torn, flat-edged clot (a radius bent by fbm, the coordinates
+ *  warped by noise), jagged spatter thrown out along rays, fine grit, and a dust haze round it. Matte ash soil, near-black brown to grey-brown;
+ *  no highlight. The first spadefuls land off to the sides so his face stays clear; the third covers most of the lens. */
 export class Dirt {
   readonly el: HTMLCanvasElement;
   private g: CanvasRenderingContext2D;
+  private static W = 320; private static H = 180;
+  private a = new Float32Array(Dirt.W * Dirt.H); private c = new Float32Array(Dirt.W * Dirt.H); private img: ImageData;
   /** 0-1: how much earth is on the lens. */
-  load = 0; private edge = 0; private clumps: Clump[] = []; private moving = false;
+  load = 0; private edge = -1; private dirty = true; private hits = 0;
   constructor(parent: HTMLElement) {
-    this.el = document.createElement('canvas'); this.el.className = 'dirt';
+    this.el = document.createElement('canvas'); this.el.className = 'dirt'; this.el.width = Dirt.W; this.el.height = Dirt.H;
     Object.assign(this.el.style, { position: 'absolute', inset: '0', width: '100%', height: '100%', pointerEvents: 'none', zIndex: '2', opacity: '0' });
-    parent.appendChild(this.el); this.g = this.el.getContext('2d')!;
+    parent.appendChild(this.el); this.g = this.el.getContext('2d')!; this.img = this.g.createImageData(Dirt.W, Dirt.H);
   }
-  /** A spadeful hits the lens: k 0.5-1.3, how big. Clumps land round the point it struck (low and to the middle), the biggest where it struck. */
-  splat(k = 1) {
-    const cx = 0.5 + (Math.random() - 0.5) * 0.36, cy = 0.6 + (Math.random() - 0.5) * 0.14, n = Math.round(2 + 5 * k);
-    for (let i = 0; i < n; i++) {
-      const main = i === 0, a = Math.random() * 6.283, d = main ? 0 : Math.pow(Math.random(), 0.8) * (0.22 + 0.25 * k);
-      const r = main ? 0.05 + 0.06 * k : (0.018 + Math.random() * 0.05) * (1 - d * 0.9);
-      const edge: number[] = [], crumbs: number[] = [];
-      for (let e = 0; e < 11; e++) edge.push(0.78 + Math.random() * 0.34);
-      for (let c = 0; c < 10 + 160 * r; c++) { const ca = Math.random() * 6.283, cd = 1.02 + Math.pow(Math.random(), 2.5) * 0.8; crumbs.push(Math.cos(ca) * cd, Math.sin(ca) * cd * 0.86, 0.015 + Math.random() * 0.045); }
-      this.clumps.push({ x: cx + Math.cos(a) * d * 0.95, y: cy + Math.sin(a) * d * 0.55, r, edge, crumbs, drip: 0, dripV: Math.random() < 0.55 ? 0.05 + Math.random() * 0.12 : 0, dripW: 0.18 + Math.random() * 0.2, tone: Math.random() });
+  /** Where the next spadeful lands on the lens, in parts of the frame (x right, y down): off to the sides first, then the middle. */
+  next(): [number, number] { return [[0.2, 0.7], [0.8, 0.62], [0.5, 0.56]][Math.min(2, this.hits)] as [number, number]; }
+  /** A spadeful hits the lens: k how much earth, (x, y) where (next() by default). */
+  splat(k = 1, at?: [number, number]) {
+    const [cx, cy] = at ?? this.next(), W = Dirt.W, H = Dirt.H, seed = 17 * (this.hits + 1) + Math.random() * 100;
+    this.hits++;
+    // the clot: radius in parts of the width
+    const R = 0.08 + 0.1 * k * k;
+    const clot = (x0: number, y0: number, r: number, sd: number) => {
+      const px0 = x0 * W, py0 = y0 * H, rp = r * W, x1 = Math.max(0, Math.floor(px0 - rp * 1.9)), x2 = Math.min(W - 1, Math.ceil(px0 + rp * 1.9)), y1 = Math.max(0, Math.floor(py0 - rp * 1.9)), y2 = Math.min(H - 1, Math.ceil(py0 + rp * 1.9));
+      for (let y = y1; y <= y2; y++) for (let x = x1; x <= x2; x++) {
+        const dx = (x - px0) / rp, dy = (y - py0) / rp;
+        // warp, then a ragged radius; flat torn edges come from the noise's plateaus at a hard threshold
+        const wx = dx + 0.35 * (fbm(dx * 2 + 3, dy * 2, sd) - 0.5), wy = dy + 0.35 * (fbm(dx * 2, dy * 2 + 7, sd) - 0.5);
+        const d = Math.hypot(wx, wy * 1.15), rr = 0.62 + 0.75 * fbm(Math.atan2(wy, wx) * 1.3 + 9, d * 1.5, sd + 5);
+        const f = 1 - d / rr, n = fbm(x * 0.09, y * 0.09, sd + 11);
+        let al = f > 0.02 ? Math.min(1, 0.94 + 0.5 * f) : f > -0.02 ? (f + 0.02) / 0.04 * 0.94 : 0;
+        // the haze of dust round it and the grit flung into it
+        if (al < 0.1 && d < rr * 1.5) al = Math.max(al, 0.09 * (1 - (d - rr) / (rr * 0.5)) * n);
+        if (d < rr * 1.9 && hash2(x, y, sd) > 0.985 - 0.04 * Math.max(0, 1 - d / (rr * 1.9))) al = Math.max(al, 0.75);
+        if (al <= 0) continue;
+        const i = y * W + x, tone = 0.04 + 0.42 * n * n + 0.12 * hash2(x, y, sd + 3); // 0 near-black brown, 1 grey-brown ash
+        if (al > this.a[i]) this.c[i] = this.a[i] > 0.5 ? (this.c[i] + tone) * 0.5 : tone;
+        this.a[i] = Math.max(this.a[i], al);
+      }
+    };
+    clot(cx, cy, R, seed);
+    // lesser clots and the jagged spatter along rays from it
+    const rays = Math.round(5 + 6 * k);
+    for (let r = 0; r < rays; r++) {
+      const ang = r / rays * 6.283 + Math.random() * 0.5, far = R * (1.0 + Math.random() * (0.6 + 0.6 * k));
+      for (let q = 0; q < 2; q++) { const t = far * (0.7 + 0.4 * q + 0.15 * Math.random()), sz = R * (0.07 + 0.14 * Math.random()) * (1 - 0.35 * q); clot(cx + Math.cos(ang) * t, cy + Math.sin(ang) * t * 1.6, sz, seed + r * 13 + q); }
     }
-    this.load = Math.min(1, this.load + 0.45 * k); this.moving = true;
+    this.load = Math.min(1, this.load + 0.42 * k); this.dirty = true;
   }
-  /** Earth knocked off (a mash press shakes a little loose; the burst throws it all off). */
+  /** Earth knocked off (a mash press shakes a little loose; the burst throws it all off): the mask is eaten from its thin parts first. */
   shake(k: number) {
     this.load = Math.max(0, this.load - k);
-    // the smallest clumps fall away first
-    if (this.clumps.length) { this.clumps.sort((a, b) => b.r - a.r); this.clumps.length = Math.ceil(this.clumps.length * (1 - Math.min(0.5, k * 2))); this.moving = true; }
-    if (this.load <= 0.01) this.clumps = [];
+    const s = Math.random() * 50;
+    for (let i = 0; i < this.a.length; i++) if (this.a[i] > 0) this.a[i] = Math.max(0, this.a[i] - k * 0.35 * (0.8 + 1.6 * vnoise((i % Dirt.W) * 0.15, Math.floor(i / Dirt.W) * 0.15, s)));
+    // (never a full clear here: the spadefuls keep their count, and the earth stays where the presses have not shaken it off)
+    this.dirty = true;
   }
-  /** Draws: the brown edge `blind` (0-1); `dt` runs the drips. */
-  step(blind: number, dt = 1 / 60) {
-    blind = Math.max(blind, Math.min(0.85, this.load * 0.75));
-    const w = this.el.clientWidth, h = this.el.clientHeight;
-    for (const c of this.clumps) if (c.dripV > 0 && c.drip < 0.35) { c.drip += c.dripV * dt; this.moving = true; }
-    if (w && (this.el.width !== Math.round(w / 2) || this.moving || Math.abs(this.edge - blind) > 0.02)) {
-      this.el.width = Math.round(w / 2); this.el.height = Math.round(h / 2); this.moving = false; this.edge = blind;
-      const g = this.g, W = this.el.width, H = this.el.height;
-      g.clearRect(0, 0, W, H);
-      if (blind > 0) { const gr = g.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.22, W / 2, H / 2, Math.max(W, H) * 0.7); gr.addColorStop(0, 'rgba(40,24,12,0)'); gr.addColorStop(0.6, `rgba(52,32,16,${0.6 * blind})`); gr.addColorStop(1, `rgba(32,19,9,${0.96 * blind})`); g.fillStyle = gr; g.fillRect(0, 0, W, H); }
-      for (const c of this.clumps) this.clump(g, c, W, H);
+  /** Draws: the brown edge `blind` (0-1), and the earth's own darkening of the edges as it builds. */
+  step(blind: number, _dt = 1 / 60) {
+    blind = Math.max(blind, Math.min(0.8, this.load * 0.7));
+    if (!this.dirty && Math.abs(this.edge - blind) < 0.02) return;
+    this.dirty = false; this.edge = blind;
+    const W = Dirt.W, H = Dirt.H, px = this.img.data;
+    let any = false;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const i = y * W + x, dx = x / W - 0.5, dy = (y / H - 0.5) * 0.8, v = blind * Math.min(1, Math.max(0, (Math.hypot(dx, dy) - 0.2) / 0.38)) * 0.95;
+      const a = this.a[i], al = a + v * (1 - a), tn = a > 0 ? this.c[i] : 0.3;
+      // near-black brown (22,16,11) to grey-brown ash (78,70,61); the vignette a dark umber
+      const r = 22 + 56 * tn, gg = 16 + 54 * tn, b = 11 + 50 * tn;
+      px[i * 4] = a > 0 ? r : 30; px[i * 4 + 1] = a > 0 ? gg : 21; px[i * 4 + 2] = a > 0 ? b : 13; px[i * 4 + 3] = Math.round(255 * al);
+      if (al > 0.01) any = true;
     }
-    this.el.style.opacity = this.clumps.length || blind > 0 ? '1' : '0';
+    this.g.putImageData(this.img, 0, 0);
+    this.el.style.opacity = any ? '1' : '0';
   }
-  private clump(g: CanvasRenderingContext2D, c: Clump, W: number, H: number) {
-    const x = c.x * W, y = c.y * H, r = c.r * W, n = c.edge.length;
-    // warm earth: dark umber, a little redder or yellower clump to clump
-    const R = 58 + 18 * c.tone, G = 36 + 8 * c.tone, B = 18;
-    // the drip: a tapering run of wet earth sliding down from under it
-    if (c.drip > 0) {
-      const dl = c.drip * H, dw = r * c.dripW;
-      g.fillStyle = `rgba(${R - 14},${G - 10},${B - 6},0.92)`;
-      g.beginPath(); g.moveTo(x - dw, y + r * 0.5); g.quadraticCurveTo(x - dw * 0.6, y + r * 0.6 + dl * 0.6, x, y + r * 0.6 + dl); g.quadraticCurveTo(x + dw * 0.6, y + r * 0.6 + dl * 0.6, x + dw, y + r * 0.5); g.fill();
-      g.beginPath(); g.arc(x, y + r * 0.55 + dl, dw * 0.9, 0, 6.283); g.fill();
-    }
-    // the core: an opaque ragged lump
-    g.beginPath();
-    const pt = (e: number) => { const a = (e % n) / n * 6.283, rr = r * c.edge[e % n]; return [x + Math.cos(a) * rr, y + Math.sin(a) * rr * 0.86]; };
-    // a smooth, lumpy outline: curves through the midpoints, each edge point a control
-    const m0 = pt(0), m1 = pt(1); g.moveTo((m0[0] + m1[0]) / 2, (m0[1] + m1[1]) / 2);
-    for (let e = 1; e <= n; e++) { const a = pt(e), b = pt(e + 1); g.quadraticCurveTo(a[0], a[1], (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); }
-    g.closePath();
-    const core = g.createRadialGradient(x - r * 0.2, y - r * 0.25, r * 0.05, x, y, r * 1.15);
-    core.addColorStop(0, `rgba(${R + 22},${G + 14},${B + 8},1)`); core.addColorStop(0.45, `rgba(${R - 8},${G - 8},${B - 4},1)`); core.addColorStop(1, `rgba(${R - 26},${G - 20},${B - 10},0.97)`);
-    g.fillStyle = core; g.fill();
-    // the wet sheen: a hard little highlight near the top
-    g.fillStyle = 'rgba(190,150,110,0.28)'; g.beginPath(); g.ellipse(x - r * 0.28, y - r * 0.35, r * 0.22, r * 0.09, -0.5, 0, 6.283); g.fill();
-    // the crumbly edge and the grit flung round it
-    for (let i = 0; i < c.crumbs.length; i += 3) {
-      const px = x + c.crumbs[i] * r, py = y + c.crumbs[i + 1] * r, cr = c.crumbs[i + 2] * r + 0.6;
-      g.fillStyle = i % 2 ? `rgba(${R - 20},${G - 16},${B - 8},0.95)` : `rgba(${R + 30},${G + 20},${B + 10},0.85)`;
-      g.beginPath(); g.arc(px, py, cr, 0, 6.283); g.fill();
-    }
-  }
-  clear() { this.load = 0; this.clumps = []; this.moving = true; }
+  clear() { this.load = 0; this.a.fill(0); this.c.fill(0); this.hits = 0; this.dirty = true; }
   dispose() { this.el.remove(); }
 }
 
@@ -510,7 +549,15 @@ export class DiggerStage {
     SPADEFULS.forEach(([a, b, k], i) => {
       const n = 't' + i;
       // the lens is at the hero's eye in the pit (0.34 m up): the clump arrives there at the hit, in the stage's own seconds
-      this.once(n, s, a, () => { const eye = V(m.x, 0.34, m.z), from = this.local([-0.05, 1.5, 0.95]); this.clods.lob(from, eye, b - a, 5, 0.17 + 0.03 * i); this.clods.throw(from.clone(), V(-uz, 0.8, ux), 5, 2.2, 0.6, 0.045, 0.8); sound.play('whooshH', { gain: 0.55, x: d.x, z: d.z }); });
+      this.once(n, s, a, () => {
+        // the point on the lens it lands on (off to one side for the first two), and the matching point just in front of the eye
+        const [lx, ly] = this.dirt.next(), right = V(-uz, 0, ux), sx = lx - 0.5;
+        const to = V(m.x, 0.34, m.z).addScaledVector(V(ux, 0, uz), 0.28).addScaledVector(right, sx * 0.34).add(V(0, -(ly - 0.5) * 0.22, 0));
+        // thrown from off his shoulder on that side (his left is the hero's right), bending in from the side
+        const from = this.local([sx * 1.6 + (sx === 0 ? -0.35 : 0), 1.55, 0.95]);
+        this.clods.lob(from, to, b - a, 4, 0.16 + 0.03 * i, right, sx === 0 ? -0.15 : 0);
+        sound.play('whooshH', { gain: 0.55, x: d.x, z: d.z });
+      });
       this.once(n + 'h', s, b, () => { this.dirt.splat(k); this.moment.kick(0.3 + 0.25 * k); sound.play('thud', { gain: 0.8 + 0.15 * k }); sound.play('land', { gain: 0.7 }); fx.puffs.emit(V(m.x, 0.1, m.z), 8, 1.4, 0.8, t); });
     });
     // the burst: the earth thrown off, the blade's fire, him thrown back
