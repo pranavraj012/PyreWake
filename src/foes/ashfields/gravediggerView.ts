@@ -141,10 +141,13 @@ const buryKeys = (): Key[] => {
     K(t, BENT, { spine1: [22, -16, 0], spine2: [16, -10, 0], chest: [8, -8, 0], neck: [-20, 14, 0], at: [0, -0.3, 0.0] }, SP(gripFor(HEAP_T, HD), HD, [0, 1, -0.4], 0.5, 0, 0), feet([0.3, 0.035, 0.6], [-0.36, 0.035, -0.2])),
     K(t + 0.14, BENT, { spine1: [24, -18, 0], spine2: [18, -10, 0], chest: [8, -8, 0], neck: [-20, 14, 0], at: [0, -0.33, 0.02] }, SP(gripFor([HEAP_T[0] + 0.1, -0.06, HEAP_T[2] + 0.12], HD), HD, [0, 1, -0.4], 0.5, 0, 0.6), feet([0.3, 0.035, 0.6], [-0.36, 0.035, -0.2])),
   ];
-  const fling = (t: number): Key[] => [
-    // loaded, swung over the pit, looming over the hero's face
-    K(t, { spine1: [18, -4, 0], spine2: [16, 0, 0], chest: [8, 0, 0], neck: [-30, 0, 0], head: [-10, 0, 0], at: [0, -0.16, 0.06] }, SP([-0.05, 1.7, 0.55], [0.0, -0.05, 1], [0, 1, 0], 0.4, 1, 1), feet([0.3, 0.035, 0.6], [-0.32, 0.035, -0.12])),
-    K(t + 0.22, { spine1: [28, 0, 0], spine2: [22, 0, 0], chest: [12, 0, 0], neck: [-34, 0, 0], head: [-12, 0, 0], at: [0, -0.24, 0.14] }, SP([0.0, 1.5, 0.82], [0.0, -0.62, 0.8], [0, 0.4, 1], 0.4, 1, 0), feet([0.3, 0.035, 0.66], [-0.32, 0.035, -0.12])),
+  // n: the spadeful (0, 1, 2); each time he leans further over the lip, closer over the hero's face
+  const fling = (t: number, n: number): Key[] => [
+    // loaded, swung back over his shoulder (the load against the sky, seen from the pit)
+    K(t, { spine1: [10 + 4 * n, -6, 0], spine2: [8 + 3 * n, -2, 0], chest: [2, 0, 0], neck: [-30 - 4 * n, 6, 0], head: [-10, 0, 0], at: [0, -0.12, 0.04 + 0.08 * n] }, SP([-0.1, 1.95, 0.45], [-0.15, 0.35, 0.92], [0, 1, 0.2], 0.4, 1, 1), feet([0.3, 0.035, 0.6 + 0.06 * n], [-0.32, 0.035, -0.12 + 0.05 * n])),
+    // the throw: out and down over the pit, the blade turned, the earth off it at the hero's face (the release is at t + 0.12)
+    K(t + 0.12, { spine1: [22 + 5 * n, 0, 0], spine2: [18 + 4 * n, 0, 0], chest: [10, 0, 0], neck: [-34 - 4 * n, 0, 0], head: [-12, 0, 0], at: [0, -0.2, 0.1 + 0.08 * n] }, SP([0.0, 1.6, 0.8], [0.0, -0.42, 0.9], [0, 0.6, 1], 0.4, 1, 0.4), feet([0.3, 0.035, 0.64 + 0.06 * n], [-0.32, 0.035, -0.12 + 0.05 * n])),
+    K(t + 0.24, { spine1: [28 + 6 * n, 0, 0], spine2: [22 + 4 * n, 0, 0], chest: [12, 0, 0], neck: [-36 - 4 * n, 0, 0], head: [-14, 0, 0], at: [0, -0.26, 0.14 + 0.08 * n] }, SP([0.0, 1.45, 0.85], [0.0, -0.66, 0.76], [0, 0.4, 1], 0.4, 1, 0), feet([0.3, 0.035, 0.66 + 0.06 * n], [-0.32, 0.035, -0.12 + 0.05 * n])),
   ];
   return [
     K(0, POST, { at: [0, 0.02, 0] }, SP([-0.06, 2.4, 0.5], [0.03, -0.86, 0.5], [0, 0.3, -1], 0.32, 1)),
@@ -153,12 +156,14 @@ const buryKeys = (): Key[] => {
     K(0.62, DRIVEN, { at: [0, -0.3, 0.04] }),
     K(1.0, LEVER),
     K(1.1, LEVER, { at: [0, -0.54, 0.02] }),
-    K(1.32, BENT, { at: [0, -0.2, -0.04], spine1: [12, -8, 0] }, SP([-0.1, 1.45, 0.6], [-0.2, -0.35, 1], [0, 1, 0], 0.4, 0.5, 0)),
-    ...scoop(1.55), ...fling(1.82),
-    ...scoop(2.28), ...fling(2.6),
-    // the third: raised high over the pit, looming (cut off by the fire at `free`)
-    K(3.05, RAISED, { neck: [-26, 0, 0], head: [-4, 0, 0] }, SP([-0.04, 2.6, 0.62], [0.0, 0.62, 0.5], [0, 1, 0.6], 0.36, 1, 0.6)),
-    K(BURY.free, RAISED, { neck: [-30, 0, 0], at: [0, 0.06, -0.06] }, SP([-0.04, 2.72, 0.5], [0.0, 0.7, 0.4], [0, 1, 0.6], 0.36, 1, 0.6)),
+    K(1.17, BENT, { at: [0, -0.2, -0.04], spine1: [12, -8, 0] }, SP([-0.1, 1.45, 0.6], [-0.2, -0.35, 1], [0, 1, 0], 0.4, 0.5, 0)),
+    // three spadefuls on the beats of the stage (BURY_BEATS in gravediggerStage.ts): scoop, swing back, throw at t + 0.12
+    ...scoop(1.26), ...fling(1.5, 0),
+    ...scoop(1.92), ...fling(2.15, 1),
+    ...scoop(2.57), ...fling(2.8, 2),
+    // then the spade raised high over the pit to drive down on the hero (cut off by the fire at `free`)
+    K(3.22, RAISED, { neck: [-30, 0, 0], head: [-6, 0, 0], at: [0, 0.0, 0.2] }, SP([-0.04, 2.6, 0.72], [0.0, 0.62, 0.5], [0, 1, 0.6], 0.36, 1, 0)),
+    K(BURY.free, RAISED, { neck: [-32, 0, 0], at: [0, 0.04, 0.2] }, SP([-0.04, 2.72, 0.62], [0.0, 0.7, 0.4], [0, 1, 0.6], 0.36, 1, 0)),
     // the fire: thrown back, the arms up across his face, the head turned away
     K(BURY.free + 0.14, { spine1: [-16, 14, 0], spine2: [-14, 10, 0], chest: [-12, 8, 0], neck: [-6, -38, 0], head: [-14, -24, 10], at: [0, 0.0, -0.2] }, SP([0.05, 2.35, 0.75], [0.25, 0.85, 0.3], [0, 0, 1], 0.36, 1, 0), feet([0.32, 0.035, 0.2], [-0.3, 0.035, -0.45])),
     K(BURY.free + 0.5, { spine1: [-8, 10, 0], spine2: [-6, 8, 0], chest: [-6, 6, 0], neck: [-4, -24, 0], head: [-8, -16, 6], at: [0, -0.08, -0.1] }, SP([0.02, 2.0, 0.65], [0.25, 0.5, 0.8], [0, 1, 0], 0.34, 1), feet([0.3, 0.035, 0.12], [-0.3, 0.035, -0.3])),
@@ -230,9 +235,10 @@ function walkPose(t: number, dir: { x: number; z: number }): Bones {
   const drop = Math.abs(S(p)), roll = s;
   return { ...STOOP, ...CARRY,
     'ik:fL': foot([0.26, 0.035, 0.2], 0), 'ik:fR': foot([-0.26, 0.035, 0.14], 0.5),
-    at: [0.05 * roll, -0.09 - 0.06 * (1 - drop), 0], hips: [0, 6 * c, -5 * roll], spine1: [9 + 2 * drop, -4 * c, 4 * roll], spine2: [6, -3 * c, 2 * roll], chest: [3, -2 * c, 0],
-    neck: [-10 + 3 * S(p * 2 - 1), 4 * c, -3 * roll], head: [-6, 3 * c, 0],
-    'sp:o': [0.0 + 0.03 * c, 1.72 - 0.02 * drop, 0.55], 'sp:d': [0.3 + 0.04 * c, -0.38 + 0.03 * s, 0.88] };
+    // the hips swing with the legs and the shoulders against them; the chest dips onto each planted foot and the spade bounces in the fists
+    at: [0.06 * roll, -0.09 - 0.07 * (1 - drop), 0], hips: [0, 10 * c, -6 * roll], spine1: [9 + 4 * drop, -8 * c, 5 * roll], spine2: [7 + 2 * drop, -7 * c, 3 * roll], chest: [4 + 3 * drop, -6 * c, -2 * roll],
+    neck: [-12 + 4 * S(p * 2 - 1), 10 * c, -2 * roll], head: [-6 - 2 * drop, 7 * c, 0],
+    'sp:o': [0.0 + 0.06 * c, 1.72 - 0.06 * drop, 0.55 + 0.03 * s], 'sp:d': [0.3 + 0.08 * c, -0.38 + 0.06 * s, 0.88] };
 }
 
 /** Every clip, built against a view's live state (the walk's direction). The test stage films them. */
@@ -243,8 +249,11 @@ export function diggerClips(dir: { x: number; z: number } = { x: 0, z: 1 }): Rec
   };
   return {
     idle: { dur: 4, loop: true, fn: t => {
-      const b = S(t / 4 * PI2), b2 = S(t / 4 * PI2 * 2 + 1);
-      return { ...LEAN, at: [0.01 * S(t / 4 * PI2 + 1), -0.04 + 0.012 * b, 0], spine1: [2 * b, 0, 1 * b2], spine2: [4 + 2 * b, 0, 0], chest: [6 + 2.5 * b, -8, 0], neck: [-6 - 2 * b, 4 * S(t * 0.7), 0], head: [-10 + 3 * b2, 8 + 6 * S(t * 0.45), 0] };
+      // two heavy breaths in the loop (the chest heaves and drops, the shoulders with it: it must read at 6 m), and one slow shift of his weight
+      // from foot to foot over the planted spade
+      const br = S(t / 2 * PI2), b = 0.5 + 0.5 * br, w = S(t / 4 * PI2 + 1), b2 = S(t / 4 * PI2 * 2 + 1);
+      return { ...LEAN, at: [0.035 * w, -0.05 + 0.03 * b, 0], hips: [0, 0, -3 * w], spine1: [3 - 4 * b, 0, 2.5 * w], spine2: [6 - 5 * b, 0, 1.5 * w], chest: [9 - 7 * b, -8, 0],
+        neck: [-6 + 4 * b, 4 * S(t * 0.7), -2 * w], head: [-12 + 4 * b + 2 * b2, 8 + 6 * S(t * 0.45), 0], 'clav.L': [0, 0, 9 * b], 'clav.R': [0, 0, -9 * b] };
     } },
     ready: { dur: 3, loop: true, fn: t => { const b = S(t / 3 * PI2); return { ...READY, at: [0, -0.06 + 0.01 * b, 0], chest: [2 + 2 * b, 0, 0], neck: [-6 - 2 * b, 0, 0] }; } },
     walk: { dur: 1.2, loop: true, fn: t => walkPose(t, dir) },
@@ -372,6 +381,12 @@ export class GravediggerView extends FoeView {
         let e = O.distanceTo(shR) - R; if (e > 0) O.addScaledVector(u.copy(shR).sub(O).normalize(), e);
         const F = O.clone().addScaledVector(dir, l[1] > 0.5 ? 0 : k); e = F.distanceTo(shL) - R; if (e > 0) O.addScaledVector(u.copy(shL).sub(F).normalize(), e);
         if (anchored) { dir.copy(T).sub(O).normalize(); O.copy(T).addScaledVector(dir, -SPADE.tip); }
+      }
+      // still out of reach with the tip held: the blade gives instead (it slides a hand's breadth in the loose earth, which no one sees; a fist off
+      // the haft everyone sees)
+      if (anchored) for (let i = 0; i < 6; i++) {
+        let e = O.distanceTo(shR) - R; if (e > 0) O.addScaledVector(u.copy(shR).sub(O).normalize(), e);
+        const F = O.clone().addScaledVector(dir, l[1] > 0.5 ? 0 : k); e = F.distanceTo(shL) - R; if (e > 0) O.addScaledVector(u.copy(shL).sub(F).normalize(), e);
       }
     }
     const fa = face.addScaledVector(dir, -face.dot(dir)).normalize();
