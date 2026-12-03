@@ -417,13 +417,16 @@ export async function fightPage<P extends Parts>(c: Ctx, spec: FightPageSpec<P>)
     hud.refill();
     sound.score?.set(spec.score.r1);
   };
-  menu.onPlay = () => {
-    if (toHub) { location.search = '?region=hub'; return; }
-    regainFullscreen();
+  const startIntro = () => {
     if (wired.play) wired.play();
     else intro.start();
     bars(true);
     fight.time = 0;
+  };
+  menu.onPlay = () => {
+    if (toHub) { location.search = '?region=hub'; return; }
+    regainFullscreen();
+    startIntro();
     grab();
   };
   menu.onTrain = () => {
@@ -534,8 +537,9 @@ export async function fightPage<P extends Parts>(c: Ctx, spec: FightPageSpec<P>)
     pv.reset();
     fight.passive = true;
     bars(false);
-    menu.show();
     intro.rest();
+    if (Q.has('from')) startIntro();
+    else menu.show();
   }
   document.body.classList.toggle('fps', Q.has('fps'));
   document.body.classList.add('ready');
