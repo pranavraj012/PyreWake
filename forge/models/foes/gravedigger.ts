@@ -17,7 +17,7 @@ const HP = (p: V3): V3 => [p[0] * HS, HC[1] + (p[1] - 2.5) * HS, HC[2] + (p[2] -
 const hEll = (c: V3, r: V3) => ell(HP(c), [r[0] * HS, r[1] * HS, r[2] * HS]), hCone = (a: V3, c: V3, ra: number, rb: number) => cone(HP(a), HP(c), ra * HS, rb * HS);
 
 // materials (src/render/mats.ts)
-const SKIN = 56, DHOTI = 57, WOOL = 58, EARTH = 59, SAFFRON = 60, BAMBOO = 61, GAMCHA = 6, EYE = 8, ROPE = 11, RUST = 12, IRON = 4, STEEL = 14, FLAME = 44, COPPER = 38;
+const SKIN = 56, DHOTI = 57, WOOL = 58, EARTH = 59, SAFFRON = 60, BAMBOO = 61, PAGDI = 62, GAMCHA = 6, EYE = 8, ROPE = 11, RUST = 12, IRON = 4, STEEL = 14, FLAME = 44, COPPER = 38;
 
 // ---------------------------------------------------------------- explicit geometry
 const empty = (): Mesh => ({ pos: [], nrm: [], si: [], sw: [], col: [], idx: [] });
@@ -105,72 +105,121 @@ const rbox = (a: number, c: number, e: number, r: number) => Math.hypot(Math.max
 
 // ---------------------------------------------------------------- the man
 /** The Gravedigger: huge, stooped and broad-backed, a gut and a hump of muscle; dark skin under grey dust; a dhoti tied high and stained with earth;
- *  a coarse black-grey kambal over the left shoulder; a red gamcha over his mouth and nose, knotted behind; deep-set eyes under a heavy brow;
+ *  a coarse black-grey kambal over the left shoulder; an ochre head cloth wound over a shaved, scarred skull, its end down the nape;
+ *  a red gamcha over his mouth and nose, knotted behind; deep-set eyes under a heavy brow;
  *  an iron kada on each wrist, red and saffron threads on the right arm and a copper amulet on the left; a hemp rope girdle with a coil of rope
  *  and a ring of iron keys; bare feet in rough wraps, caked to the shin in earth. The lantern hangs from an iron hook on the left of the girdle
  *  (the lantern itself is `gdLantern`). */
-export async function gravedigger(): Promise<Mesh & { lo: Mesh }> {
+export async function gravedigger(): Promise<[Mesh, Mesh, Mesh]> {
   const parts: Part[] = [], F = (k: number, voxel: number, mat: number, tris: number, soft?: number, sm?: number) => { const f = new Field(k); parts.push([f, voxel, mat, tris, soft, sm]); return f; };
 
   // ---- the torso: a barrel of a chest bent forward over a hard gut, the upper back humped with muscle, the shoulders very broad
-  const tor = F(0.05, 0.0065, SKIN, 3600, 0.035, 6);
-  tor.put(ell([0, 1.5, -0.04], [0.27, 0.18, 0.22]), { bone: B.hips });
-  tor.put(ell([0, 1.69, 0.08], [0.28, 0.24, 0.25]), { bone: B.spine1 });
-  tor.put(belly([0, 1.6, -0.02], [0, 2.28, 0.16], 0.22, 0.27, 0.2, 0.55), { bone: B.spine2 });
+  const tor = F(0.05, 0.0065, SKIN, 4000, 0.035, 6);
+  //      Built lean: each muscle its own mass with a small blend, so the seams between them stay (no pillows)
+  tor.put(ell([0, 1.5, -0.04], [0.26, 0.18, 0.21]), { bone: B.hips });
+  tor.put(ell([0, 1.69, 0.06], [0.25, 0.22, 0.22]), { bone: B.spine1 });
+  tor.put(belly([0, 1.6, -0.02], [0, 2.28, 0.15], 0.2, 0.245, 0.19, 0.55), { bone: B.spine2 });
+  tor.put(ell([0, 1.635, 0.19], [0.2, 0.095, 0.11]), { bone: B.spine1, k: 0.05 });                               // the belly sagging over the roll
   for (const [S, s] of SIDES) {
-    tor.put(ell(mir([0.16, 1.97, 0.02], s), [0.19, 0.26, 0.21]), { bone: B.spine2 });
-    tor.put(ell(mir([0.17, 2.15, 0.06], s), [0.2, 0.18, 0.22]), { bone: B.chest });
-    tor.put(ell(mir([0.135, 2.13, 0.25], s), [0.16, 0.11, 0.095]), { bone: B.chest, k: 0.035 });
-    tor.put(ell(mir([0.17, 2.16, -0.16], s), [0.13, 0.15, 0.075]), { bone: B.chest, k: 0.05 });
-    tor.put(cone(mir([0.33, 2.3, 0.12], s), mir([0.08, 2.4, 0.22], s), 0.085, 0.11), { bone: B['clav.' + S] });
+    tor.put(ell(mir([0.15, 1.97, 0.02], s), [0.165, 0.25, 0.195]), { bone: B.spine2 });                         // ribcage
+    tor.put(ell(mir([0.16, 2.15, 0.05], s), [0.175, 0.17, 0.2]), { bone: B.chest });
+    tor.put(ell(mir([0.13, 2.13, 0.235], s), [0.145, 0.095, 0.075], [0, 0, -0.25 * s]), { bone: B.chest, k: 0.018 });      // pectoral, its lower edge hard
+    tor.put(ell(mir([0.16, 2.16, -0.15], s), [0.12, 0.14, 0.065]), { bone: B.chest, k: 0.022 });               // shoulder blade
+    tor.put(ell(mir([0.2, 1.93, -0.06], s), [0.07, 0.2, 0.09], [0, 0, 0.3 * s]), { bone: B.spine2, k: 0.025 }); // the lat, a ridge down the side of the back
+    tor.put(cone(mir([0.3, 2.29, 0.12], s), mir([0.08, 2.38, 0.2], s), 0.06, 0.08), { bone: B['clav.' + S], k: 0.03 });
+    tor.put(cone(mir([0.06, 2.44, 0.24], s), mir([0.29, 2.32, 0.1], s), 0.075, 0.04), { bone: B.chest, k: 0.035 }); // trapezius: the slope from the neck to the point of the shoulder
     const u = mir(at('upperArm.L'), s), e = mir(at('foreArm.L'), s);
-    tor.put(ell(add(u, [0.045 * s, 0.01, 0]), [0.13, 0.15, 0.14]), { bone: B["upperArm." + S], k: 0.035 });
-    tor.put(belly(u, e, 0.12, 0.135, 0.1, 0.4), { bone: B['upperArm.' + S], k: 0.04 });
-    tor.put(belly(add(lerp3(u, e, 0.22), [0, 0, 0.05]), add(lerp3(u, e, 0.86), [0, 0, 0.045]), 0.05, 0.085, 0.045), { bone: B['upperArm.' + S], k: 0.03 });
-    tor.put(belly(add(lerp3(u, e, 0.1), [0, 0, -0.05]), add(lerp3(u, e, 0.8), [0, 0, -0.05]), 0.06, 0.09, 0.05), { bone: B['upperArm.' + S], k: 0.03 });
-    tor.put(cone(mir([0.09, 2.53, 0.45], s), mir([0.03, 2.3, 0.33], s), 0.045, 0.04), { bone: B.neck, k: 0.04 });
+    // the deltoid in three heads, each its own mass, over a lean upper arm with the biceps in front and the triceps behind
+    tor.put(ell(add(u, [0.035 * s, -0.05, 0.055]), [0.062, 0.11, 0.058]), { bone: B['upperArm.' + S], k: 0.014 });
+    tor.put(ell(add(u, [0.056 * s, -0.075, 0.0]), [0.058, 0.115, 0.068]), { bone: B['upperArm.' + S], k: 0.014 });
+    tor.put(ell(add(u, [0.035 * s, -0.05, -0.058]), [0.058, 0.105, 0.058]), { bone: B['upperArm.' + S], k: 0.014 });
+    tor.put(belly(u, add(e, mul(norm(sub(e, u)), 0.05)), 0.085, 0.095, 0.08, 0.4), { bone: B['upperArm.' + S], k: 0.03 });
+    tor.put(belly(add(lerp3(u, e, 0.3), [0, 0, 0.045]), add(lerp3(u, e, 0.88), [0, 0, 0.04]), 0.04, 0.07, 0.038), { bone: B['upperArm.' + S], k: 0.014 });
+    tor.put(belly(add(lerp3(u, e, 0.18), [0.012 * s, 0, -0.045]), add(lerp3(u, e, 0.78), [0, 0, -0.045]), 0.05, 0.072, 0.04), { bone: B['upperArm.' + S], k: 0.014 });
+    tor.put(cone(mir([0.09, 2.53, 0.45], s), mir([0.03, 2.3, 0.33], s), 0.045, 0.04), { bone: B.neck, k: 0.035 });
   }
-  tor.put(ell([0, 2.23, -0.05], [0.3, 0.2, 0.2]), { bone: B.chest });
-  tor.put(ell([0, 2.33, 0.1], [0.27, 0.1, 0.18]), { bone: B.chest });
+  tor.put(ell([0, 2.23, -0.05], [0.27, 0.19, 0.19]), { bone: B.chest });
+  tor.put(ell([0, 2.33, 0.1], [0.22, 0.095, 0.17]), { bone: B.chest });
   tor.put(cone([0, 2.28, 0.22], [0, 2.44, 0.4], 0.17, 0.125), { bone: B.neck });
   tor.displace((x, y, z) => {
     const ax = Math.abs(x);
     const spine = -0.014 * sstep(0.035, 0, ax) * sstep(0.0, -0.1, z) * sstep(1.5, 1.7, y);                       // the groove of the spine down the hump
-    const crease = -0.007 * (Math.exp(-(((y - 1.6) / 0.012) ** 2)) + 0.7 * Math.exp(-(((y - 1.68 + 0.04 * ax) / 0.01) ** 2))) * sstep(0.1, 0.3, z) * sstep(0.3, 0.1, ax); // folds of the gut
+    const crease = -0.008 * (Math.exp(-(((y - 1.585) / 0.012) ** 2)) + 0.8 * Math.exp(-(((y - 1.69 + 0.04 * ax) / 0.01) ** 2))) * sstep(0.1, 0.3, z) * sstep(0.3, 0.1, ax); // folds of the gut
     const pec = -0.008 * Math.exp(-(((y - 2.03 + 0.25 * (ax - 0.13) ** 2 * 4) / 0.018) ** 2)) * sstep(0.2, 0.3, z) * sstep(0.3, 0.2, ax);
-    const mus = -0.006 * ridged(x * 7, y * 5, z * 7, 2) * sstep(1.7, 2.0, y) * sstep(2.42, 2.32, y);
-    return spine + crease + pec + mus + 0.0016 * fbm(x * 18, y * 18, z * 18, 2) - 0.0012 * sstep(0.55, 0.8, ridged(x * 12, y * 12, z * 12, 2));
+    // the ribs at the side under the stoop, a groove between each
+    const rib = -0.0055 * (1 - Math.abs(Math.sin(Math.PI * (y + 0.35 * z - 0.4 * ax) / 0.058))) ** 4 * sstep(0.15, 0.23, ax) * sstep(0.34, 0.28, ax) * sstep(1.76, 1.84, y) * sstep(2.08, 1.98, y) * sstep(-0.12, -0.02, z) * sstep(0.26, 0.16, z);
+    const mus = -0.004 * ridged(x * 7, y * 5, z * 7, 2) * sstep(1.7, 2.0, y) * sstep(2.42, 2.32, y);
+    return spine + crease + pec + rib + mus + 0.0016 * fbm(x * 18, y * 18, z * 18, 2) - 0.0012 * sstep(0.55, 0.8, ridged(x * 12, y * 12, z * 12, 2));
   }, 0.016);
 
   // ---- the head: a heavy brow over deep sockets, broad cheekbones, a big jaw, close-cropped skull; small dark eyes far back in the shadow.
   //      Sculpted round a head of ordinary proportions and carried onto his by HP (larger, set forward of the hump).
-  const head = F(0.02, 0.0036, SKIN, 1900, 0.02, 4); head.bone = B.head;
+  const head = F(0.02, 0.0036, SKIN, 1700, 0.02, 4); head.bone = B.head;
   const hd = new Field(0.02); hd.bone = B.head;
   hd.put(hEll([0, 2.535, 0.455], [0.11, 0.128, 0.132])).put(hEll([0, 2.55, 0.4], [0.106, 0.108, 0.108]));
   hd.put(hEll([0, 2.445, 0.52], [0.094, 0.072, 0.082]), { k: 0.035 }).put(hEll([0, 2.41, 0.572], [0.046, 0.034, 0.036]), { k: 0.025 });
   for (const [, s] of SIDES) hd.put(hEll(mir([0.07, 2.505, 0.562], s), [0.038, 0.024, 0.03]), { k: 0.02 });
   hd.put(hCone([0, 2.552, 0.6], [0, 2.5, 0.636], 0.012, 0.021), { k: 0.018 });
   head.prims.push(...hd.prims);
-  // the brow: a hard shelf over the eyes, the temples hollowed under it
-  head.put(hCone([-0.074, 2.566, 0.578], [0.074, 2.566, 0.578], 0.017, 0.017), { k: 0.03 }).put(hEll([0, 2.574, 0.59], [0.036, 0.016, 0.016]), { k: 0.025 });
+  // the brow: a heavy shelf over the eyes, knotted in the middle, the temples hollowed under it; broad cheekbones standing above the gamcha
+  head.put(hCone([-0.076, 2.567, 0.574], [0.076, 2.567, 0.574], 0.02, 0.02), { k: 0.028 }).put(hEll([0, 2.576, 0.592], [0.04, 0.018, 0.018]), { k: 0.022 });
   for (const [, s] of SIDES) {
-    head.put(hEll(mir([0.112, 2.52, 0.452], s), [0.016, 0.042, 0.028]), { k: 0.01 });
-    head.put(hEll(mir([0.043, 2.535, 0.6], s), [0.03, 0.021, 0.03]), { op: 'sub', k: 0.01 });
-    head.put(hEll(mir([0.1, 2.555, 0.53], s), [0.02, 0.03, 0.03]), { op: 'sub', k: 0.03 });
+    head.put(hEll(mir([0.045, 2.574, 0.594], s), [0.03, 0.013, 0.015]), { k: 0.012 });                     // each brow a knot of its own
+    head.put(hEll(mir([0.074, 2.52, 0.55], s), [0.03, 0.017, 0.024]), { k: 0.02 });                       // cheekbone
+    head.put(hEll(mir([0.043, 2.537, 0.604], s), [0.031, 0.022, 0.032]), { op: 'sub', k: 0.01 });          // deep socket
+    head.put(hEll(mir([0.1, 2.558, 0.53], s), [0.018, 0.03, 0.03]), { op: 'sub', k: 0.025 });              // temple
+    // the ear: a thick plate set back on the skull, the bowl of the concha cut out of its outer face so the rim (the helix) stands round it;
+    // a tragus over the hole, a heavy lobe
+    const ec = mir([0.113, 2.522, 0.452], s);
+    head.put(hEll(ec, [0.017, 0.042, 0.028]), { k: 0.008 });
+    head.put(hEll(add(ec, [0.015 * s, 0.006, 0.002]), [0.008, 0.026, 0.016]), { op: 'sub', k: 0.003 });
+    head.put(hEll(add(ec, [0.011 * s, -0.012, 0.004]), [0.008, 0.01, 0.009]), { op: 'sub', k: 0.004 });
+    head.put(hEll(add(ec, [0.004 * s, -0.038, 0.006]), [0.01, 0.014, 0.011]), { k: 0.006 });
+    head.put(hEll(add(ec, [0.006 * s, -0.012, 0.024]), [0.006, 0.008, 0.006]), { k: 0.004 });
   }
   head.put(cone(HP([0, 2.43, 0.4]), [0, 2.36, 0.3], 0.1, 0.12), { bone: B.neck, k: 0.04 });
+  // old scars across the shaved skull where the head cloth leaves it bare: above the left ear, behind the right, one across the nape
+  const SCARS: [V3, V3][] = [[[0.1, 2.592, 0.5], [0.124, 2.55, 0.415]], [[-0.118, 2.575, 0.42], [-0.098, 2.52, 0.36]], [[-0.05, 2.505, 0.335], [0.04, 2.49, 0.33]]];
+  const segD = (p: V3, a: V3, b: V3) => { const ab = sub(b, a), t = clamp(dot(sub(p, a), ab) / dot(ab, ab)); return Math.hypot(...sub(p, add(a, mul(ab, t)))); };
   head.displace((x, y, z) => {
-    const q = unHP([x, y, z]);
-    const scalp = sstep(2.56, 2.6, q[1] + 0.3 * Math.max(0, 0.45 - q[2])) * 0.0012 * noise(x * 35, y * 35, z * 35);   // the skull uneven under the stubble
-    const brow = -0.002 * (Math.exp(-(((q[1] - 2.588) / 0.0035) ** 2)) + Math.exp(-(((q[1] - 2.6) / 0.0035) ** 2))) * sstep(0.55, 0.59, q[2]) * sstep(0.06, 0.02, Math.abs(q[0])); // furrows
-    return scalp + brow + 0.0005 * fbm(x * 40, y * 40, z * 40, 2);
+    const q = unHP([x, y, z]), ax = Math.abs(q[0]);
+    const fore = sstep(0.56, 0.59, q[2]) * sstep(0.07, 0.03, ax);
+    const furrow = -0.0024 * (Math.exp(-(((q[1] - 2.584 - 0.08 * ax * ax) / 0.0028) ** 2)) + 0.8 * Math.exp(-(((q[1] - 2.593 - 0.08 * ax * ax) / 0.0028) ** 2))) * fore;
+    const glab = -0.002 * Math.exp(-(((ax - 0.009) / 0.0025) ** 2)) * sstep(2.555, 2.57, q[1]) * sstep(2.6, 2.585, q[1]) * sstep(0.58, 0.6, q[2]);
+    let scar = 0; for (const [a, b] of SCARS) { const d = segD(q, a, b); scar += 0.0016 * Math.exp(-((d / 0.003) ** 2)) - 0.0012 * Math.exp(-((d / 0.0012) ** 2)); }
+    const skull = sstep(2.5, 2.56, q[1] + 0.3 * Math.max(0, 0.45 - q[2])) * 0.0008 * noise(x * 35, y * 35, z * 35);
+    return furrow + glab + scar + skull + 0.0005 * fbm(x * 40, y * 40, z * 40, 2);
   }, 0.004);
+
+  // ---- the head cloth: a long strip of coarse cotton, dirt-stained, wound round and round the shaved skull, each turn a band lying over the last
+  //      (thicker as it climbs), two turns crossing over the brow, the top closed by a cap of the same cloth; the end hangs down the nape (explicit, below)
+  const pag = F(0.006, 0.004, PAGDI, 1400, 0.02, 3); pag.bone = B.head;
+  {
+    const BANDS: [number, number, number, number, number][] = [ // h (at the head's centre), tilt in x, tilt in z, half width, offset from the skull (m)
+      [2.572, 0.0, -0.3, 0.019, 0.02], [2.6, 0.32, -0.2, 0.021, 0.032], [2.605, -0.32, -0.2, 0.021, 0.04],
+      [2.632, 0.22, -0.06, 0.022, 0.05], [2.642, -0.24, 0.0, 0.022, 0.058], [2.668, 0.1, 0.12, 0.022, 0.064],
+    ];
+    const skull = (x: number, y: number, z: number) => hd.raw(x, y, z, hd.prims);
+    for (const [h, sx, sz, w, off] of BANDS) {
+      const nl = Math.hypot(1, sx, sz);
+      pag.put(any((x, y, z) => {
+        const q = unHP([x, y, z]), s = ((q[1] - h) + sx * q[0] + sz * (q[2] - 0.455)) / nl * HS, r = skull(x, y, z);
+        return rbox(Math.abs(r - (off - 0.005)) - 0.019, Math.abs(s) - w * HS + 0.002 * noise(x * 30, y * 30, z * 30), -1, 0.005);
+      }, HP([0, 2.6, 0.45]), 0.3), { k: 0.004 });
+    }
+    // the cap: the top of the skull under the highest turns
+    pag.put(any((x, y, z) => {
+      const q = unHP([x, y, z]), r = skull(x, y, z), off = 0.042 + 0.03 * sstep(2.62, 2.72, q[1]);
+      return Math.max(r - off, -r - 0.03, (2.592 + 0.3 * (q[2] - 0.455) - q[1]) * HS);
+    }, HP([0, 2.63, 0.45]), 0.3), { k: 0.004 });
+    pag.displace((x, y, z) => -0.0028 * ridged(x * 22, y * 34, z * 22, 2) + 0.0012 * noise(x * 70, y * 70, z * 70), 0.004);
+  }
   const eyes = F(0, 0.0016, EYE, 120, 0.01, 0); eyes.bone = B.head;
   for (const [, s] of SIDES) eyes.put(ball(HP(mir([0.043, 2.535, 0.586], s)), 0.0145 * HS));
 
   // ---- the gamcha over his mouth and nose: a red cotton cloth drawn tight over the bridge of the nose and the cheekbones, falling flat from the nose
   //      to a point below the chin, knotted behind the head
-  const gam = F(0.01, 0.0034, GAMCHA, 800, 0.02, 3); gam.bone = B.head;
+  const gam = F(0.01, 0.0034, GAMCHA, 700, 0.02, 3); gam.bone = B.head;
   {
     const form = new Field(0.03); form.prims.push(...hd.prims);
     form.put(hCone([0, 2.5, 0.63], [0, 2.375, 0.6], 0.02, 0.03), { k: 0.07 }).put(hEll([0, 2.5, 0.42], [0.118, 0.066, 0.1]), { k: 0.03 });
@@ -188,16 +237,16 @@ export async function gravedigger(): Promise<Mesh & { lo: Mesh }> {
   }
 
   // ---- forearms and hands: forearms like a mason's, veined; huge hands closed on the haft
-  const arm = F(0.018, 0.0045, SKIN, 3000, 0.022, 4);
+  const arm = F(0.018, 0.0045, SKIN, 2500, 0.022, 4);
   const hs = 1.85;
   for (const [S, s] of SIDES) {
     const e = mir(at('foreArm.L'), s), w = mir(at('hand.L'), s), { d, n, z } = diggerHand(S);
     const P = (al: number, nn: number, zz: number, o: V3 = w): V3 => add(o, add(mul(d, al * hs), add(mul(n, nn * hs), mul(z, zz * hs))));
     arm.bone = B['foreArm.' + S];
-    arm.put(ball(add(e, [0, 0, -0.02]), 0.1)).put(belly(e, w, 0.1, 0.122, 0.068, 0.3), { k: 0.04 });
-    arm.put(belly(add(e, mul(n, -0.05)), add(lerp3(e, w, 0.6), mul(n, -0.03)), 0.05, 0.08, 0.035, 0.3), { k: 0.03 });
-    arm.put(belly(add(e, add(mul(z, 0.05), mul(n, 0.03))), add(lerp3(e, w, 0.7), mul(z, 0.03)), 0.045, 0.07, 0.035, 0.3), { k: 0.03 });
-    arm.put(ball(add(e, add(mul(z, -0.08), [0, 0.02, 0])), 0.055), { k: 0.04 });
+    arm.put(ball(add(e, [0, 0, -0.02]), 0.088)).put(belly(e, w, 0.088, 0.1, 0.064, 0.3), { k: 0.03 });
+    arm.put(belly(add(e, mul(n, -0.05)), add(lerp3(e, w, 0.6), mul(n, -0.03)), 0.05, 0.075, 0.032, 0.25), { k: 0.014 });   // the flexors, inside
+    arm.put(belly(add(e, add(mul(z, 0.05), mul(n, 0.03))), add(lerp3(e, w, 0.7), mul(z, 0.03)), 0.05, 0.072, 0.03, 0.22), { k: 0.014 });   // brachioradialis, a hard swell on the thumb side below the elbow
+    arm.put(ball(add(e, add(mul(z, -0.08), [0, 0.02, 0])), 0.05), { k: 0.025 });
     arm.bone = B['hand.' + S];
     arm.put(ell(P(0.012, 0, 0), [0.027 * hs, 0.022 * hs, 0.03 * hs]), { k: 0.025 }).put(ell(P(0.05, -0.002, 0.004), [0.034 * hs, 0.021 * hs, 0.04 * hs]), { k: 0.025 });
     arm.put(cone(P(0.02, 0, 0.016), P(0.085, -0.004, 0.026), 0.019 * hs, 0.017 * hs)).put(cone(P(0.02, 0, -0.012), P(0.082, -0.004, -0.028), 0.019 * hs, 0.016 * hs)).put(cone(P(0.03, 0, 0), P(0.085, -0.004, 0), 0.02 * hs, 0.017 * hs));
@@ -213,13 +262,17 @@ export async function gravedigger(): Promise<Mesh & { lo: Mesh }> {
     const t0 = P(0.03, 0.014, 0.03), t1 = P(0.062, 0.032, 0.05), t2 = P(0.092, 0.052, 0.034);
     arm.put(cone(t0, t1, 0.018 * hs, 0.0135 * hs), { k: 0.014 }).put(cone(t1, t2, 0.013 * hs, 0.01 * hs), { k: 0.006 });
   }
+  // the tendons: cords standing down the last third of the forearm into the wrist, round the arm's axis
+  const fax = SIDES.map(([S, s]) => { const e = mir(at('foreArm.L'), s), w = mir(at('hand.L'), s), h = diggerHand(S); return { e, w, d: norm(sub(w, e)), L: Math.hypot(...sub(w, e)), n: h.n, z: h.z }; });
   arm.displace((x, y, z) => {
     const v = ridged(x * 9 + y * 2, y * 4, z * 9, 2);                                                          // raised veins down the forearm
-    return 0.0035 * sstep(0.82, 0.94, v) * sstep(1.75, 1.6, y) * sstep(1.25, 1.4, y) + 0.0012 * fbm(x * 22, y * 22, z * 22, 2) - 0.0012 * sstep(0.6, 0.8, ridged(x * 16, y * 16, z * 16, 2));
-  }, 0.005);
+    const f = fax[x > 0 ? 0 : 1], p = sub([x, y, z], f.e), t = dot(p, f.d) / f.L, rad = sub(p, mul(f.d, dot(p, f.d))), a = Math.atan2(dot(rad, f.z), dot(rad, f.n));
+    const tendon = 0.0055 * (1 - Math.abs(Math.sin(a * 3.5 + 0.4))) ** 5 * sstep(0.45, 0.75, t) * sstep(1.02, 0.92, t);
+    return tendon + 0.006 * sstep(0.78, 0.94, v) * sstep(1.75, 1.6, y) * sstep(1.25, 1.4, y) + 0.0012 * fbm(x * 22, y * 22, z * 22, 2) - 0.0012 * sstep(0.6, 0.8, ridged(x * 16, y * 16, z * 16, 2));
+  }, 0.006);
 
   // ---- legs: big knees, hard calves, flat broad feet with splayed toes
-  const leg = F(0.04, 0.0058, SKIN, 2200, 0.03, 5);
+  const leg = F(0.04, 0.0058, SKIN, 1500, 0.03, 5);
   for (const [S, s] of SIDES) {
     const h = mir(at('thigh.L'), s), k = mir(at('shin.L'), s), f = mir(at('foot.L'), s), t = mir(at('toe.L'), s);
     leg.bone = B['thigh.' + S];
@@ -239,8 +292,8 @@ export async function gravedigger(): Promise<Mesh & { lo: Mesh }> {
   leg.displace((x, y, z) => 0.002 * fbm(x * 18, y * 18, z * 18, 2) - 0.0015 * sstep(0.6, 0.8, ridged(x * 14, y * 14, z * 14, 2)), 0.004);
 
   // ---- earth caked on the feet and up the shins, cracked into plates; rough wraps round the arch and ankle
-  const dirt = F(0.01, 0.0058, EARTH, 900, 0.03, 4);
-  const wrap = F(0.008, 0.005, DHOTI, 700, 0.025, 4);
+  const dirt = F(0.01, 0.0058, EARTH, 600, 0.03, 4);
+  const wrap = F(0.008, 0.005, DHOTI, 450, 0.025, 4);
   for (const [S, s] of SIDES) {
     const k = mir(at('shin.L'), s), f = mir(at('foot.L'), s);
     const form = new Field(0.04); form.prims.push(...leg.prims.filter(p => p.bone === B['shin.' + S] || p.bone === B['foot.' + S] || p.bone === B['toe.' + S]));
@@ -268,12 +321,12 @@ export async function gravedigger(): Promise<Mesh & { lo: Mesh }> {
 
   // ---- the dhoti: unbleached cotton gone brown, tied high on the thigh, baggy, the hem uneven; a thick roll at the waist under the gut;
   //      the pleats falling in front from the tuck to between the knees; the tail gathered and tucked at the back
-  const dho = F(0.03, 0.0065, DHOTI, 2400, 0.035, 6);
+  const dho = F(0.03, 0.0065, DHOTI, 2000, 0.035, 6);
   {
     const form = new Field(0.09);
     form.put(ell([0, 1.47, -0.03], [0.32, 0.2, 0.275]), { bone: B.hips }).put(ell([0, 1.56, 0.02], [0.31, 0.08, 0.28]), { bone: B.hips });
     for (const [S, s] of SIDES) form.put(cone(mir([0.18, 1.42, -0.02], s), mir([0.215, 0.98, 0.05], s), 0.225, 0.185), { bone: B['thigh.' + S] });
-    const hem = (x: number, z: number) => 1.0 + 0.16 * sstep(0.12, 0.36, Math.abs(x)) * sstep(-0.2, 0.15, z) + 0.035 * noise(x * 7, 4, z * 7) + 0.012 * noise(x * 25, 6, z * 25) - 0.05 * sstep(0.1, -0.2, z);
+    const hem = (x: number, z: number) => 1.0 + 0.16 * sstep(0.12, 0.36, Math.abs(x)) * sstep(-0.2, 0.15, z) + 0.035 * noise(x * 7, 4, z * 7) + 0.012 * noise(x * 25, 6, z * 25) - 0.05 * sstep(0.1, -0.2, z) + 0.15 * sstep(0.2, 0.05, Math.abs(x)) * sstep(0.0, -0.16, z);   // behind, the kachha draws the hem up toward the crotch
     // the shell, cut into a waist part (hips) and a leg part for each thigh, so each moves with its own bone
     for (const [name, bone, sel] of [['hips', B.hips, 0], ['thigh.L', B['thigh.L'], 1], ['thigh.R', B['thigh.R'], -1]] as const) {
       void name;
@@ -299,16 +352,27 @@ export async function gravedigger(): Promise<Mesh & { lo: Mesh }> {
       return rbox(Math.abs(x) - hw, Math.abs(zz) - 0.011, Math.max(y - 1.56, hemY - y), 0.003);
     }, [0, 1.25, 0.22], 0.45), { bone: B.hips, k: 0.012 });
     // the tail at the back, gathered and tucked into the roll, a bunch of folds hanging out of it
-    dho.put(ell([0, 1.5, -0.29], [0.1, 0.09, 0.06]), { bone: B.hips, k: 0.04 }).put(ell([0.02, 1.42, -0.3], [0.07, 0.07, 0.05]), { bone: B.hips, k: 0.03 });
+    // (the kachha: the cloth drawn up between the legs and tucked at the small of the back, so it wraps each buttock and pulls into folds fanning from the tuck)
+    dho.put(ell([0, 1.54, -0.29], [0.085, 0.06, 0.055]), { bone: B.hips, k: 0.03 }).put(ell([0.015, 1.5, -0.305], [0.055, 0.05, 0.045]), { bone: B.hips, k: 0.02 });
+    // the tucked end hanging out of the roll over the buttocks: a short flap of the cloth, folded, its edge ragged
+    dho.put(any((x, y, z) => {
+      const v = clamp((1.56 - y) / 0.26), cz = -0.31 - 0.03 * v - 0.012 * Math.sin(x * 50 + 1) * v, hw = 0.05 + 0.04 * v;
+      return rbox(Math.abs(z - cz) - 0.008, Math.abs(x - 0.02 - 0.03 * v) - hw, Math.max(y - 1.57, 1.3 + 0.025 * noise(x * 30, 7, 1) - y), 0.003);
+    }, [0.03, 1.44, -0.32], 0.22), { bone: B.hips, k: 0.008 });
+    const TUCK: V3 = [0, 1.53, -0.3];
     dho.displace((x, y, z) => {
       const a = Math.atan2(x, z), u = a * 5 + noise(x * 5, y * 5, z * 5) * 1.2 + (1.55 - y) * 4 * Math.sign(x), fold = (1 - Math.abs(Math.sin(u))) ** 2;
       const drape = (1 - Math.abs(Math.sin((y + Math.abs(x) * 0.9) * 22 + noise(x * 8, y * 8, z * 8) * 1.5))) ** 3;
-      return -0.012 * fold * sstep(1.55, 1.2, y) - 0.006 * drape * sstep(1.5, 1.1, y) + 0.002 * fbm(x * 40, y * 40, z * 40, 2) + 0.003;
-    }, 0.016);
+      // behind: folds fanning down and out from the tuck over each buttock, the cloth gathered into the cleft between the legs
+      const back = sstep(-0.02, -0.14, z), fan = Math.atan2(x - TUCK[0], TUCK[1] - y), dt = Math.hypot(x - TUCK[0], y - TUCK[1]);
+      const pull = (1 - Math.abs(Math.sin(fan * 6 + noise(x * 7, y * 7, z * 7) * 0.8))) ** 3 * sstep(0.04, 0.12, dt) * sstep(0.5, 0.25, dt);
+      const cleft = Math.exp(-((x / 0.03) ** 2)) * sstep(1.48, 1.3, y) * sstep(1.0, 1.15, y);
+      return -0.012 * fold * sstep(1.55, 1.2, y) * (1 - back * 0.6) - 0.006 * drape * sstep(1.5, 1.1, y) - back * (0.014 * pull + 0.028 * cleft) + 0.002 * fbm(x * 40, y * 40, z * 40, 2) + 0.003;
+    }, 0.03);
   }
 
   // ---- the kambal: a coarse black-grey wool blanket over the left shoulder, crossing the chest and the back to under the right arm; its end hangs down the back
-  const kam = F(0.02, 0.0068, WOOL, 1700, 0.035, 6);
+  const kam = F(0.02, 0.0068, WOOL, 1200, 0.035, 6);
   {
     const form = new Field(0.06); form.prims.push(...tor.prims.filter(p => p.bone === B.chest || p.bone === B.spine2 || p.bone === B['clav.L'] || p.bone === B['upperArm.L'] || p.bone === B['clav.R']));
     const nb = norm([0.74, -0.67, 0]), c0: V3 = [0.02, 2.0, 0];
@@ -341,25 +405,40 @@ export async function gravedigger(): Promise<Mesh & { lo: Mesh }> {
   const ex = empty();
   // the girdle: a twisted hemp rope twice round the waist over the roll, knotted at the right hip
   for (const [dy, r0] of [[0.0, 0.0], [0.045, 0.012]] as const) {
-    const pts = ring([0, 1.6 + dy, 0.03], [0, 1, 0], [1, 0, 0], 0.33 + r0, 0.3 + r0, 40, a => 0.015 * Math.sin(a * 3 + dy * 40));
+    const pts = ring([0, 1.6 + dy, 0.03], [0, 1, 0], [1, 0, 0], 0.33 + r0, 0.3 + r0, 32, a => 0.015 * Math.sin(a * 3 + dy * 40));
     for (const p of pts) p[1] += 0.02 * Math.cos(Math.atan2(p[0], p[2] - 0.03));
-    pipe(ex, pts, 0.017, ROPE, () => bw('hips'), { sides: 7, closed: true, ply: 3, twist: 0.6 });
+    pipe(ex, pts, 0.017, ROPE, () => bw('hips'), { sides: 6, closed: true, ply: 3, twist: 0.6 });
   }
   // the gamcha's two ends, hanging from its knot down the nape
   for (const [x0, x1, len, wd] of [[0.012, 0.055, 1, 0.026], [-0.022, -0.05, 0.75, 0.022]] as const) {
     const pts = curve(([[x0, 2.495, 0.29], [mix(x0, x1, 0.4), 2.44, 0.27], [mix(x0, x1, 0.8), 2.38 - 0.03 * len, 0.24 - 0.02 * len], [x1, 2.32 - 0.06 * len, 0.2 - 0.05 * len]] as V3[]).map(HP), 12);
     pipe(ex, pts, t => wd * (1 - 0.25 * t), GAMCHA, t => [[B.head, 1 - sstep(0.2, 0.7, t)], [B.neck, sstep(0.2, 0.7, t)]], { sides: 6, flat: 0.25, up: [1, 0, 0], caps: true });
   }
+  // the head cloth's end: tucked under the last turn behind, it hangs down the nape and over the right shoulder blade, kept off the body
+  {
+    const solid = [tor, kam, head];
+    const away = (p: V3, gap: number): V3 => {
+      for (let it = 0; it < 12; it++) {
+        const d = Math.min(...solid.map(f => f.raw(p[0], p[1], p[2], f.prims)));
+        if (d >= gap) break;
+        const g = norm([0, 1, 2].map(i => { const a = [...p] as V3, b = [...p] as V3; a[i] += 0.002; b[i] -= 0.002; return Math.min(...solid.map(f => f.raw(a[0], a[1], a[2], f.prims))) - Math.min(...solid.map(f => f.raw(b[0], b[1], b[2], f.prims))); }) as V3);
+        p = add(p, mul(g, gap - d + 0.002));
+      }
+      return p;
+    };
+    const pts = curve([HP([-0.03, 2.555, 0.315]), [-0.06, 2.54, 0.31], [-0.1, 2.44, 0.24], [-0.14, 2.36, 0.12], [-0.165, 2.27, -0.01], [-0.175, 2.16, -0.1]], 16).map((p, i) => i < 3 ? p : away(p, 0.016));
+    pipe(ex, pts, t => 0.055 + 0.012 * Math.sin(t * 3), PAGDI, t => [[B.head, 1 - sstep(0.05, 0.3, t)], [B.neck, sstep(0.05, 0.3, t) * (1 - sstep(0.35, 0.7, t))], [B.chest, sstep(0.35, 0.7, t)]], { sides: 6, flat: 0.16, up: [1, 0, 0.3], caps: true });
+  }
   // the knot and its two short ends
-  pipe(ex, curve([[-0.31, 1.62, 0.12], [-0.34, 1.56, 0.16], [-0.33, 1.45, 0.18], [-0.31, 1.38, 0.2]], 10), 0.016, ROPE, () => bw('hips'), { sides: 8, ply: 3, caps: true });
-  pipe(ex, curve([[-0.29, 1.63, 0.15], [-0.28, 1.55, 0.2], [-0.25, 1.47, 0.22]], 8), 0.016, ROPE, () => bw('hips'), { sides: 8, ply: 3, caps: true });
+  pipe(ex, curve([[-0.31, 1.62, 0.12], [-0.34, 1.56, 0.16], [-0.33, 1.45, 0.18], [-0.31, 1.38, 0.2]], 10), 0.016, ROPE, () => bw("hips"), { sides: 6, ply: 3, caps: true });
+  pipe(ex, curve([[-0.29, 1.63, 0.15], [-0.28, 1.55, 0.2], [-0.25, 1.47, 0.22]], 8), 0.016, ROPE, () => bw("hips"), { sides: 6, ply: 3, caps: true });
   // a coil of rope hung at the right hip: four loose loops, bound at the top
   {
     const c: V3 = [-0.38, 1.38, -0.06], nrm = norm([-1, 0, 0.35]);
     for (let i = 0; i < 3; i++) {
-      const pts = ring(add(c, [0.014 * i, -0.012 * i, 0.012 * (i % 2)]), nrm, [0, 1, 0], 0.13 + 0.01 * i, 0.19 + 0.015 * i, 30, a => 0.03 * Math.sin(a * 2 + i) + 0.015 * Math.sin(a * 5 + i * 2));
+      const pts = ring(add(c, [0.014 * i, -0.012 * i, 0.012 * (i % 2)]), nrm, [0, 1, 0], 0.13 + 0.01 * i, 0.19 + 0.015 * i, 22, a => 0.03 * Math.sin(a * 2 + i) + 0.015 * Math.sin(a * 5 + i * 2));
       for (const p of pts) { const k = add(p, mul(nrm, 0.014 * Math.sin(Math.atan2(p[1] - c[1], p[2] - c[2]) * 3 + i))); p[0] = k[0]; p[1] = k[1]; p[2] = k[2]; }
-      pipe(ex, pts, 0.0165, ROPE, () => bw('hips'), { sides: 6, closed: true, ply: 3 });
+      pipe(ex, pts, 0.0165, ROPE, () => bw('hips'), { sides: 5, closed: true, ply: 3 });
     }
     const top = add(c, [0, 0.17, 0]);
     pipe(ex, ring(top, [0, 1, 0], [1, 0, 0], 0.035, 0.03, 16), 0.009, ROPE, () => bw('hips'), { sides: 5, closed: true });
@@ -370,7 +449,7 @@ export async function gravedigger(): Promise<Mesh & { lo: Mesh }> {
   {
     const rc: V3 = [-0.15, 1.44, 0.355], rn = norm([0.15, 0, 1]);
     pipe(ex, curve([[-0.14, 1.6, 0.33], [-0.15, 1.53, 0.35], add(rc, [0, 0.055, 0])], 6), 0.006, ROPE, () => bw('hips'), { sides: 5 });
-    pipe(ex, ring(rc, rn, [1, 0, 0], 0.055, 0.055, 28), 0.0065, IRON, () => bw('hips'), { sides: 6, closed: true });
+    pipe(ex, ring(rc, rn, [1, 0, 0], 0.055, 0.055, 20), 0.0065, IRON, () => bw('hips'), { sides: 6, closed: true });
     for (let i = 0; i < 5; i++) {
       const a = -Math.PI / 2 + (i - 2) * 0.34, top = add(rc, add(mul([1, 0, -0.15], Math.cos(a) * 0.055), [0, Math.sin(a) * 0.055, 0])), dir = norm([Math.cos(a) * 0.5 + (i - 2) * 0.05, -1, 0.15 + 0.04 * i]);
       const len = 0.15 + 0.025 * ((i * 7) % 3), bowC = add(top, mul(dir, 0.028)), side = norm(cross(dir, rn));
@@ -390,12 +469,12 @@ export async function gravedigger(): Promise<Mesh & { lo: Mesh }> {
   for (const [S, s] of SIDES) {
     const e = mir(at('foreArm.L'), s), w = mir(at('hand.L'), s), d = norm(sub(w, e));
     const kc = add(w, mul(d, -0.055)), ax0 = norm(cross(d, [0, 0, 1]));
-    pipe(ex, ring(kc, d, ax0, 0.08, 0.08, 24), 0.014, IRON, () => bw("foreArm." + S), { sides: 6, closed: true, flat: 0.7, up: d });
+    pipe(ex, ring(kc, d, ax0, 0.08, 0.08, 18), 0.014, IRON, () => bw("foreArm." + S), { sides: 5, closed: true, flat: 0.7, up: d });
     if (S === 'R') for (let i = 0; i < 3; i++) pipe(ex, ring(add(w, mul(d, -0.1 - i * 0.012)), d, ax0, 0.083 - i * 0.002, 0.083 - i * 0.002, 18, a => 0.02 * Math.sin(a * 3 + i)), 0.0042, i === 1 ? SAFFRON : GAMCHA, () => bw('foreArm.' + S), { sides: 3, closed: true });
     const u = mir(at('upperArm.L'), s), el = e, du = norm(sub(el, u)), ax1 = norm(cross(du, [0, 0, 1]));
     if (S === 'R') for (let i = 0; i < 4; i++) {
       const c = add(lerp3(u, el, 0.42 + i * 0.022), [0, 0, 0.004]);
-      pipe(ex, ring(c, du, ax1, 0.133 + 0.004 * Math.sin(i), 0.135, 22, a => 0.015 * Math.sin(a * 2 + i)), 0.0045, i % 2 ? SAFFRON : GAMCHA, () => bw('upperArm.' + S), { sides: 3, closed: true });
+      pipe(ex, ring(c, du, ax1, 0.133 + 0.004 * Math.sin(i), 0.135, 16, a => 0.015 * Math.sin(a * 2 + i)), 0.0045, i % 2 ? SAFFRON : GAMCHA, () => bw('upperArm.' + S), { sides: 3, closed: true });
     } else {
       const c = lerp3(u, el, 0.4);
       pipe(ex, ring(c, du, ax1, 0.137, 0.139, 22), 0.0045, ROPE, () => bw('upperArm.' + S), { sides: 3, closed: true, mat: () => 40 });
@@ -421,9 +500,28 @@ export async function gravedigger(): Promise<Mesh & { lo: Mesh }> {
     if (slot >= 0) { m.sw[v * 4 + c] = w0 * (1 - k); m.si[v * 4 + slot] = B.shawl2; m.sw[v * 4 + slot] = w0 * k; }
   }
 
-  const full = merge(out) as Mesh & { lo: Mesh };
-  full.lo = await decimate(full, 8000);
-  return full;
+  // the value of the skin and the cloth (the mask channel; the surface shader reads it for these materials: over .5 grey ash dust, under .5 sweat and grime):
+  // ash settled on what faces up and what stands out (the shoulders, the tops of the forearms, the knuckles, the shins), dark in the creases,
+  // sweat running in streaks down the chest and back; on the cloth, the earth darkening it toward the hem
+  for (const m of out) for (let v = 0; v < m.pos.length / 3; v++) {
+    const id = m.col[v * 4 + 3]; if (id !== SKIN && id !== DHOTI && id !== PAGDI) continue;
+    const x = m.pos[v * 3], y = m.pos[v * 3 + 1], z = m.pos[v * 3 + 2], ny = m.nrm[v * 3 + 1], nz = m.nrm[v * 3 + 2], cv = m.col[v * 4 + 1];
+    const patch = 0.55 + 0.45 * noise(x * 6, y * 6, z * 6) + 0.25 * noise(x * 19, y * 19, z * 19);
+    let k: number;
+    if (id === SKIN) {
+      const dust = (0.5 * sstep(0.15, 0.8, ny) + 0.7 * sstep(0.53, 0.66, cv) + 0.5 * sstep(0.95, 0.6, y) * sstep(0.1, 0.6, nz) + 0.35 * sstep(1.2, 1.75, y) * sstep(2.0, 1.85, y) * sstep(0.2, 0.7, nz)) * sstep(0.3, 0.75, patch) * (0.7 + 0.3 * sstep(0.3, 0.6, noise(x * 3, y * 26, z * 3) * 0.5 + 0.5));
+      const streak = sstep(0.35, 0.65, noise(x * 34, y * 2.2, z * 34) * 0.5 + 0.5) * sstep(1.65, 1.8, y) * sstep(2.35, 2.2, y);
+      const crease = sstep(0.47, 0.38, cv);
+      k = 0.5 + 0.5 * clamp(dust) - 0.32 * streak - 0.3 * crease;
+    } else {
+      const hem = id === DHOTI ? sstep(1.3, 1.02, y) : 0, crease = sstep(0.47, 0.38, cv);
+      k = 0.5 + 0.35 * sstep(0.3, 0.8, ny) * patch - 0.4 * hem * (0.6 + 0.4 * patch) - 0.25 * crease - 0.15 * sstep(0.3, 0.7, noise(x * 9, y * 9, z * 9));
+    }
+    m.col[v * 4 + 2] = clamp(k);
+  }
+
+  const full = merge(out);
+  return [full, await decimate(full, 8000), await decimate(full, 2500)];
 }
 
 // ---------------------------------------------------------------- the spade
@@ -433,19 +531,19 @@ export async function spade(): Promise<Mesh> {
   const m = empty(), w: W = [[0, 1]], { butt, bladeBase, tip } = SPADE;
   const R = 0.029, nodes = [0.08, 0.46, 0.9, 1.3];
   // the haft: a polygonal bamboo pole, swelling at each node
-  const hp: V3[] = []; for (let i = 0; i <= 56; i++) hp.push([0.004 * Math.sin(i * 0.16), butt + (bladeBase - 0.12 - butt) * i / 56, 0.003 * Math.cos(i * 0.1)]);
-  pipe(m, hp, t => { const y = mix(butt, bladeBase - 0.12, t); let r = R - 0.002 * t; for (const n of nodes) r += 0.0045 * Math.exp(-(((y - n) / 0.012) ** 2)); return r; }, BAMBOO, () => w, { sides: 10, caps: true });
+  const hp: V3[] = []; for (let i = 0; i <= 40; i++) hp.push([0.004 * Math.sin(i * 0.22), butt + (bladeBase - 0.12 - butt) * i / 40, 0.003 * Math.cos(i * 0.1)]);
+  pipe(m, hp, t => { const y = mix(butt, bladeBase - 0.12, t); let r = R - 0.002 * t; for (const n of nodes) r += 0.0045 * Math.exp(-(((y - n) / 0.012) ** 2)); return r; }, BAMBOO, () => w, { sides: 8, caps: true });
   // iron bands at the nodes, and binding wire either side of the hands
-  for (const [y, h] of [[nodes[1], 0.03], [nodes[3], 0.035], [bladeBase - 0.2, 0.05]] as const) lathe(m, [0, y - h / 2, 0], [[R + 0.001, 0], [R + 0.0055, 0.003], [R + 0.0055, h - 0.003], [R + 0.001, h]], 14, IRON, w);
-  for (const y0 of [0.18, 0.62]) { const pts: V3[] = []; for (let i = 0; i <= 42; i++) { const a = i / 42 * Math.PI * 2 * 6; pts.push([Math.cos(a) * (R + 0.002), y0 + i / 42 * 0.05, Math.sin(a) * (R + 0.002)]); } pipe(m, pts, 0.0022, IRON, () => w, { sides: 4 }); }
+  for (const [y, h] of [[nodes[1], 0.03], [nodes[3], 0.035], [bladeBase - 0.2, 0.05]] as const) lathe(m, [0, y - h / 2, 0], [[R + 0.001, 0], [R + 0.0055, 0.003], [R + 0.0055, h - 0.003], [R + 0.001, h]], 10, IRON, w);
+  for (const y0 of [0.18, 0.62]) { const pts: V3[] = []; for (let i = 0; i <= 30; i++) { const a = i / 30 * Math.PI * 2 * 5; pts.push([Math.cos(a) * (R + 0.002), y0 + i / 30 * 0.045, Math.sin(a) * (R + 0.002)]); } pipe(m, pts, 0.0022, IRON, () => w, { sides: 3 }); }
   // the butt cap
-  lathe(m, [0, butt - 0.012, 0], [[0, 0], [0.022, 0.002], [0.031, 0.012], [0.032, 0.05], [R + 0.001, 0.056]], 14, RUST, w);
+  lathe(m, [0, butt - 0.012, 0], [[0, 0], [0.022, 0.002], [0.031, 0.012], [0.032, 0.05], [R + 0.001, 0.056]], 10, RUST, w);
   // the socket: a long iron cone gripping the haft, split down the front and riveted
-  lathe(m, [0, bladeBase - 0.22, 0], [[R + 0.001, 0], [R + 0.004, 0.004], [R + 0.0055, 0.06], [0.036, 0.16], [0.04, 0.2], [0.03, 0.235]], 14, RUST, w);
+  lathe(m, [0, bladeBase - 0.22, 0], [[R + 0.001, 0], [R + 0.004, 0.004], [R + 0.0055, 0.06], [0.036, 0.16], [0.04, 0.2], [0.03, 0.235]], 12, RUST, w);
   for (const y of [bladeBase - 0.15, bladeBase - 0.06]) for (const s of [1, -1]) lathe(m, [s * 0.034, y, 0.0], [[0, -0.007], [0.006, -0.006], [0.007, 0], [0.006, 0.006], [0, 0.007]], 6, IRON, w);
   // the blade: a broad, slightly dished plate, thickest at the socket, thinning to a worn edge; the last band and the lower sides worn bright
   {
-    const NU = 22, NV = 18, L = tip - bladeBase;
+    const NU = 16, NV = 12, L = tip - bladeBase;
     const half = (v: number) => 0.13 + 0.055 * Math.sin(Math.min(1, v * 1.4) * Math.PI / 2) - 0.035 * sstep(0.75, 1, v) ** 2;   // the plate's half-width down its length
     const S = (u: number, v: number, side: number): V3 => {
       const x = (u * 2 - 1) * half(v), round = sstep(0.82, 1, v) * (1 - Math.cos((u * 2 - 1) * Math.PI / 2)) * 0.06;   // the end rounded by wear

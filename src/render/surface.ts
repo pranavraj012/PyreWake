@@ -113,6 +113,7 @@ varying vec3 vRest, vRestN, vWN; varying vec3 vInf; flat varying vec4 vA, vB, vC
   if (vId == 9.) { float bl = smoothstep(.3, .85, mk + (mv - .5) * .7); alb = mix(alb, vec3(.028,.021,.019) * (.6 + .6 * rel), bl); alb = mix(alb, alb * vec3(1.15,.78,.72), cav * .7); rgh = mix(rgh, .36, bl * .7); float ckl = smoothstep(.06, .34, mix(texture(uCol, vec3(vRest.xy * .85, 7.)).g, texture(uCol, vec3(vRest.zy * .85, 7.)).g, smoothstep(.35, .65, abs(rn.x)))); alb *= mix(.58, 1.18, ckl); rgh += (1. - ckl) * .16; float v = smoothstep(.66,.74, texture(uNrm, vec3(vRest.xy * .9, 7.)).x) * .35; alb = mix(alb, alb * vec3(.55,.55,.68), v * (1. - bl)); }
   if (vId == 8.) { alb = mix(vec3(.42,.4,.36), vec3(.02,.012,.008), smoothstep(.0905,.0925, vRest.z)); }
   if (vId == 10.) { alb = mix(alb, vec3(.07,.045,.025), smoothstep(.5, .1, ao)); }
+  if (vId == 56. || vId == 57. || vId == 62.) { float ad = smoothstep(.52, .95, mk) * (.7 + .5 * tc.g), sw = smoothstep(.48, .12, mk); alb = mix(alb, vec3(.2,.19,.178) * (.8 + .3 * rel), ad * .85); rgh = mix(rgh, .97, ad); alb *= 1. - .5 * sw; rgh = mix(rgh, vId == 56. ? .42 : rgh, sw * .7); }
   float up = normalize(vWN).y;
   float dust = ${ash.toFixed(2)} * smoothstep(.25, .9, up + (mv - .5) * .9 - edge * .2) * smoothstep(.15, .7, 1.15 - rel.g * .45);
   alb = mix(alb, vec3(.185,.178,.17) * (.75 + .25 * tc.g), dust); rgh = mix(rgh, .97, dust); met *= 1. - dust;
