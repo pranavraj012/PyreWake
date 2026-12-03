@@ -2,7 +2,7 @@
 import type { Strike } from '../boss/strike.ts';
 import type { FightEvent, Hazard } from './fight.ts';
 import type { Blocker, Motor, Press } from '../player/motor.ts';
-import type { Foe, FoeCtx } from '../foes/foe.ts';
+import type { Foe, FoeCtx, HeroHold } from '../foes/foe.ts';
 import { HERO_R, STAGGER_POWER } from '../foes/foe.ts';
 import { D } from './difficulty.ts';
 
@@ -17,7 +17,8 @@ export const KAURI_SPEED = 9, KAURI_WAIT = 0.35, KAURI_REACH = 0.7;
 export type EncounterEvent = FightEvent
   | { k: 'foeHit'; foe: Foe; dmg: number; power: number; dead: boolean }
   | { k: 'foeStagger'; foe: Foe }
-  | { k: 'foeDead'; foe: Foe; kauri: number; x: number; z: number }
+  | { k: 'foeDead'; foe: Foe; kauri: number; iron: number; x: number; z: number }
+  | { k: 'trip' }
   | { k: 'kauri'; n: number }
   | { k: 'lock'; foe: Foe | null };
 
@@ -33,15 +34,28 @@ export class Encounter {
   target: Foe | null = null;
   /** Kauri taken so far by walking into embers. The caller moves them into progress. */
   kauri = 0; embers: Ember[] = [];
+  /** Pyre-iron dropped by elites that fell. The caller moves it into progress. */
+  iron = 0;
   /** Ground danger made by foes. */
   hazards: Hazard[] = [];
   private aim: Blocker = { x: 0, z: 0, r: 0.5 };
   private queue: Press[] = [];
   private spent = new Set<string>();
   private ids = 0;
+  private dropped = new Set<Foe>();
+  /** What an elite may do to the hero. */
+  private readonly holder: HeroHold = {
+    pin: (x, z, yaw) => { this.m.x = x; this.m.z = z; this.m.yaw = yaw; this.m.moveYaw = yaw; },
+    hurt: (dmg, down, from) => { if (this.m.dead) return; this.invuln = 0; this.hurt(dmg, down, from); },
+    trip: from => { const m = this.m; if (m.dead || m.over || m.safe > 0 || this.invuln > 0) return false; m.hurt(from, false); this.invuln = 0.3; this.ev.push({ k: 'trip' }); return true; },
+    taken: 0, dead: false,
+  };
 
   readonly m: Motor;
-  constructor(m: Motor, foes: Foe[] = []) { this.m = m; this.foes = [...foes]; m.target = null; }
+  constructor(m: Motor, foes: Foe[] = []) {
+    this.m = m; this.foes = [...foes]; m.target = null;
+    Object.defineProperties(this.holder, { taken: { get: () => this.taken }, dead: { get: () => this.m.dead } });
+  }
 
   add(f: Foe) { this.foes.push(f); }
   get alive(): Foe[] { return this.foes.filter(f => !f.dead); }
@@ -74,11 +88,18 @@ export class Encounter {
     for (const p of q) if (p.a === 'lock' && !p.up) this.cycle();
     if (!this.target || this.target.dead || Math.hypot(this.target.x - m.x, this.target.z - m.z) > LOCK_RANGE) this.setTarget(this.candidates()[0] ?? null);
     m.blockers = this.alive.filter(f => f.solid).map(f => ({ x: f.x, z: f.z, r: f.r }));
-    m.step(dt, mx, mz, q.filter(p => p.a !== 'lock'));
+    const holder = this.alive.find(f => f.holding);
+    if (holder && !m.dead) {
+      // held by an elite: no moves, no swings; attack presses are the mash
+      this.invuln = Math.max(this.invuln, 0.15); m.interrupt();
+      for (const p of q) if (p.a === 'attack' && !p.up) holder.mash?.();
+      m.step(dt, 0, 0, []);
+    } else m.step(dt, mx, mz, q.filter(p => p.a !== 'lock'));
     this.sync();
     if (!m.dead) this.heroBlows();
-    const ctx: FoeCtx = { hx: m.x, hz: m.z, token: f => this.token(f) };
+    const ctx: FoeCtx = { hx: m.x, hz: m.z, token: f => this.token(f), hero: this.holder };
     for (const f of this.alive) { f.step(dt, ctx); for (const s of f.cues) this.cue(f, s); }
+    for (const f of this.foes) if (f.dead && !this.dropped.has(f)) this.drop(f); // an elite that fell in its own step (a staged blow)
     this.separate();
     if (!m.dead) this.foesStrike();
     this.zones(dt);
@@ -124,8 +145,10 @@ export class Encounter {
   }
   /** A foe's kauri lie where it fell. Called once, on the blow that kills. */
   private drop(f: Foe) {
+    this.dropped.add(f);
     this.embers.push({ x: f.x, z: f.z, n: f.kauri, age: 0 });
-    this.ev.push({ k: 'foeDead', foe: f, kauri: f.kauri, x: f.x, z: f.z });
+    this.iron += f.iron;
+    this.ev.push({ k: 'foeDead', foe: f, kauri: f.kauri, iron: f.iron, x: f.x, z: f.z });
     if (this.target === f) this.setTarget(this.candidates()[0] ?? null);
   }
   private kauriStep(dt: number) {
@@ -159,12 +182,15 @@ export class Encounter {
       for (const s of f.live) {
         if (!s.box && !s.arc && !s.head) continue;
         const id = f.id + '/' + f.serial + '/' + a.strikes.indexOf(s);
-        if (this.spent.has(id) || !f.covers(s, m.x, m.z)) continue;
+        if (this.spent.has(id)) continue;
+        if (s.seize && f.seize && f.forcesGrab?.() && !m.dead) { this.spent.add(id); f.seize(s.seize, this.holder); continue; }
+        if (!f.covers(s, m.x, m.z)) continue;
         const from = Math.atan2(f.x - m.x, f.z - m.z);
         if (s.low && m.over) { this.spent.add(id); this.leapt(); continue; }
         if (m.safe > 0) { this.spent.add(id); this.evade(); continue; }
         if (this.invuln > 0) continue;
         this.spent.add(id);
+        if (s.seize && f.seize) { f.seize(s.seize, this.holder); continue; }
         let fa = from - m.yaw; fa -= Math.round(fa / 6.2832) * 6.2832;
         if (s.kind === 'white' && m.guardUp && Math.abs(fa) < 1.9) {
           if (m.guardT < D.parry) { m.guardHit(from, true); m.reckoning = 1.8; this.stop = 0.12; f.parried(); this.ev.push({ k: 'parry' }); }

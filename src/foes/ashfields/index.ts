@@ -19,3 +19,8 @@ export const ASHFIELD_KINDS: Record<'mourner' | 'hound' | 'hanging', { spec: Foe
 export const spawnMourner = (x: number, z: number): Mourner => new Mourner(x, z);
 export const spawnHanging = (x: number, z: number): HangingOne => new HangingOne(x, z);
 export { spawnPack };
+
+// The region elite: the Gravedigger (not in ASHFIELD_KINDS: that table is the lesser kinds, counted in light blows).
+export { Gravedigger, spawnGravedigger, LINGER, BURY_AFTER, BURY_GAP } from "./gravedigger.ts";
+export type { Grave, Note } from "./gravedigger.ts";
+export { GRAVEDIGGER, BURY, RIDE, HOLE, STUCK, BLIND, EXPOSED_BONUS, CUT_AT, SHOVEL_MIN, heroSink } from "./gravediggerMoves.ts";
