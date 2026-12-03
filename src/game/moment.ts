@@ -59,7 +59,7 @@ export class Prompt {
   private el: HTMLElement; private bar: HTMLElement; private left = 0; private len = 1;
   constructor(parent: HTMLElement) { this.el = document.createElement('div'); this.el.className = 'qte'; this.el.innerHTML = '<kbd></kbd><div class="gbar"><i></i></div><p></p>'; parent.appendChild(this.el); this.bar = this.el.querySelector('i')!; }
   get on() { return this.left > 0; }
-  show(action: 'attack' | 'dodge' | 'jump', text: string, secs: number, dev: 'keys' | 'pad' | 'touch') { this.left = this.len = secs; this.el.querySelector('kbd')!.textContent = dev === 'touch' ? 'Tap' : label(action, dev === 'pad' ? 'pad' : 'keys'); this.el.querySelector('p')!.textContent = text; this.el.classList.add('on'); }
+  show(action: 'attack' | 'dodge' | 'jump', text: string, secs: number, dev: 'keys' | 'pad' | 'touch') { this.left = this.len = secs; this.el.dataset.a = action; this.el.querySelector('kbd')!.textContent = dev === 'touch' ? 'Tap' : label(action, dev === 'pad' ? 'pad' : 'keys'); this.el.querySelector('p')!.textContent = text; this.el.classList.add('on'); }
   step(dt: number) { if (this.left <= 0) return; this.left -= dt; this.bar.style.width = `${Math.max(0, this.left / this.len) * 100}%`; if (this.left <= 0) this.hide(); }
   hide() { this.left = 0; this.el.classList.remove('on'); }
 }
