@@ -76,4 +76,7 @@ export const MATS: MatDef[] = [
   m(60, 5, 6, [0.36, 0.17, 0.025], { keep: 0.1, rough: 0.85, bump: 0.8, edge: 0.25, grime: 0.8 }),                          // saffron thread
   m(61, 2, 3.4, [0.15, 0.115, 0.07], { keep: 0.2, rough: 0.55, roughTex: 0.5, bump: 0.9, edge: 0.6, grime: 1.0 }),          // bamboo, polished by the hands
   m(62, 5, 4.0, [0.27, 0.215, 0.148], { keep: 0.15, rough: 0.96, bump: 1.6, edge: 0.45, grime: 1.4 }),                        // the head cloth: coarse cotton gone ochre with sweat and earth
+  // --- the people of the Ashfields
+  m(63, 4, 2.6, [0.16, 0.085, 0.052], { keep: 0.1, rough: 0.5, roughTex: 0.5, bump: 0.5, edge: 0.35, grime: 1.0 }),           // weathered brown skin
+  m(64, 4, 1.5, [0.2, 0.17, 0.13], { keep: 0, rough: 0.22, roughTex: 0.2, bump: 0.1, edge: 0.1, grime: 1.2 }),               // the whites of old eyes, yellowed and in shadow
 ];

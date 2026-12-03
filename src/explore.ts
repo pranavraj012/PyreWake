@@ -13,7 +13,7 @@ import { sound } from './audio/sound.ts';
 import { D } from './combat/difficulty.ts';
 import { BOSSES } from './bosses/index.ts';
 import { makeHero, type Hero } from './world/hero.ts';
-import { buildReach, type ReachView } from './world/reachView.ts';
+import { buildReach, type Folk, type ReachView } from './world/reachView.ts';
 import { groundAt, solids } from './world/ground.ts';
 import { stepHero, type Place } from './world/walk.ts';
 import { targetAt, press, isDoorOpen, here as thereIs, takenFlag } from './world/interact.ts';
@@ -86,13 +86,16 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
   const mkFoe = mkAsh(0.25), mkHound = mkAsh(0.05), mkHanging = mkAsh(0.1);
   const ropeMat = surface(tex, tier, { world: false });
 
+  // the people's bodies (module F art): Ammaji and Lohar, [drawn, shadow]
+  const folk: Folk = { geo: new Map(), scene, mat: mkAsh(0.08) };
+  if (wantsPieces) await Promise.all(['ammaji', 'lohar'].map(async n => { folk.geo.set(n, [await loadGeo(n, lod), await loadGeo(n, '.xs')]); }));
   const moods = new Moods(c);
   scene.add(makeAsh(tier));
 
   // the reaches in memory: at most two, the one the hero stands in and the one before it
   const views = new Map<string, ReachView>();
   const makeStreamer = () => new Streamer(2, id => {
-    const v = buildReach(region.reaches[id], tex, tier, pieces);
+    const v = buildReach(region.reaches[id], tex, tier, pieces, folk);
     views.set(id, v);
     scene.add(v.group);
   }, id => {
@@ -402,6 +405,7 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
     pile.visible = !!dr && dr.region === region.id && Math.hypot(dr.x - m.x, dr.z - m.z) < 120;
     if (pile.visible && dr) pile.position.set(dr.x, 0.5 + Math.sin(t * 3) * 0.06, dr.z);
     if (frames % 6 === 0) glowFor(place.reach);
+    vw?.update(dt, t);
     // the solids the lens may not pass through
     exp.boxes = solids(here(), isDoorOpen).filter((b): b is Extract<typeof b, { kind: 'box' }> => b.kind === 'box' && (b.h ?? 2.6) > 0.5);
     const lk = foes?.sp.enc.target ?? null;

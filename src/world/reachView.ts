@@ -8,6 +8,8 @@ import { makeEmbers, makeFires, makeSmoke } from '../render/ambient.ts';
 import { progress } from '../game/progress.ts';
 import type { Prop, Reach, Slab } from './reach.ts';
 import { groundAt } from './ground.ts';
+import { PersonView } from './personView.ts';
+import type { MatFactory } from '../foes/ashfields/foeView.ts';
 import { farSmoke, landMesh, rimField, rimProps } from './rim.ts';
 import { makeBeacon, makeCrows, silhouette, windCloth } from './ashLook.ts';
 
@@ -25,6 +27,8 @@ export interface ReachView {
   glows: { x: number; y: number; z: number; w: number }[];
   /** Shrine positions for the fog's glow slots, in the order they were given. */
   shrines: { x: number; y: number; z: number }[];
+  /** Each frame: the people's idles. */
+  update(dt: number, t: number): void;
   dispose(): void;
 }
 
@@ -87,7 +91,15 @@ function rampGeo(s: Extract<Slab, { kind: 'ramp' }>): THREE.BufferGeometry {
 const GLOW_W: Record<string, number> = { ashShrine: 0.012, ashBowl: 0.004, ashPole: 0 };
 
 /** Builds a reach's meshes under a new group. `pieces` holds the baked models by name (props and model doors); without them only the blocked-out shapes are drawn. */
-export function buildReach(reach: Reach, tex: TexSet, tier: Tier, pieces: Map<string, THREE.BufferGeometry> = new Map()): ReachView {
+/** The people's bodies, for a reach that has them (src/world/personView.ts): their baked geometry [drawn, shadow] by id, the scene, and their material. */
+export interface Folk { geo: Map<string, [THREE.BufferGeometry, THREE.BufferGeometry]>; scene: THREE.Scene; mat: MatFactory }
+/** Where each person stands and faces, and how, by reach (the marker gives x, z). */
+const POSE: Record<string, { yaw: number; y?: number; clip?: string }> = {
+  'pyre/ammaji': { yaw: -1.35 }, 'pyre/lohar': { yaw: 1.05 }, 'yard/lohar': { yaw: 2.14, y: -1.02, clip: 'pit' },
+};
+
+export function buildReach(reach: Reach, tex: TexSet, tier: Tier, pieces: Map<string, THREE.BufferGeometry> = new Map(), folk?: Folk): ReachView {
+  const persons: PersonView[] = [];
   const people = new Map<string, THREE.Object3D>(), pickups = new Map<string, THREE.Object3D>();
   const group = new THREE.Group(), doors = new Map<string, THREE.Object3D>(), doorsOpen = new Map<string, THREE.Object3D>(), shrines: ReachView['shrines'] = [], glows: ReachView['glows'] = [];
   const geos: THREE.BufferGeometry[] = [], mats: THREE.Material[] = [];
@@ -190,6 +202,11 @@ export function buildReach(reach: Reach, tex: TexSet, tier: Tier, pieces: Map<st
       shrines.push({ x: e.x, y: 1.35, z: e.z });
       glows.push({ x: e.x, y: 1.2, z: e.z, w: GLOW_W.ashShrine });
       small.push(new THREE.Vector3(e.x, 1.05, e.z + 0.35));
+    } else if (e.kind === 'speak' && !e.id.startsWith('ins:') && folk?.geo.has(e.id)) {
+      const [g, lo] = folk.geo.get(e.id)!, ps = POSE[reach.id + '/' + e.id] ?? { yaw: 0 };
+      const pv = new PersonView(folk.scene, e.id as 'ammaji' | 'lohar', g, lo, folk.mat, e.x, e.z, ps.yaw, ps);
+      group.add(pv.group); persons.push(pv); people.set(e.id, pv.group); mats.push(pv.mesh.material as THREE.Material);
+      pv.update(0, 0, null);
     } else if (e.kind === 'speak' && !e.id.startsWith('ins:')) {
       // a stand-in for a person until they have a model: a cloaked cone and a head
       const f = new THREE.Group();
@@ -230,6 +247,7 @@ export function buildReach(reach: Reach, tex: TexSet, tier: Tier, pieces: Map<st
   if (big.length) group.add(makeFires(big, 7, 1.7, 1.1), makeSmoke(big), makeEmbers(big, tier));
   return {
     group, doors, doorsOpen, people, pickups, shrines, glows,
+    update(dt, t) { for (const p of persons) if (p.group.visible) p.update(dt, t, null); },
     dispose() {
       group.traverse(o => { if ((o as THREE.InstancedMesh).isInstancedMesh) (o as THREE.InstancedMesh).dispose(); });
       for (const g of geos) g.dispose();

@@ -89,6 +89,9 @@ const JOBS: Record<string, () => Promise<Mesh | Mesh[]>> = {
   ashKauri: async () => (await import('./models/world/pickups.ts')).kauri(),
   ashIron: async () => (await import('./models/world/pickups.ts')).pyreIron(),
   ashBead: async () => (await import('./models/world/pickups.ts')).nameBead(),
+  // the people (module F art pass): skinned on src/anim/peopleFrames.ts, [full, lo, xs]
+  ammaji: async () => (await import('./models/world/people.ts')).ammaji(),
+  lohar: async () => (await import('./models/world/people.ts')).lohar(),
   // the Gravedigger (region-1 elite): his body bakes [full, lo (about 8k), xs], like the other region-1 foes; the spade and the lantern are separate meshes
   gravedigger: async () => (await import('./models/foes/gravedigger.ts')).gravedigger(),
   gdSpade: async () => (await import('./models/foes/gravedigger.ts')).spade(),
