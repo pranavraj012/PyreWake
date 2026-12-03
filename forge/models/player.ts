@@ -392,14 +392,14 @@ export async function player(): Promise<Mesh> {
     const v0 = 1 - c.hem[0];
     if (c.name === 'cape') {
       // Width across the collar and hem for each edge of the inset funeral linen.
-      const edges = [[0, 0], [0.25, 0.34], [0.285, 0.365], [0.64, 0.435], [0.66, 0.451], [0.72, 0.475], [1, 1]];
-      const fabrics = [c.mat, 6, 2, 60, 6, c.mat];
+      const edges = [[0, 0], [0.40, 0.58], [0.435, 0.61], [0.81, 0.78], [0.85, 0.805], [0.89, 0.835], [1, 1]];
+      const fabrics = [c.mat, 6, 52, 60, 6, c.mat];
       for (let i = 0; i < fabrics.length; i++) {
         const left = edges[i], right = edges[i + 1];
         const atWidth = (u: number, v: number) => mix(mix(left[0], left[1], v), mix(right[0], right[1], v), u);
         const columns = Math.max(2, Math.round(c.nu * Math.max(right[0] - left[0], right[1] - left[1])));
         out.push(sheet((u, v) => c.at(atWidth(u, v), v * v0), {
-          nu: columns, nv: Math.round(c.nv * v0), mat: fabrics[i], inner: c.inner,
+          nu: columns, nv: Math.round(c.nv * v0), mat: fabrics[i], inner: fabrics[i] === c.mat ? c.inner : fabrics[i],
           weights: (u, v) => clothWeights(c, b, atWidth(u, v), v * v0),
         }));
       }
