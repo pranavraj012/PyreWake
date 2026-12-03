@@ -37,7 +37,36 @@ const lampBanks: Reach = {
   ],
   exits: [
     { id: 'back-to-steps', x0: -4, x1: 4, z0: 6.5, z1: 8, to: { reach: 'ferry-steps', x: -7, z: -14.2, yaw: 0 } },
-    { id: 'board-ferry', x0: 1, x1: 7, z0: -48, z1: -46.6, boss: 'river', to: { reach: 'lamp-banks', x: -2, z: -39, yaw: 0 } },
+    { id: 'to-toll-quay', x0: 1, x1: 7, z0: -48, z1: -46.6, to: { reach: 'toll-quay', x: 0, z: 4, yaw: Math.PI } },
+  ],
+};
+
+export const TOLL_GROUND = [
+  { x0: -4, x1: 4, z0: -4, z1: 8, top: 0.39 },
+  { x0: -10, x1: 10, z0: -15, z1: -4, top: 0.39 },
+  { x0: -9, x1: 10, z0: -31, z1: -15, top: 0.32 },
+  { x0: 1, x1: 7, z0: -42, z1: -31, top: 0.29 },
+];
+export const TOLL_TAKERS = ['ghats-toll-east', 'ghats-toll-west'] as const;
+
+const tollQuay: Reach = {
+  id: 'toll-quay', name: 'The Toll Quay',
+  ground: TOLL_GROUND.map(floor => ({ ...floor, kind: 'box', unseen: true })),
+  blockers: [
+    ...wallsAround(TOLL_GROUND, bounds(TOLL_GROUND, 2), 0, 1),
+    post(-6.4, -8.4, 0.75), post(-4.5, -13.5, 0.56), post(4.5, -13.5, 0.56),
+    { kind: 'box', x0: -9, x1: -2.35, z0: -16, z1: -14.2, h: 0 },
+    { kind: 'box', x0: 2.35, x1: 10, z0: -16, z1: -14.2, h: 0 },
+    post(-6.8, -26.5, 0.8), post(7.6, -24.5, 0.8),
+  ],
+  entities: [
+    { kind: 'shrine', id: 'ghats-toll-shrine', x: -6.4, z: -8.4, name: 'Shrine of the Toll Quay' },
+    { kind: 'foe', id: TOLL_TAKERS[0], foe: 'toll-taker', x: 3, z: -20 },
+    { kind: 'foe', id: TOLL_TAKERS[1], foe: 'toll-taker', x: -4.8, z: -25.5 },
+  ],
+  exits: [
+    { id: 'back-to-lanterns', x0: -4, x1: 4, z0: 6.5, z1: 8, to: { reach: 'lamp-banks', x: 4, z: -44.6, yaw: 0 } },
+    { id: 'board-ferry', x0: 1, x1: 7, z0: -42, z1: -40.6, boss: 'river', to: { reach: 'toll-quay', x: 4, z: -37.5, yaw: 0 } },
   ],
 };
 
@@ -72,5 +101,6 @@ export const GHATS: Region = {
       ],
     },
     'lamp-banks': lampBanks,
+    'toll-quay': tollQuay,
   },
 };

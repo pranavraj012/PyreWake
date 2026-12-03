@@ -9,10 +9,9 @@ describe('campaign victories and replays', () => {
     expect(recordCampaignVictory(slot, 'king')).toBe(true);
     expect(slot.at).toEqual({ region: 'ghats', shrine: '' });
     expect(recordCampaignVictory(slot, 'river')).toBe(true);
-    expect(slot.at).toEqual({ region: 'ghats', shrine: 'ghats-lantern-shrine' });
-    expect(slot.shrines).toContain('ghats-lantern-shrine');
+    expect(slot.at).toEqual({ region: 'hill-road', shrine: '' });
     expect(recordCampaignVictory(slot, 'king')).toBe(false);
-    expect(slot.at.shrine).toBe('ghats-lantern-shrine');
+    expect(slot.at.region).toBe('hill-road');
     expect(recordCampaignVictory(slot, 'hours')).toBe(true);
     expect(slot.at.region).toBe('hub');
     expect(slot.flags['campaign:complete']).toBe(true);

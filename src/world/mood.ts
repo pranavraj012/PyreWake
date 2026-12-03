@@ -30,6 +30,11 @@ const LOOKS: Record<string, Look> = {
     fogCol: [0.045, 0.095, 0.13], fogMoon: [0.12, 0.15, 0.18], fogP: [0.0045, 0.007, 0.43], exposure: 1.22, env: 0.55,
     dome: { zenith: [0.008, 0.025, 0.048], horizon: [0.054, 0.112, 0.16], glow: [0.09, 0.10, 0.12] },
   },
+  hill: {
+    moonDir: [-0.54, 0.37, -0.75], moon: [0xffbd87, 2.55], hemi: [0xb2c2c4, 0x79493a, 1.0], kick: [0xa7bcee, 0.91],
+    fogCol: [0.15, 0.108, 0.115], fogMoon: [0.40, 0.20, 0.09], fogP: [0.0028, 0.009, 0.43], exposure: 1.24, env: 0.64,
+    dome: { zenith: [0.029, 0.047, 0.081], horizon: [0.23, 0.141, 0.141], glow: [0.54, 0.26, 0.105] },
+  },
   hub: {
     moonDir: [0.05, 0.12, -0.99], moon: [0xffb888, 1.5], hemi: [0x9a9088, 0x2a2420, 0.55], kick: [0x8a90a4, 0.55],
     fogCol: [0.13, 0.105, 0.1], fogMoon: [0.3, 0.15, 0.06], fogP: [0.0014, 0.006, 0.5], exposure: 1.7, env: 0.45,

@@ -26,7 +26,14 @@ import { Spawns, type Spawn } from './world/spawns.ts';
 import { freeLohar, loharFreed, sendLoharToHub } from './world/lohar.ts';
 import { TEST_REGION } from './world/regions/test.ts';
 import { ASHFIELDS } from './world/regions/ashfields.ts';
-import { GHATS } from './world/regions/ghats.ts';
+import { GHATS, TOLL_TAKERS } from './world/regions/ghats.ts';
+import { HILL_ROAD } from './world/regions/hillRoad.ts';
+import { dressTollQuay } from './world/tollQuay.ts';
+import { dressHillRoad } from './world/hillRoadLook.ts';
+import { TollTaker } from './foes/ghats/tollTaker.ts';
+import { TollTakerView } from './foes/ghats/tollTakerView.ts';
+import { ASH_WAKE, Sleeper } from './foes/hill/sleeper.ts';
+import { SleeperView } from './foes/hill/sleeperView.ts';
 import { Boatwright, BOATWRIGHT, LampWisp, WISP_CAST } from './foes/ghats/riverFoes.ts';
 import { BoatwrightView, WispFire, WispView } from './foes/ghats/riverFoeViews.ts';
 import { dressLampReach } from './world/lampReach.ts';
@@ -50,7 +57,7 @@ import { AMMAJI } from './story/people/ammaji.ts';
 import { LOHAR } from './story/people/lohar.ts';
 import type { Person } from './story/dialogue.ts';
 
-const REGIONS: Record<string, Region> = { test: TEST_REGION, ashfields: ASHFIELDS, ghats: GHATS, hub: HUB };
+const REGIONS: Record<string, Region> = { test: TEST_REGION, ashfields: ASHFIELDS, ghats: GHATS, 'hill-road': HILL_ROAD, hub: HUB };
 /** The baked set-dressing models the regions of module F use (public/baked/ash*.bin). */
 const PIECES = ['ashPyre0', 'ashPyre1', 'ashPyre2', 'ashBanyan', 'ashArch0', 'ashArch1', 'ashGrave0', 'ashGrave1', 'ashEarth', 'ashBowl', 'ashPole', 'ashStrip', 'ashShrine', 'ashGateClosed', 'ashGateOpen',
   // the edge (module F art pass): src/world/rim.ts places them
@@ -109,14 +116,16 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
   const folk: Folk = { geo: new Map(), scene, mat: mkAsh(0.08) };
   if (wantsPieces) await Promise.all(['ammaji', 'lohar'].map(async n => { folk.geo.set(n, [await loadGeo(n, lod), await loadGeo(n, '.xs')]); }));
   const moods = new Moods(c);
-  const regionScore = () => region === GHATS ? 'row' : region.mood === 'hub' ? 'hub' : region.mood ? 'region' : 'still';
+  const regionScore = () => region === GHATS ? 'row' : region === HILL_ROAD ? 'hours' : region.mood === 'hub' ? 'hub' : region.mood ? 'region' : 'still';
   scene.add(makeAsh(tier));
 
   // the reaches in memory: at most two, the one the hero stands in and the one before it
   const views = new Map<string, ReachView>();
   const makeStreamer = () => new Streamer(2, id => {
     const v = buildReach(region.reaches[id], tex, tier, pieces, folk);
-    if (region === GHATS && id === 'lamp-banks') dressLampReach(v, tex, tier, pieces);
+    if (region === HILL_ROAD) dressHillRoad(v, tex, tier, pieces, region.reaches[id]);
+    else if (region === GHATS && id === 'toll-quay') dressTollQuay(v, tex, tier, pieces);
+    else if (region === GHATS && id === 'lamp-banks') dressLampReach(v, tex, tier, pieces);
     else if (region === GHATS) dressLanding(v, tex, tier, pieces, () => {
       const enemy = foes?.sp.list[0]?.foe;
       return enemy instanceof Drowned ? enemy : null;
@@ -151,7 +160,7 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
   let transit: Transit | null = null;
   let dying = -1;
   let lastReach = '';
-  let gateDenied = false;
+  let gateDenied: string | null = null;
 
   // the talk, the shops, the purse
   const qte = lowPrompt(app); // low in frame, never over his face (the cutscene standard)
@@ -170,6 +179,8 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
   let foes: { sp: Spawns; rows: Row[] } | null = null;
   const wispFire = new WispFire(scene);
   const viewOf = (s: Spawn): Row['v'] => {
+    if (s.foe instanceof TollTaker) return new TollTakerView(scene, gM, gMs, mkAsh(0.09), s.foe);
+    if (s.foe instanceof Sleeper) return new SleeperView(scene, gM, gMs, mkAsh(0.30), s.foe);
     if (s.foe instanceof LampWisp) return new WispView(scene, s.foe);
     if (s.foe instanceof Boatwright) return new BoatwrightView(scene, gM, gMs, mkAsh(0.09), s.foe);
     if (s.foe instanceof Drowned) return new DrownedView(scene, gM, gMs,
@@ -190,7 +201,7 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
     stage?.dispose(); stage = null;
     if (!foes) return;
     for (const r of foes.rows) {
-      if (r.v instanceof DrownedView || r.v instanceof WispView || r.v instanceof BoatwrightView) r.v.dispose();
+      if (r.v instanceof DrownedView || r.v instanceof WispView || r.v instanceof BoatwrightView || r.v instanceof TollTakerView) r.v.dispose();
       r.v.group.removeFromParent();
       if (r.v instanceof HangingView) { r.v.rope.removeFromParent(); r.v.shade.removeFromParent(); }
       (r.v.mesh.material as THREE.Material).dispose();
@@ -202,7 +213,11 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
     if (Q.has('nofoes')) return;
     const r = here();
     if (!r.entities.some(e => e.kind === 'foe')) return;
-    if (progress.get().flags[BOATWRIGHT]) killed.add(BOATWRIGHT);
+    const p = progress.get();
+    if (p.flags[BOATWRIGHT] || p.burned.includes('river')) killed.add(BOATWRIGHT);
+    for (const id of TOLL_TAKERS) {
+      if (p.flags[id]) killed.add(id);
+    }
     const sp = new Spawns(m, r, killed, () => solids(r, isDoorOpen));
     // HOOKS for the Gravedigger's staged moments (the pit, the ride): the sim already pins the hero and times both; a moment only stages them.
     sp.onGrab = _g => { /* HOOK onGrab(sim): start the Bury moment here */ };
@@ -249,12 +264,14 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
     m.moveYaw = to.yaw;
     m.speed = 0;
     pv.reset();
-    if (region === GHATS || lastReach.startsWith('ghats/')) {
+    if (region === GHATS || region === HILL_ROAD || lastReach.startsWith('ghats/') || lastReach.startsWith('hill-road/')) {
       exp.follow.snap(m, { x: m.x + Math.sin(to.yaw), z: m.z + Math.cos(to.yaw) }, place.h);
     }
     exp.follow.yaw = to.yaw + Math.PI;
-    if (region === GHATS) exp.follow.pitch = to.reach === 'lamp-banks' ? 0.12 : 0.24;
+    if (region === GHATS) exp.follow.pitch = to.reach === 'ferry-steps' ? 0.24 : 0.12;
+    if (region === HILL_ROAD) exp.follow.pitch = 0.07;
     dying = -1;
+    gateDenied = null;
     buildFoes();
     glowFor(to.reach);
     const key = region.id + '/' + to.reach;
@@ -275,7 +292,7 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
     const ex = Object.values(region.reaches).flatMap(r => r.exits).find(e => e.boss);
     placeIn(ex ? ex.to : wake());
     if (region === GHATS && progress.get().burned.includes('river') && !progress.get().burned.includes('hours')) {
-      panel.say('Board the ferry to continue to the Sister of Hours.', 5);
+      panel.say('Board the ferry for the Hill Road.', 5);
     }
   } else placeIn({ ...respawn(region, v), region: region.id });
   moods.apply(region.mood ?? 'night');
@@ -337,15 +354,22 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
     for (const e of enc.ev) {
       if (e.k === 'foeHit') {
         const p = new THREE.Vector3(e.foe.x, (groundAt(here(), e.foe.x, e.foe.z) ?? 0) + 1.1, e.foe.z);
-        fx.sparks.emit(p, up, e.dead ? 30 : 12, 3.4, 1.2, 1.4, t);
+        const guarded = e.foe instanceof TollTaker && e.foe.lastBlocked;
+        const broken = guarded && (e.foe as TollTaker).shield === 0;
+        fx.sparks.emit(p, up, broken || e.dead ? 30 : 12, 3.4, 1.2, 1.4, t);
         exp.follow.hit(e.power, new THREE.Vector3(Math.sin(m.yaw), 0, Math.cos(m.yaw)));
-        sound.play(e.power > 1.7 ? 'fleshH' : 'flesh', { x: e.foe.x, z: e.foe.z, gain: 0.7 });
+        sound.play(guarded ? (broken ? 'parry' : 'block') : e.power > 1.7 ? 'fleshH' : 'flesh', { x: e.foe.x, z: e.foe.z, gain: 0.7 });
       } else if (e.k === 'trip') {
         exp.follow.trauma = Math.max(exp.follow.trauma, 0.4); sound.play('hurt', { gain: 0.5 });
       } else if (e.k === 'foeDead') {
         if (e.foe instanceof Boatwright) {
           progress.change(p => { p.flags[BOATWRIGHT] = true; });
-          panel.say('The ferry is free.', 3);
+          panel.say('The road to the Toll Quay is open.', 3);
+        } else if (e.foe instanceof TollTaker) {
+          const guard = foes.sp.list.find(spawn => spawn.foe === e.foe);
+          if (guard) progress.change(p => { p.flags[guard.id] = true; });
+          const p = progress.get();
+          if (TOLL_TAKERS.every(id => p.flags[id])) panel.say('The ferry is free.', 3);
         }
         sound.play('doom', { gain: 0.25 });
       } else if (e.k === 'zone' && e.foe instanceof LampWisp) {
@@ -357,6 +381,15 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
         fx.bursts.add('fire', p, 1.38, 0.35, t);
         fx.sparks.emit(p, new THREE.Vector3(0, 1, 0), 25, 3, 1, 0.65, t);
         sound.play('waterDive', { x: p.x, z: p.z, gain: 0.28 });
+      } else if ((e.k === 'zone' || e.k === 'zoneHit') && e.z.mode === ASH_WAKE) {
+        const y = groundAt(here(), e.z.x, e.z.z) ?? 0;
+        const p = new THREE.Vector3(e.z.x, y + 0.10, e.z.z);
+        if (e.k === 'zone') fx.bursts.add('ring', p, e.z.r, e.z.delay, t, 0, 0.88, 0.58, 0.31);
+        else {
+          fx.puffs.emit(p, 19, 2.4, 1.1, t);
+          fx.bursts.add('ground', p, 2.4, 0.42, t, 0, 1.0, 0.66, 0.36);
+          sound.play('doom', { x: p.x, z: p.z, gain: 0.45 });
+        }
       } else if (e.k === 'hurt') {
         pv.flash.value.set(1, 0.1, 0.04, 0.7);
         exp.follow.trauma = Math.max(exp.follow.trauma, e.down ? 0.9 : 0.6);
@@ -382,8 +415,12 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
         transit.switched = true;
         if (transit.boss) {
           const destination = gateDestination(transit.boss, progress.get().burned);
-          if (destination === 'ghats') {
-            placeIn({ ...GHATS.start, region: GHATS.id });
+          if (destination === 'ghats' || destination === 'hill-road') {
+            const next = REGIONS[destination];
+            if (next === HILL_ROAD && progress.get().at.region === GHATS.id) {
+              progress.change(p => { p.at = { region: HILL_ROAD.id, shrine: '' }; });
+            }
+            placeIn({ ...next.start, region: next.id });
           } else {
             const boss = BOSSES.find(b => b.id === destination)!;
             saves.write();
@@ -455,15 +492,20 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
       const w = wake(); progress.change(p => die(p, region.id, m.x, m.z)); go(w, NOTES.fall);
     } else if (st.exit && dying < 0) {
       const p = progress.get();
-      const unguarded = p.flags[BOATWRIGHT] || p.burned.includes('river') || Q.has('nofoes');
-      if (st.exit.boss === 'river' && !unguarded) {
-        if (!gateDenied) panel.say('Defeat the Boatwright to free the ferry.');
-        gateDenied = true;
+      const riverCleared = p.burned.includes('river') || Q.has('nofoes');
+      let denied: string | null = null;
+      if (st.exit.id === 'to-toll-quay' && !riverCleared && !p.flags[BOATWRIGHT]) {
+        denied = 'Defeat the Boatwright to reach the Toll Quay.';
+      } else if (st.exit.boss === 'river' && !riverCleared && !TOLL_TAKERS.every(id => p.flags[id])) {
+        denied = 'Defeat both Toll-takers to free the ferry.';
       } else if (st.exit.boss && gateDestination(st.exit.boss, p.burned) === null) {
-        if (!gateDenied) panel.say('The pyres are lit. Replay cleared bosses from the title screen.');
-        gateDenied = true;
+        denied = 'The pyres are lit. Replay cleared bosses from the title screen.';
+      }
+      if (denied) {
+        if (gateDenied !== st.exit.id) panel.say(denied);
+        gateDenied = st.exit.id;
       } else go(st.exit.to, null, st.exit.boss);
-    } else gateDenied = false;
+    } else gateDenied = null;
     // the Kauri that lay where the hero fell
     const d = progress.get().dropped;
     if (!transit && dying < 0 && d && d.region === region.id && Math.hypot(d.x - m.x, d.z - m.z) < 2) { let n = 0; progress.change(p => { n = recoverKauri(p, region.id, m.x, m.z); }); if (n) panel.say(NOTES.kauriBack(n), 3); }

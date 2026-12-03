@@ -15,10 +15,7 @@ export function recordCampaignVictory(p: Progress, boss: BossId): boolean {
   if (p.burned.includes(boss)) return false;
   p.burned.push(boss);
   if (boss === 'king') p.at = { region: 'ghats', shrine: '' };
-  if (boss === 'river') {
-    p.at = { region: 'ghats', shrine: 'ghats-lantern-shrine' };
-    if (!p.shrines.includes(p.at.shrine)) p.shrines.push(p.at.shrine);
-  }
+  if (boss === 'river') p.at = { region: 'hill-road', shrine: '' };
   if (boss === 'hours') {
     p.flags['campaign:complete'] = true;
     p.at = { region: 'hub', shrine: '' };

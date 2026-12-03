@@ -5,16 +5,18 @@ import { attachSaves } from '../game/save.ts';
 
 const destination: Record<BossId, { label: string; search: string }> = {
   king: { label: 'Descend to the Ghats', search: '?region=ghats&arrive=steps' },
-  river: { label: 'Return to the Ghats', search: '?region=ghats&arrive=court' },
+  river: { label: 'Cross to the Hill Road', search: '?region=hill-road' },
   hours: { label: 'Return to the Last Pyre', search: '?region=hub' },
 };
 
+const retreatNames: Record<string, string> = { ashfields: 'Return to the Ashfields', ghats: 'Return to the Ghats', 'hill-road': 'Return to the Sick-houses' };
+
 export function campaignBattle(query: URLSearchParams, boss: BossId) {
   const from = query.get('from');
-  if (query.has('replay') || (from !== 'ashfields' && from !== 'ghats')) return null;
+  if (query.has('replay') || !from || !Object.hasOwn(retreatNames, from)) return null;
   const saves = attachSaves();
   return {
-    retreatLabel: from === 'ghats' ? 'Return to the Ghats' : 'Return to the Ashfields',
+    retreatLabel: retreatNames[from],
     retreat() { saves.write(); location.search = `?region=${from}&arrive=court`; },
     won() { progress.change(p => { recordCampaignVictory(p, boss); }); },
     onwardLabel: destination[boss].label,

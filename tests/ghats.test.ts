@@ -3,6 +3,10 @@ import { D } from '../src/combat/difficulty.ts';
 import { Encounter } from '../src/combat/encounter.ts';
 import { Drowned, RISE_TIME } from '../src/foes/ghats/drowned.ts';
 import { Boatwright, LampWisp, WISP_CAST } from '../src/foes/ghats/riverFoes.ts';
+import { TollTaker } from '../src/foes/ghats/tollTaker.ts';
+import { ASH_WAKE, Sleeper } from '../src/foes/hill/sleeper.ts';
+import { HILL_ROAD } from '../src/world/regions/hillRoad.ts';
+import type { Reach } from '../src/world/reach.ts';
 import { Motor } from '../src/player/motor.ts';
 import { KHANDA } from '../src/weapons/khanda.ts';
 import { gateDestination } from '../src/world/ferryPassage.ts';
@@ -19,9 +23,11 @@ describe('the river road', () => {
     expect(gateDestination('king', [])).toBe('king');
     expect(gateDestination('king', ['king'])).toBe('ghats');
     expect(gateDestination('river', ['king'])).toBe('river');
-    expect(gateDestination('king', ['king', 'river'])).toBe('hours');
-    expect(gateDestination('river', ['king', 'river'])).toBe('hours');
-    expect(gateDestination('river', ['king', 'river', 'hours'])).toBeNull();
+    expect(gateDestination('king', ['king', 'river'])).toBe('ghats');
+    expect(gateDestination('river', ['king', 'river'])).toBe('hill-road');
+    expect(gateDestination('river', ['king', 'river', 'hours'])).toBe('hill-road');
+    expect(gateDestination('hours', ['king', 'river'])).toBe('hours');
+    expect(gateDestination('hours', ['king', 'river', 'hours'])).toBeNull();
   });
 
   it('can walk from the upper steps to the ferry and back up every riser', () => {
@@ -38,9 +44,11 @@ describe('the river road', () => {
     expect(passage.boss).toBeUndefined();
     const banks = GHATS.reaches[passage.to.reach];
     expect(groundAt(banks, passage.to.x, passage.to.z)).not.toBeNull();
-    const ferry = banks.exits.find(exit => exit.boss === 'river')!;
-    expect(groundAt(banks, (ferry.x0 + ferry.x1) / 2, (ferry.z0 + ferry.z1) / 2)).not.toBeNull();
-    expect(exitAt(banks, ferry.to.x, ferry.to.z, () => false)).toBeNull();
+    const quayPassage = banks.exits.find(exit => exit.to.reach === 'toll-quay')!;
+    const quay = GHATS.reaches['toll-quay'];
+    const ferry = quay.exits.find(exit => exit.boss === 'river')!;
+    expect(groundAt(quay, (ferry.x0 + ferry.x1) / 2, (ferry.z0 + ferry.z1) / 2)).not.toBeNull();
+    expect(exitAt(quay, ferry.to.x, ferry.to.z, () => false)).toBeNull();
 
     // The stairs, shallows, landing and ferry deck connect without a jump.
     let bankPoint = { x: 2, z: 4, h: groundAt(banks, 2, 4)! };
@@ -49,7 +57,7 @@ describe('the river road', () => {
       expect(bankPoint.z).toBeCloseTo(z);
       expect(bankPoint.h).toBeCloseTo(groundAt(banks, 2, z)!);
     }
-    expect(exitAt(banks, bankPoint.x, bankPoint.z, () => false)).toBe(ferry);
+    expect(exitAt(banks, bankPoint.x, bankPoint.z, () => false)).toBe(quayPassage);
     for (let z = -17; z <= 39; z += 0.25) step(z);
     expect(exitAt(reach, point.x, point.z, () => false)?.to.region).toBe('ashfields');
   });
@@ -132,5 +140,57 @@ describe('the Lantern Walk encounters', () => {
       for (const e of encounter.ev) if (e.k === 'cue') cues.add(e.strike.kind);
     }
     expect(cues).toEqual(new Set(['white', 'red']));
+  });
+});
+
+describe('the far-bank campaign', () => {
+  it('has connected walking paths across the Toll Quay, landing steps and Sick-houses', () => {
+    function downstream(reach: Reach, x: number, start: number, end: number) {
+      let point = { x, z: start, h: groundAt(reach, x, start)! };
+      for (let z = start - 0.25; z >= end; z -= 0.25) {
+        const next = walk(reach, point, pushOut(reach.blockers, x, z), false);
+        expect(next.fell).toBe(false);
+        point = next;
+        expect(point.z).toBeCloseTo(z);
+      }
+      return exitAt(reach, point.x, point.z, () => false);
+    }
+    expect(downstream(GHATS.reaches['toll-quay'], 2, 4, -41)?.boss).toBe('river');
+    expect(downstream(HILL_ROAD.reaches['shore-steps'], 0, 5.5, -27)?.to.reach).toBe('sick-houses');
+    expect(downstream(HILL_ROAD.reaches['sick-houses'], 0, 6, -40)?.boss).toBe('hours');
+  });
+
+  it('absorbs the breaking hit and only then exposes the Toll-taker', () => {
+    const foe = new TollTaker(0, 0);
+    const life = foe.life;
+    for (const left of [2, 1, 0]) {
+      expect(foe.struck(80, 1)).toBe(false);
+      expect(foe.shield).toBe(left);
+      expect(foe.life).toBe(life);
+    }
+    expect(foe.struck(80, 1)).toBe(true);
+    const heavy = new TollTaker(0, 0);
+    expect(heavy.struck(80, 2)).toBe(false);
+    expect(heavy.shield).toBe(0);
+    const parried = new TollTaker(0, 0);
+    parried.parried();
+    expect(parried.shield).toBe(0);
+    expect(parried.life).toBe(life);
+  });
+
+  it('wakes the Sleeper from its cot and telegraphs its first ash burst', () => {
+    const hero = new Motor(KHANDA);
+    hero.revive(0, 0, 0);
+    const sleeper = new Sleeper(0, 2);
+    expect(sleeper.hittable).toBe(false);
+    const enc = new Encounter(hero, [sleeper]);
+    let cast = false;
+    for (let i = 0; i < 130; i++) {
+      enc.step(dt, 0, 0, []);
+      if (enc.ev.some(e => e.k === 'zone' && e.z.mode === ASH_WAKE)) cast = true;
+    }
+    expect(sleeper.hittable).toBe(true);
+    expect(cast).toBe(true);
+    expect(enc.hp).toBeLessThan(D.hp);
   });
 });

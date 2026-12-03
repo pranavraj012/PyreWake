@@ -2,7 +2,7 @@ import { BOSSES } from '../bosses/index.ts';
 import { campaignSaves, unlockedReplays } from '../game/campaign.ts';
 import { attachSaves, type SaveFile } from '../game/save.ts';
 
-const areas: Record<string, string> = { ashfields: 'The Ashfields', ghats: 'The Ghats', hub: 'The Last Pyre' };
+const areas: Record<string, string> = { ashfields: 'The Ashfields', ghats: 'The Ghats', 'hill-road': 'The Hill Road', hub: 'The Last Pyre' };
 const sectionNames = ['continue', 'new', 'replay'] as const;
 type Section = typeof sectionNames[number];
 type Choice = { title: string; detail?: string; choose(): void };
