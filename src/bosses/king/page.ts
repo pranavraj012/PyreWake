@@ -194,6 +194,7 @@ function wireKing(k: WireKit<KingParts>): Wired {
   let omenK = 0;
   let dawnK = 0;
   let turned = false;
+  let arrivalLit = false;
   const M0 = new THREE.Color(0xa9c2ea);
   const M1 = new THREE.Color(0xff9a72);
   const F0 = FOG.uFogCol.value.clone();
@@ -258,7 +259,7 @@ function wireKing(k: WireKit<KingParts>): Wired {
       return intro.t;
     },
     start: () => intro.start(),
-    stop: () => {},
+    stop: () => intro.stop(),
     rest: () => {
       intro.kneel();
       king.settle();
@@ -330,7 +331,7 @@ function wireKing(k: WireKit<KingParts>): Wired {
       if (lessons.active) ev = lessons.gate(ev as { a: string; up: boolean }[]) as typeof ev;
       // a reward press (only while its chance lasts) starts the hero's scene; a staged moment has the hero, not the player
       qte.step(dt);
-      if (qte.on && ev.some(e => e.a === 'attack' && !e.up) && king.sim.takeReward()) qte.hide();
+      if (qte.on && ev.some(e => e.a === 'attack' && !e.up) && king.sim.takeReward()) qte.accept();
       if (moment.active) {
         mx = 0;
         mz = 0;
@@ -355,7 +356,7 @@ function wireKing(k: WireKit<KingParts>): Wired {
         if (want !== staged) {
           staged = want;
           if (want) {
-            qte.hide();
+            if (qte.on) qte.hide();
             moment.start(kSpecs[want]);
           } else {
             moment.stop();
@@ -382,6 +383,11 @@ function wireKing(k: WireKit<KingParts>): Wired {
       turn.step(dt, t);
       ending.step(dt, t);
       if (!story.active) dir.mono = Math.max(turn.mono, lessons.mono);
+      if (intro.active) {
+        court.flames(intro.flame); post.exposure.value = 1.75 * intro.dim; dir.mono = intro.mono; arrivalLit = true;
+      } else if (arrivalLit) {
+        arrivalLit = false; court.flames(1); post.exposure.value = 1.75;
+      }
       if (turn.active) {
         omen(turn.omen);
         dawn(turn.dawn);
@@ -424,6 +430,8 @@ function wireKing(k: WireKit<KingParts>): Wired {
     blocker: () => ({ x: king.sim.x, z: king.sim.z, r: king.sim.y > 0.6 || king.sim.hanging ? -9 : 0.8 }),
     clock: () => king.sim.stage,
     reset() {
+      intro.stop(); arrivalLit = false; king.scenePose = null;
+      court.flames(1); post.exposure.value = 1.75;
       staged = null;
       kOffer.reset();
       king.sim.clearMoments();
@@ -524,7 +532,7 @@ export const kingSpec: FightPageSpec<KingParts> = {
   score: { r1: 'spar', r2: 'r2' },
   beaten: 1,
   shots: SHOTS,
-  direct: c => !!(c.SHOT || c.BENCH || c.Q.has('nointro') || c.Q.has('turn') || c.Q.has('round2')),
+  direct: c => !!(c.SHOT || c.BENCH || c.Q.has('nointro') || c.Q.has('turn') || c.Q.has('round2') || c.Q.has('moment')),
   build: buildKing,
   wire: wireKing,
 };

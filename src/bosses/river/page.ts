@@ -123,14 +123,14 @@ function wireRiver(k: WireKit<RiverParts>): Wired {
       if (ending.active) { ending.press(ev, t); if (ending.waiting) ev = []; }
       // a reward press (only while its chance lasts) starts the hero's scene; a staged moment has the hero, not the player
       qte.step(dt);
-      if (qte.on && ev.some(e => e.a === 'attack' && !e.up)) { const rr = sim.takeReward(); if (rr) qte.hide(); }
+      if (qte.on && ev.some(e => e.a === 'attack' && !e.up)) { const rr = sim.takeReward(); if (rr) qte.accept(); }
       if (moment.active) { mx = mz = 0; } // the fight drops his presses while a moment is on, and keeps the releases
       return { ev, mx, mz };
     },
     after(sd: number, dt: number, t: number) {
       // a reward scene: the hero's clip runs on the scene's clock, and its beats (the shatter, the snap) fire on the frame they land
       if (sim.rite) { if (rewardRun.kind !== sim.rite) { beginReward(riverClip(sim.rite), m); rewardRun.begin(sim.rite); } syncReward(m, sim.stage); if (sim.rite === 'lantern') lanternBeats(sim, m, rKit, rewardRun, sim.stage, t); else chainBeats(sim, m, rKit, rewardRun, sim.stage, t); } else if (rewardRun.kind) rewardRun.end(m);
-      { const want = sim.staging; if (want !== staged) { staged = want; dragK = 0; if (want) { qte.hide(); moment.start(want === 'drag' ? dSpec : rSpecs[want]); } else moment.stop(); } }
+      { const want = sim.staging; if (want !== staged) { staged = want; dragK = 0; if (want) { if (qte.on) qte.hide(); moment.start(want === 'drag' ? dSpec : rSpecs[want]); } else moment.stop(); } }
       // the drag's beats, on the boss's clock: a groan as he is pulled under, the bite, and a slam as he is heaved onto the steps
       // under the water: a green wash over the view, and bubbles rising from him while he is held down
       paintWater(sim.held === 'drag' ? dragWater(sim.stage) : 0, sim.held === 'drag' ? dragUnder(sim.stage) : 0, t);

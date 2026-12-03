@@ -56,12 +56,47 @@ export class Moment {
 
 /** A quick-time press: a key and a line, while the chance lasts. */
 export class Prompt {
-  private el: HTMLElement; private bar: HTMLElement; private left = 0; private len = 1;
-  constructor(parent: HTMLElement) { this.el = document.createElement('div'); this.el.className = 'qte'; this.el.innerHTML = '<kbd></kbd><div class="gbar"><i></i></div><p></p>'; parent.appendChild(this.el); this.bar = this.el.querySelector('i')!; }
+  private el: HTMLElement; private bar: HTMLElement; private left = 0; private len = 1; private timed = true; private synced = false; private closing = 0;
+  constructor(parent: HTMLElement) {
+    this.el = document.createElement('div'); this.el.className = 'qte';
+    this.el.innerHTML = '<div class="qte-control"><small></small><kbd></kbd></div><div class="qte-copy"><p></p><div class="qte-window"><div class="gbar"><i></i></div><span class="qte-time" aria-hidden="true"></span></div></div>';
+    this.el.setAttribute('role', 'status'); this.el.setAttribute('aria-live', 'polite'); this.el.setAttribute('aria-atomic', 'true'); this.el.setAttribute('aria-hidden', 'true');
+    parent.appendChild(this.el); this.bar = this.el.querySelector('i')!;
+  }
   get on() { return this.left > 0; }
-  show(action: 'attack' | 'dodge' | 'jump', text: string, secs: number, dev: 'keys' | 'pad' | 'touch') { this.left = this.len = secs; this.el.dataset.a = action; this.el.querySelector('kbd')!.textContent = dev === 'touch' ? 'Tap' : label(action, dev === 'pad' ? 'pad' : 'keys'); this.el.querySelector('p')!.textContent = text; this.el.classList.add('on'); }
-  step(dt: number) { if (this.left <= 0) return; this.left -= dt; this.bar.style.width = `${Math.max(0, this.left / this.len) * 100}%`; if (this.left <= 0) this.hide(); }
-  hide() { this.left = 0; this.el.classList.remove('on'); }
+  show(action: 'attack' | 'dodge' | 'jump', text: string, secs: number, dev: 'keys' | 'pad' | 'touch'): this {
+    this.hide(); if (!(secs > 0)) return this;
+    this.left = this.len = secs; this.timed = Number.isFinite(secs) && secs < 3600;
+    this.el.dataset.a = action; this.el.dataset.device = dev; this.el.dataset.timed = String(this.timed); this.el.dataset.state = 'waiting';
+    const control = dev === 'touch' ? action[0].toUpperCase() + action.slice(1) : label(action, dev === 'pad' ? 'pad' : 'keys');
+    const mouse = dev === 'keys' && /^(Left|Right|Middle) click$/.test(control), key = this.el.querySelector('kbd')!;
+    this.el.dataset.mouse = String(mouse); key.textContent = control;
+    if (mouse) {
+      const button = control.startsWith('Right') ? '<path class="qte-mouse-button" d="M12 4h1a5 5 0 0 1 5 5v2h-6z"/>' : control.startsWith('Middle') ? '<rect class="qte-mouse-button" x="10.5" y="6" width="3" height="5" rx="1.5"/>' : '<path class="qte-mouse-button" d="M12 4h-1a5 5 0 0 0-5 5v2h6z"/>';
+      key.innerHTML = `<svg viewBox="0 0 24 28" aria-hidden="true"><rect x="5" y="3" width="14" height="22" rx="7"/><path d="M12 3v10M5 12h14"/>${button}</svg>`;
+    }
+    this.el.querySelector('small')!.textContent = dev === 'touch' ? 'Tap' : mouse ? 'Click' : 'Press';
+    this.el.querySelector('p')!.textContent = text; this.el.setAttribute('aria-label', `${dev === 'touch' ? 'Tap' : 'Press'} ${control}: ${text}`); this.el.setAttribute('aria-hidden', 'false');
+    this.paint(); this.el.classList.add('on'); return this;
+  }
+  /** An offer's simulation is authoritative; hit-stop and slow motion must not eat its displayed window. */
+  sync(secs: number) { if (!this.on) return; if (!(secs > 0)) { this.expire(); return; } this.left = secs; this.synced = true; this.paint(); }
+  private paint() {
+    const ratio = this.timed ? Math.max(0, Math.min(1, this.left / this.len)) : 1;
+    this.bar.style.transform = `scaleX(${ratio})`; this.el.dataset.urgent = String(this.timed && this.left <= Math.min(1, this.len * 0.25));
+    this.el.querySelector('.qte-time')!.textContent = this.timed ? `${Math.max(0, this.left).toFixed(1)} s` : '';
+  }
+  step(dt: number) {
+    dt = Number.isFinite(dt) ? Math.max(0, dt) : 0;
+    if (this.closing > 0 && (this.closing -= dt) <= 0) this.el.classList.remove('accepted');
+    if (!this.on) return;
+    if (this.synced) this.synced = false; else if (this.timed) this.left = Math.max(0, this.left - dt);
+    this.paint(); if (this.left <= 0) this.expire();
+  }
+  /** Only the caller that successfully takes the reward may acknowledge the press. */
+  accept() { if (!this.on) return false; this.left = 0; this.synced = false; this.closing = 0.22; this.el.dataset.state = 'accepted'; this.el.classList.remove('on'); this.el.classList.add('accepted'); this.el.setAttribute('aria-hidden', 'true'); return true; }
+  expire() { if (!this.on && this.el.dataset.state !== 'waiting') return; this.left = 0; this.synced = false; this.el.dataset.state = 'expired'; this.el.classList.remove('on'); this.el.setAttribute('aria-hidden', 'true'); }
+  hide() { this.left = 0; this.synced = false; this.closing = 0; this.el.dataset.state = 'hidden'; this.el.classList.remove('on', 'accepted'); this.el.setAttribute('aria-hidden', 'true'); }
 }
 
 /** The shot for a reward on offer: a low camera (about half a metre off the floor) behind and beside the hero, looking at the boss over his shoulder.
@@ -84,15 +119,16 @@ export function offerSpec(hero: { x: number; z: number }, boss: () => { x: numbe
 /** A reward on offer, staged by a boss page: the slow shot starts when the chance opens, the press is shown once it has settled, and a miss eases the camera back.
  * `staged` means a moment the boss has started instead (the press was taken): the offer hands the moment over and stays out of it. */
 export class Offer {
-  private on = false; private age = 0; private shown = '';
-  private moment: Moment; private spec: MomentSpec; private show: (reward: string, secs: number) => void; private settleAt: number;
-  constructor(moment: Moment, spec: MomentSpec, show: (reward: string, secs: number) => void, settleAt = 0.9) { this.moment = moment; this.spec = spec; this.show = show; this.settleAt = settleAt; }
-  /** Forgets any offer on the table (a fresh attempt). */ reset() { this.on = false; this.age = 0; this.shown = ''; }
+  private on = false; private age = 0; private shown = ''; private reward = ''; private prompt: Prompt | null = null;
+  private moment: Moment; private spec: MomentSpec; private show: (reward: string, secs: number) => unknown; private settleAt: number;
+  constructor(moment: Moment, spec: MomentSpec, show: (reward: string, secs: number) => unknown, settleAt = 0.9) { this.moment = moment; this.spec = spec; this.show = show; this.settleAt = settleAt; }
+  /** Forgets any offer on the table (a fresh attempt). */ reset() { this.prompt?.hide(); this.prompt = null; this.on = false; this.age = 0; this.shown = ''; this.reward = ''; }
   get active() { return this.on; }
   step(dt: number, reward: string | null, left: number, staged: boolean) {
-    if (staged || !reward) { if (this.on) { this.on = false; this.shown = ''; if (!staged) this.moment.stop(); } return; }
-    if (!this.on) { this.on = true; this.age = 0; this.shown = ''; this.moment.start(this.spec); }
-    this.age += dt;
-    if (this.age >= this.settleAt && this.shown !== reward) { this.shown = reward; this.show(reward, left / OFFER_SLOW); }
+    if (staged || !reward || !(left > 0)) { if (this.on) { if (this.prompt?.on) this.prompt.expire(); this.prompt = null; this.on = false; this.shown = ''; this.reward = ''; if (!staged) this.moment.stop(); } return; }
+    if (!this.on || this.reward !== reward) { this.prompt?.hide(); this.prompt = null; this.on = true; this.reward = reward; this.age = 0; this.shown = ''; this.moment.start(this.spec); }
+    this.age += Math.max(0, dt);
+    if (this.age >= this.settleAt && this.shown !== reward) { this.shown = reward; const shown = this.show(reward, left / OFFER_SLOW); this.prompt = shown instanceof Prompt ? shown : null; }
+    this.prompt?.sync(left / OFFER_SLOW);
   }
 }

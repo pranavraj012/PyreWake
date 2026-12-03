@@ -14,6 +14,8 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), sst = (a: number,
 
 
 export class KingView {
+  /** Authored stillness and neck movement while a scene owns the body. */
+  scenePose: { breath: number; headTilt: number } | null = null;
   group = new THREE.Group(); form: 1 | 2; rig: Rig; body: Body; wounds = { w: { value: Array.from({ length: 5 }, () => new THREE.Vector4()) }, n: { value: Array.from({ length: 5 }, () => new THREE.Vector3(0, 1, 0)) } }; private wi = 0; ember = { value: 0.8 }; shadow: THREE.Object3D | null = null; private echo: THREE.Quaternion[][] = []; private ei = 0; private visible = true; footing = new Footing(); gait2 = new Gait([0, 0.5]); gait4 = new Gait([0, 0.5, 0.52, 0.02]); chains: Chains; mesh: THREE.SkinnedMesh; cleaver: THREE.Mesh; rope: THREE.Mesh;
   sim: King; pose: Pose = new Float32Array(N); private src = new Float32Array(N); private inert = new Inertial(); private last = ''; private gaitMode = ''; private crawlK = 0; hangK = 0; private head = { w: 0, p: 0, r: 0, tr: 0, next: 0 }; private vel = V(); private handW = [V(), V()]; private rootM = new THREE.Matrix4(); shake = 0;
   private fx: Fx; flash = { value: new THREE.Vector4(1, 0.4, 0.1, 0) }; flashAt = { value: new THREE.Vector4(0, 0, 0, 1) };
@@ -72,9 +74,9 @@ export class KingView {
     if (m !== this.last) { this.inert.start(this.src, null, m in K ? K[m].blend ?? 0.3 : hanging || this.last.startsWith('hang') ? 0.5 : this.form === 2 ? 0.28 : 0.45); this.last = m; }
     p.set(this.src); this.inert.apply(p, dt);
     // --- living details: shallow breath, snapping head, tremor
-    const br = Math.sin(t * 1.1); p[IX.sp] += br * 1.8; p[IX.hy] += br * 0.012;
-    if (t > this.head.next) { this.head.tr = (Math.random() - 0.5) * (Math.random() < 0.35 ? 62 : 16); this.head.next = t + 0.5 + Math.random() * 2.2; }
-    this.head.r += (this.head.tr - this.head.r) * (1 - Math.exp(-dt * 30)); if (!hanging && this.form === 1) p[IX.nr] += this.head.r;
+    const br = Math.sin(t * 1.1) * (this.scenePose?.breath ?? 1); p[IX.sp] += br * 1.8; p[IX.hy] += br * 0.012;
+    if (!this.scenePose && t > this.head.next) { this.head.tr = (Math.random() - 0.5) * (Math.random() < 0.35 ? 62 : 16); this.head.next = t + 0.5 + Math.random() * 2.2; }
+    this.head.r += (this.head.tr - this.head.r) * (1 - Math.exp(-dt * 30)); if (!hanging && this.form === 1) p[IX.nr] += this.scenePose?.headTilt ?? this.head.r;
     // head never leaves the player
     let hw = Math.atan2(dx, dz) - S0.yaw; hw -= Math.round(hw / 6.2832) * 6.2832; this.head.w += (Math.max(-70, Math.min(70, hw * 57.3)) - this.head.w) * Math.min(1, dt * 7); if (!(m in K) && !hanging) p[IX.nw] += this.head.w - p[IX.hw] - p[IX.sw];
     if (m === 'stalk' || m === 'strafe') { const ph = this.gait2.phase * 6.283; p[IX.hy] += Math.cos(ph * 2) * 0.05 - 0.1 * S0.burst; p[IX.hr] += Math.sin(ph) * 7; p[IX.sw] += Math.cos(ph) * 12; p[IX.sp] += 10 * S0.burst; p[IX.la] += -Math.cos(ph) * 24; p[IX.ra] += Math.cos(ph) * 10; }

@@ -136,7 +136,7 @@ function wireHours(k: WireKit<HoursParts>): Wired {
       offer.step(dt, sim.mode === 'sag' && sim.open > 0 ? 'climb' : null, sim.open, staged !== null);
       qte.step(dt);
       if (qte.on && ev.some(e => e.a === 'attack' && !e.up) && sim.climb()) {
-        qte.hide();
+        qte.accept();
         climbFrom.set(m.x, 0, m.z);
         staged = 'climb';
         moment.start(climb);

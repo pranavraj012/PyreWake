@@ -60,26 +60,32 @@ export const INTRO_LEN = 17.0 + WAKE * (SLOW - 1);
 /** Where the King kneels until it is woken. */
 export const KNEEL = 4.5;
 export class Intro {
+  dim = 1; flame = 1; mono = 0;
   t = INTRO_LEN; private c = new Cues(); private lens = new Lens(); private kit: SceneKit; private set = { z: 0 };
   constructor(kit: SceneKit) { this.kit = kit; }
   get active() { return this.t < INTRO_LEN; }
-  start() { const { f } = this.kit, k = f.boss, m = f.m; this.t = 0; this.c.clear(); this.lens.cut = 0; this.lens.trauma = 0; k.x = 0; k.z = -4; k.yaw = 0; k.y = 0; this.kneel(); this.kit.k1.settle(); m.revive(0, 15.3, Math.PI); this.kit.pv.reset(); this.set.z = 0; }
+  start() { const { f } = this.kit, k = f.boss, m = f.m; this.t = 0; this.c.clear(); this.lens.cut = 0; this.lens.trauma = 0; k.x = 0; k.z = -4; k.yaw = 0; k.y = 0; this.kneel(); this.kit.k1.scenePose = { breath: 0, headTilt: -16 }; this.kit.k1.settle(); m.revive(0, 15.3, Math.PI); this.kit.pv.reset(); this.set.z = 0; document.body.classList.add('cine'); }
+  stop() { this.t = INTRO_LEN; this.dim = this.flame = 1; this.mono = 0; this.kit.k1.scenePose = null; this.kit.hud.verse(''); document.body.classList.remove('cine'); }
   /** Also the title screen: it is already there, waiting. */
   kneel() { const k = this.kit.f.boss; if (k.form !== 1) return; if (k.mode !== 'fall') k.set('fall'); k.mt = k.prev = KNEEL; }
   skip() { if (this.active && this.t > 0.6) { this.end(); } }
-  private end() { this.t = INTRO_LEN; const { f, pv } = this.kit, k = f.boss; k.x = 0; k.z = -4; k.yaw = 0; if (k.mode === 'fall') k.set('idle'); this.kit.k1.settle(); if (Math.hypot(f.m.x, f.m.z - 5.2) > 0.6) { f.m.revive(0, 5.2, Math.PI); pv.reset(); } }
+  private end() { this.stop(); const { f, pv } = this.kit, k = f.boss; k.x = 0; k.z = -4; k.yaw = 0; if (k.mode === 'fall') k.set('idle'); this.kit.k1.settle(); if (Math.hypot(f.m.x, f.m.z - 5.2) > 0.6) { f.m.revive(0, 5.2, Math.PI); pv.reset(); } }
   /** Returns how far forward the hero wants to walk. */
   step(dt: number, time: number): number {
+    if (!this.active) return 0;
     const { f, fx, hud, pv } = this.kit, m = f.m, k = f.boss, c = this.c; this.t += dt; const real = this.t, t = at0(real); this.lens.trauma *= Math.exp(-dt * 2.6);
     if (t < 11.0) this.kneel();
-    c.at(real, 5.0, 'v0', () => hud.verse(KING_LINES.keepers)); c.at(real, 9.0, 'v0x', () => hud.verse(''));
-    c.at(real, 9.6, 'v1', () => hud.verse(KING_LINES.kneel)); c.at(real, 14.4, 'v1x', () => hud.verse(''));
-    c.at(t, 0.1, 'wind', () => sound.play('doom', { gain: 0.6 }));
+    this.kit.k1.scenePose = t < 11 ? { breath: 0.04, headTilt: -16 + 44 * E(8.7, 9.15, t) - 22 * E(10.3, 10.7, t) } : { breath: E(11, 13, t), headTilt: 6 * (1 - E(11, 12, t)) };
+    const dread = E(6.8, 9.5, t) * (1 - E(11.1, 13.1, t));
+    this.dim = 1 - dread * 0.22; this.flame = 1 - dread * 0.68; this.mono = dread * 0.35;
+    c.at(real, 6.0, 'v0', () => hud.verse(KING_LINES.keepers)); c.at(real, 10.8, 'v0x', () => hud.verse(''));
+    c.at(t, 0.1, 'wind', () => { sound.duck(0.22, 3); sound.play('windLow', { gain: 0.5, wet: 0.8 }); });
+    c.at(t, 2.2, 'rope', () => sound.play('creak', { gain: 0.65, wet: 0.9, x: 0, z: -4 }));
     c.at(t, 1.3, 'place', () => hud.say(KING_TITLES.court, 2.6, 'place'));
     c.at(t, 3.2, 'b0', () => sound.play('kBreath', { gain: 0.5, wet: 0.9, x: 0, z: -4, bus: 'voice' }));
     for (let i = 0; i < 3; i++) c.at(t, 4.5 + i * 0.75, 's' + i, () => sound.play('scrape', { x: m.x, z: m.z, gain: 0.5, rate: 0.8 }));
     c.at(t, 6.9, 'eye', () => { pv.ember = 1.9; sound.play('flare', { gain: 0.6 }); sound.play('heart', { gain: 0.8 }); });
-    c.at(t, 8.7, 'b1', () => sound.play('kBreath', { gain: 1.1, wet: 0.6, x: 0, z: -4, bus: 'voice', rate: 0.85 })); c.at(t, 9.9, 'tick', () => { sound.play('groan', { gain: 0.6, x: 0, z: -4 }); });
+    c.at(t, 8.7, 'b1', () => sound.play('kBreath', { gain: 0.85, wet: 0.7, x: 0, z: -4, bus: 'voice', rate: 0.7 })); c.at(t, 9.9, 'tick', () => { sound.play('groan', { gain: 0.45, x: 0, z: -4 }); });
     c.at(t, 10.5, 'hb', () => sound.play('heart', { gain: 0.9 }));
     // it gets up the wrong way
     c.at(t, 11.0, 'wake', () => { k.mt = k.prev = 4.55; });
@@ -95,10 +101,10 @@ export class Intro {
   }
   camera(cam: THREE.PerspectiveCamera, time: number, fov: number) {
     const t = at0(this.t), m = this.kit.f.m, L = this.lens;
-    if (t < 4.0) { const u = E(0, 4.4, t); L.aim(cam, 1, V(-5.5 + u * 3.2, 11.5 - u * 8.2, -19 + u * 6.5), V(0, 0.6 + u * 0.6, 1 + u * 2), 50 - u * 6, time); }
-    else if (t < 6.4) { const u = E(4, 6.4, t); L.aim(cam, 2, V(m.x - 1.3 + 0.2 * u, 0.24, m.z + 1.35 - u * 0.5), V(m.x - 0.15, 0.4, m.z + 0.1), 34, time, 0.02); }
+    if (t < 3.2) { const u = E(0, 3.2, t); L.aim(cam, 1, V(5.6 - u * 1.4, 0.36 + u * 0.2, 8.8 - u * 2.2), V(0, 1.1, -4), 43 - u * 3, time); }
+    else if (t < 6.4) { const u = E(3.2, 6.4, t); L.aim(cam, 2, V(m.x - 2.5 + 0.4 * u, 1.1, m.z + 2.5), V(0, 1.6, -4), 48 - u * 4, time); }
     else if (t < 8.4) { const u = E(6.4, 8.4, t); L.aim(cam, 3, V(m.x + 0.6 - 0.22 * u, 1.53, m.z - 1.6 + 0.1 * u), V(m.x, 1.56, m.z), 28, time); }
-    else if (t < 10.9) { const u = E(8.4, 10.9, t); L.aim(cam, 4, V(1.15 - u * 0.25, 1.25 + u * 0.15, -5.9 + u * 0.35), V(0.15, 1.3, 2), 44 - u * 5, time, -0.02); }
+    else if (t < 10.9) { const u = E(8.4, 10.9, t), h = this.kit.k1.mark('head', V()); L.aim(cam, 4, V(h.x + 1.3 - u * 0.25, h.y + 0.2, h.z + 3.2 - u * 0.4), h.clone().add(V(0, -0.12, 0)), 39 - u * 3, time, -0.018 * u); }
     else if (t < 14.3) { const u = E(10.9, 13.2, t), w = E(12.7, 13.1, t); L.aim(cam, 5, V(-1.3 + u * 0.5, 0.5 + u * 0.3, -0.2 + u * 0.5 - w * 0.7), V(0, 1.1 + u * 1.4, -4), 50 - w * 4, time, 0.05 * (1 - u)); }
     else { const u = E(14.3, 17.0, t); L.aim(cam, 6, V(m.x - 0.95 + 1.35 * u, 0.5 + 0.95 * u, m.z + 2.2 + 1.9 * u), V(m.x + 0.1, 1.5, m.z - 4), 50 + (fov - 50) * u, time); }
   }
@@ -114,10 +120,10 @@ export class Ending {
   get active() { return this.t >= 0; }
   start() { const m = this.kit.f.m; this.t = 0; this.over = false; this.clear = this.dawn = 0; this.c.clear(); this.lens.cut = 0; this.A.set(m.x, 0, m.z); const k = this.kit.f.boss; this.Y = Math.atan2(m.x - k.x, m.z - k.z); document.body.classList.add('cine'); }
   stop() { this.t = -1; this.clear = this.dawn = 0; this.over = false; this.kit.f.sceneMove = { x: 0, z: 0 }; document.body.classList.remove('cine'); }
-  skip() { if (this.active && this.t > 2.2 && this.t < END_LEN) { this.place(); this.c.off = true; this.t = END_LEN; } }
+  skip() { if (this.active && this.t > 2.2 && this.t < END_LEN) { this.place(); this.kit.hud.verse(''); this.c.off = true; this.t = END_LEN; } }
   private place() { this.c.at(99, 0, 'place', () => { const { f, pv, k2 } = this.kit, m = f.m, k = f.boss; k.x = 0; k.z = -11; k.yaw = 0; k2.settle(); m.revive(0, -7, 0); pv.reset(); }); }
   step(dt: number, time: number) {
-    if (!this.active) return; const { f, pv, fx, hud } = this.kit, m = f.m, c = this.c; this.t += dt; const real = this.t, t = at1(real); this.lens.trauma *= Math.exp(-dt * 2.4);
+    if (!this.active || this.over) return; const { f, pv, fx, hud } = this.kit, m = f.m, c = this.c; this.t = Math.min(END_LEN, this.t + dt); const real = this.t, t = at1(real); this.lens.trauma *= Math.exp(-dt * 2.4);
     c.at(real, 4.4, 'e0', () => hud.verse(KING_LINES.burns)); c.at(real, 6.5, 'e0x', () => hud.verse(''));
     c.at(real, 9.0, 'e1', () => hud.verse(KING_LINES.night)); c.at(real, 13.4, 'e1x', () => hud.verse(''));
     c.at(real, 14.2, 'e2', () => hud.verse(KING_LINES.lastKeepers)); c.at(real, 18.7, 'e2x', () => hud.verse(''));

@@ -359,7 +359,7 @@ export class DiggerStage {
     this.graves = new Graves(o.scene, o.earth);
     this.clods = new Clods(o.scene, o.earth);
     this.dirt = new Dirt(o.app);
-    this.offer = new Offer(this.moment, this.offerShot(), (_r, secs) => { if (o.prompts !== false) this.qte.show('attack', DIGGER_PRESS.ride, secs, this.dev()); });
+    this.offer = new Offer(this.moment, this.offerShot(), (_r, secs) => { if (o.prompts !== false) return this.qte.show('attack', DIGGER_PRESS.ride, secs, this.dev()); });
     this.crack = new THREE.Mesh(tagMat(new THREE.PlaneGeometry(1, 1, 8, 1).rotateX(-Math.PI / 2).translate(0, 0.015, 0.5), 59, 20), o.earth);
     this.crack.visible = false; o.scene.add(this.crack);
   }
@@ -384,7 +384,7 @@ export class DiggerStage {
   /** The step's presses: a press while the ride is offered takes the ride (and is not a swing); a press in the pit knocks earth off the lens. */
   press(ev: Press[]): Press[] {
     const d = this.o.d, hit = ev.some(e => e.a === 'attack' && !e.up);
-    if (hit && this.qte.on && !this.staged && d.mode === 'stuck' && d.ride()) { this.qte.hide(); return ev.filter(e => !(e.a === 'attack' && !e.up)); }
+    if (hit && this.qte.on && !this.staged && d.mode === 'stuck' && d.ride()) { this.qte.accept(); return ev.filter(e => !(e.a === 'attack' && !e.up)); }
     if (hit && this.staged === 'bury' && d.stage >= BURY.pit && d.stage < BURY.free) { this.dirt.shake(0.07); this.moment.kick(0.12); }
     return ev;
   }
@@ -454,7 +454,7 @@ export class DiggerStage {
   private begin(kind: 'bury' | 'ride') {
     const { m, d } = this.o;
     this.staged = kind; this.done.clear(); this.hitAt = -1; this.off.set(0, 0, 0); this.tumble = 0; this.lastStage = 0;
-    this.qte.hide(); this.dirt.clear();
+    if (this.qte.on) this.qte.hide(); this.dirt.clear();
     this.from.set(m.x, 0, m.z);
     if (kind === 'bury') this.moment.start(this.burySpec());
     else { this.landAt.copy(this.local([0, 0, 2.15])); this.moment.start(this.rideSpec()); }
