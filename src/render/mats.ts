@@ -61,4 +61,11 @@ export const MATS: MatDef[] = [
   // --- the Ashfields
   m(49, 2, 1.3, [0.25, 0.238, 0.222], { keep: 0.2, rough: 0.92, bump: 2.0, edge: 0.6, grime: 1.15 }),              // dead banyan wood, bleached ash-grey
   m(50, 3, 1.7, [0.052, 0.06, 0.04], { keep: 0.3, rough: 0.7, roughTex: 0.5, bump: 1.4, edge: 0.55, grime: 1.0 }),  // banyan leaves, dark and dusted with ash
+  // --- the Gravedigger
+  m(51, 4, 6, [0.088, 0.072, 0.062], { keep: 0.1, rough: 0.7, roughTex: 0.5, bump: 0.45, edge: 0.6, grime: 1.1 }),          // his skin: dark, grey dust on every ridge
+  m(52, 5, 4.2, [0.2, 0.175, 0.14], { keep: 0.12, rough: 0.95, bump: 1.5, edge: 0.35, grime: 1.35 }),                       // the dhoti and the foot wraps: unbleached cotton gone brown with earth
+  m(53, 5, 2.6, [0.046, 0.043, 0.04], { keep: 0.2, rough: 0.97, bump: 2.2, edge: 0.45, grime: 0.8 }),                       // the kambal: coarse black-grey wool
+  m(54, 7, 2.6, [0.105, 0.083, 0.062], { keep: 0.25, rough: 0.98, bump: 1.6, edge: 0.5, grime: 1.25 }),                      // earth caked on his feet, cracked
+  m(55, 5, 6, [0.36, 0.17, 0.025], { keep: 0.1, rough: 0.85, bump: 0.8, edge: 0.25, grime: 0.8 }),                          // saffron thread
+  m(56, 2, 3.4, [0.15, 0.115, 0.07], { keep: 0.2, rough: 0.55, roughTex: 0.5, bump: 0.9, edge: 0.6, grime: 1.0 }),          // bamboo, polished by the hands
 ];

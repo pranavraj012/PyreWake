@@ -76,6 +76,10 @@ const JOBS: Record<string, () => Promise<Mesh>> = {
   ashShrine: async () => (await import('./models/world/ashfields.ts')).ashShrine(),
   ashGateClosed: async () => (await import('./models/world/ashfields.ts')).rootGateClosed(),
   ashGateOpen: async () => (await import('./models/world/ashfields.ts')).rootGateOpen(),
+  // the Gravedigger (region-1 elite): his body brings its own drawn LOD (about 8k triangles), the spade and the lantern are separate meshes
+  gravedigger: async () => (await import('./models/foes/gravedigger.ts')).gravedigger(),
+  gdSpade: async () => (await import('./models/foes/gravedigger.ts')).spade(),
+  gdLantern: async () => (await import('./models/foes/gravedigger.ts')).lantern(),
 };
 const CHAR = ['player', 'king', 'beneath', 'ferryman', 'ferryman2', 'sister', 'pall'];
 
