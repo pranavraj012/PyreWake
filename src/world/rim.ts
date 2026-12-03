@@ -101,7 +101,7 @@ function bankAt(f: RimField, x: number, z: number): number {
 }
 
 /** The land as meshes: a fine grid near the walk and a coarse one beyond, ash on the gentle slopes and earth on the cut faces. Indexed (a corner shared by
- *  triangles of the same material is one vertex; the shader takes the material from a triangle's last vertex) and cut into chunks (32 m fine, 96 m
+ *  triangles of the same material is one vertex; the shader takes the material from a triangle's last vertex) and cut into chunks (64 m fine, 192 m
  *  coarse) so the renderer culls what is out of view. */
 export function landMesh(f: RimField, fine = 1.25, coarse = 6): THREE.BufferGeometry[] {
   const H = (x: number, z: number) => landAt(f, x, z);
@@ -136,8 +136,8 @@ export function landMesh(f: RimField, fine = 1.25, coarse = 6): THREE.BufferGeom
     }
   };
   // the fine band: every fine cell whose centre lies within 24 m of the walk; the coarse land elsewhere (sunk a little under the fine)
-  for (let z = Z0; z < Z1; z += fine) for (let x = X0; x < X1; x += fine) { const d = distAt(f, x + fine / 2, z + fine / 2); if (d > 0 && d < 24) quad(x, z, fine, 0, 32); }
-  for (let z = Z0; z < Z1; z += coarse) for (let x = X0; x < X1; x += coarse) { const d = distAt(f, x + coarse / 2, z + coarse / 2); if (d > 20) quad(x, z, coarse, d < 28 ? 0.3 : 0, 96); }
+  for (let z = Z0; z < Z1; z += fine) for (let x = X0; x < X1; x += fine) { const d = distAt(f, x + fine / 2, z + fine / 2); if (d > 0 && d < 24) quad(x, z, fine, 0, 64); }
+  for (let z = Z0; z < Z1; z += coarse) for (let x = X0; x < X1; x += coarse) { const d = distAt(f, x + coarse / 2, z + coarse / 2); if (d > 20) quad(x, z, coarse, d < 28 ? 0.3 : 0, 192); }
   const out: THREE.BufferGeometry[] = [];
   for (const c of chunks.values()) {
     const g = new THREE.BufferGeometry();

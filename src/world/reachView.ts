@@ -143,7 +143,7 @@ export function buildReach(reach: Reach, tex: TexSet, tier: Tier, pieces: Map<st
   if (rim) {
     const f = rimField(reach), seed = [...reach.id].reduce((a, c) => a * 31 + c.charCodeAt(0), 7);
     rimDressing = rimProps(f, seed); // first: the ghats cut the bank the land is then made from
-    for (const g of landMesh(f, tier.name === 'phone' ? 2 : 1.25, tier.name === 'phone' ? 10 : 6)) mesh(g, ground).castShadow = false;
+    for (const g of landMesh(f, tier.name === 'phone' ? 2 : 1.25, tier.name === 'phone' ? 10 : 6)) { const o = mesh(g, ground); o.castShadow = false; o.name = 'land'; }
     const smoke = farSmoke(f, seed);
     if (smoke.length) group.add(makeSmoke(smoke.flatMap(p => [p, p.clone().add(new THREE.Vector3(1.5, 6, 0.8)), p.clone().add(new THREE.Vector3(3.5, 13, 1.5))])));
   }
@@ -202,8 +202,11 @@ export function buildReach(reach: Reach, tex: TexSet, tier: Tier, pieces: Map<st
   for (const [model, list] of by) {
     const g = pieces.get(model); if (!g) continue;
     const far = model.endsWith('Far');
-    scatters.push(new Scatter(group, model, g, pieces.get(model + '.lo'), matFor(model), list.map(o => ({ ...o })), {
-      hiDist: HI_DIST, cullDist: SMALL.has(model) ? SMALL_CULL : Infinity, depth: DEPTH.inst,
+    // on the phone the models are the lo already: the "full" copies are then the ones near the hero (the only ones that cast a shadow)
+    const phone = tier.name === 'phone', lo = pieces.get(model + '.lo') ?? (phone && !far ? g : undefined);
+    scatters.push(new Scatter(group, model, g, lo, matFor(model), list.map(o => ({ ...o })), {
+      hiDist: phone ? 22 : HI_DIST, hiK: phone ? 3 : 5, hiMin: phone ? 8 : 12, cullDist: SMALL.has(model) ? (phone ? SMALL_CULL / 2 : SMALL_CULL) : Infinity, depth: DEPTH.inst,
+      cullK: phone && !far ? 18 : undefined, cullMin: 45,
       cast: model !== 'ashStrip' && model !== 'ashBanyan' && !far && model !== 'ashBones',
     }));
   }

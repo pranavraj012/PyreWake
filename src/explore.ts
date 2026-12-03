@@ -52,7 +52,7 @@ const PIECES = ['ashPyre0', 'ashPyre1', 'ashPyre2', 'ashBanyan', 'ashArch0', 'as
   // the things to take
   'ashKauri', 'ashIron', 'ashBead'];
 /** Models drawn only in full (no lo copy for distance: single landmarks and the cloth). */
-const NO_LO = new Set(['ashBanyan', 'ashStrip', 'ashGateClosed', 'ashGateOpen', 'ashShrine']);
+const NO_LO = new Set(['ashGateClosed', 'ashGateOpen', 'ashShrine']);
 const PEOPLE: Record<string, Person> = { ammaji: AMMAJI, lohar: LOHAR };
 /** Seconds of the fade each way across a passage (or a fall). */
 const FADE = 0.3;
@@ -83,7 +83,7 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
 
   // the models: the set dressing, and the foes' bodies
   const pieces = new Map<string, THREE.BufferGeometry>();
-  if (wantsPieces) await Promise.all(PIECES.map(async n => { pieces.set(n, n.endsWith('Far') ? await loadGeo(n.slice(0, -3), '.lo') : await loadGeo(n)); if (!NO_LO.has(n) && !n.endsWith('Far')) pieces.set(n + '.lo', await loadGeo(n, '.lo')); }));
+  if (wantsPieces) await Promise.all(PIECES.map(async n => { pieces.set(n, n.endsWith('Far') ? await loadGeo(n.slice(0, -3), '.lo') : await loadGeo(n)); if (!NO_LO.has(n) && !n.endsWith('Far') && tier.name !== 'phone') pieces.set(n + '.lo', await loadGeo(n, '.lo')); }));
   const [gM, gMs, gH, gHs, gG, gGs] = await Promise.all([loadGeo('mourner', lod), loadGeo('mourner', '.xs'), loadGeo('hound', lod), loadGeo('hound', '.xs'), loadGeo('hanging', lod), loadGeo('hanging', '.xs')]);
   const mkAsh = (ash: number): MatFactory => (dis, flash, at) => surface(tex, tier, { ash, fx: { dis, flash, at } } as SurfOpt);
   // the same ash dusting as the foes' own stage: the hound's charred hide stays dark, the hanging ones a little dusted
