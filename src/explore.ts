@@ -31,8 +31,7 @@ import { INSCRIPTIONS, NOTES } from './world/regions/ashfieldsScript.ts';
 import type { Region, Reach } from './world/reach.ts';
 import { Mourner, Hound, HangingOne, Gravedigger } from './foes/ashfields/index.ts';
 import { GravediggerView } from './foes/ashfields/views.ts';
-import { DiggerStage } from './foes/ashfields/gravediggerStage.ts';
-import { Prompt } from './game/moment.ts';
+import { DiggerStage, lowPrompt } from './foes/ashfields/gravediggerStage.ts';
 import { HangingView, HoundView, MournerView, type FoeView, type MatFactory } from './foes/ashfields/views.ts';
 import { Talk } from './ui/talk.ts';
 import { Shop } from './ui/meta/shop.ts';
@@ -124,7 +123,7 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
   let lastReach = '';
 
   // the talk, the shops, the purse
-  const qte = new Prompt(app);
+  const qte = lowPrompt(app); // low in frame, never over his face (the cutscene standard)
   const talk = new Talk(app);
   const smith = new Smith(app), ash = new Shop(app, 'ash');
   new Kauri(app);
