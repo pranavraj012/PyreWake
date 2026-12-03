@@ -78,7 +78,7 @@ export class Clods {
     const geos = [soil(0.3), soil(1.7), soil(3.1)], gB = tagMat(new THREE.CylinderGeometry(0.25, 0.32, 3, 5).rotateZ(1.2), 20);
     for (let k = 0; k < n; k++) { const o = new THREE.Mesh(k % 6 === 5 ? gB : geos[k % 3], earth); o.visible = false; o.castShadow = k % 3 === 0; this.group.add(o); this.items.push({ o, v: V(), spin: V(), age: 9, life: 1, s: 0.1, shed: false }); }
     // the crumbs a flying clod sheds
-    const gC = tagMat(new THREE.TetrahedronGeometry(1, 0), 21, 120);
+    const gC = tagMat(new THREE.IcosahedronGeometry(1, 0), 21, 60); // rounder than a tetrahedron: its flat faces caught the lantern as bright triangles
     for (let k = 0; k < 60; k++) { const o = new THREE.Mesh(gC, earth); o.visible = false; this.group.add(o); this.bits.push({ o, v: V(), age: 9 }); }
     scene.add(this.group);
   }

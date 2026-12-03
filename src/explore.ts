@@ -421,7 +421,7 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
       }
       const em = foes.sp.enc.embers;
       embers.forEach((o, i) => { const e = em[i]; o.visible = !!e; if (e) o.position.set(e.x, 0.25 + Math.min(1.2, e.age * 1.5) * 0.5, e.z); });
-      lockMark.visible = !!lock && !stage?.staged;
+      lockMark.visible = !!lock && !stage?.staged && !qte.on; // no marker over a staged moment or its offer
       if (lock) lockMark.position.set(lock.x, 2.15 + Math.sin(t * 5) * 0.05, lock.z);
       sound.score?.setDanger(Math.min(1, foes.sp.fighting.reduce((k, f) => Math.max(k, 1 - Math.hypot(f.x - m.x, f.z - m.z) / 14), 0)));
     } else { embers.forEach(o => { o.visible = false; }); lockMark.visible = false; sound.score?.setDanger(0); }
