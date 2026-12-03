@@ -5,7 +5,7 @@ import type { Ctx } from '../../core/boot.ts';
 import { startLoop } from '../../core/loop.ts';
 import { loadGeo, loadTextures } from '../../render/assets.ts';
 import { DEPTH, FOG, SHARED, surface, type SurfOpt } from '../../render/surface.ts';
-import { Puffs, Sparks } from '../../render/fx.ts';
+import { DUST, Puffs, Sparks } from '../../render/fx.ts';
 import { Bursts, type Fx } from '../../render/impact.ts';
 import { skinnedShadow } from '../../render/shadowProxy.ts';
 import { Motor } from '../../player/motor.ts';
@@ -18,25 +18,23 @@ import { CLIPS, HangingView, HoundView, MournerView, tagMat, type FoeView, type 
 import type { FoeCtx } from '../foe.ts';
 
 /** A surface-shader material for a foe, owning its own dissolve and flash. */
-const mkFoe = (surf: (o: SurfOpt) => THREE.Material): MatFactory => (dis, flash, at) => surf({ ash: 0.25, fx: { dis, flash, at } });
+const mkFoe = (surf: (o: SurfOpt) => THREE.Material, ash = 0.25): MatFactory => (dis, flash, at) => surf({ ash, fx: { dis, flash, at } });
 
 export async function bootFoes(c: Ctx): Promise<void> {
-  const { Q, tier, renderer, scene, cam, moon, moonDir, post, status } = c;
-  // the moon stands behind and beside the camera, out of the frame (in the frame, its shaft glares over everything)
-  moonDir.set(-0.6, 0.55, 0.58).normalize(); moon.position.copy(moonDir).multiplyScalar(55); FOG.uMoonDir.value.copy(moonDir);
-  // a dark night over the ash, the ferry's fog colour; exposure as the boss pages have it
-  FOG.uFogCol.value.setRGB(0.008, 0.016, 0.026); FOG.uFogMoon.value.setRGB(0.05, 0.075, 0.1); post.exposure.value = 1.0;
+  const { Q, tier, renderer, scene, cam, moon, post, status } = c;
+  ashDusk(c);
   status('Loading the Ashfields');
   const tex = await loadTextures(tier, Math.min(8, renderer.capabilities.getMaxAnisotropy()));
   const surf = (o: SurfOpt) => surface(tex, tier, o);
-  const lod = tier.name === 'high' ? '.lo' : '.xs';
+  // the drawn body: the full bake on high, the phone LOD (about 6k triangles) elsewhere; the shadow always from the stand-in
+  const lod = tier.name === 'high' ? '' : '.lo';
   const [gM, gMs, gH, gHs, gG, gGs, gPl, gPlLo, gKh] = await Promise.all([
     loadGeo('mourner', lod), loadGeo('mourner', '.xs'), loadGeo('hound', lod), loadGeo('hound', '.xs'), loadGeo('hanging', lod), loadGeo('hanging', '.xs'),
     loadGeo('player'), loadGeo('player', '.xs'), loadGeo(KHANDA.geo),
   ]);
 
   // the ground: ash, one plane (the surface shader's triplanar detail does the rest)
-  const ground = new THREE.Mesh(tagMat(new THREE.PlaneGeometry(90, 90, 1, 1).rotateX(-Math.PI / 2), 16), surf({ ash: 0.3, world: true }));
+  const ground = new THREE.Mesh(tagMat(new THREE.PlaneGeometry(400, 400, 1, 1).rotateX(-Math.PI / 2), 21), surf({ ash: 0.3, world: true }));
   ground.receiveShadow = true; scene.add(ground);
 
   // the effects the foes' deaths and landings use
@@ -57,9 +55,9 @@ export async function bootFoes(c: Ctx): Promise<void> {
   const mourner = new Mourner(-2.2, 0), hound = spawnPack(1, 0, 0).hounds[0], hanging = new HangingOne(2.2, 0);
   hound.x = 0; hound.z = 0; // a lone hound sits on its ring; the stage puts it at the origin
   const mv = new MournerView(scene, gM, gMs, mkFoe(surf), mourner);
-  const hv = new HoundView(scene, gH, gHs, mkFoe(surf), hound);
+  const hv = new HoundView(scene, gH, gHs, mkFoe(surf, 0.05), hound);
   const ropeMat = surf({ world: false });
-  const hgv = new HangingView(scene, gG, gGs, mkFoe(surf), ropeMat, hanging);
+  const hgv = new HangingView(scene, gG, gGs, mkFoe(surf, 0.1), ropeMat, hanging);
   const views: FoeView[] = [mv, hv, hgv];
   const sims = { mourner, hound, hanging };
   const ctx: FoeCtx = { hx: HERO.x, hz: HERO.z, token: () => true };
@@ -78,9 +76,13 @@ export async function bootFoes(c: Ctx): Promise<void> {
         const v = views[['mourner', 'hound', 'hanging'].indexOf(kind)];
         v.force = { clip, t: at };
       },
+      /** Kills one kind's sim (its view then burns it out as in a fight); the stage must be reloaded to bring it back. */
+      kill(kind: keyof typeof CLIPS) { const v = views[['mourner', 'hound', 'hanging'].indexOf(kind)]; v.force = null; (sims[kind] as { struck(d: number, p: number): boolean }).struck(999, 0); },
       /** Back to the sim's own clips. */
       free(kind: keyof typeof CLIPS | null) { views.forEach((v, i) => { if (kind === null || kind === ['mourner', 'hound', 'hanging'][i]) v.force = null; }); },
       live(on: boolean) { live = on; },
+      /** A bone's world position (the portraits frame the head). */
+      bone(kind: keyof typeof CLIPS, name: string) { return views[['mourner', 'hound', 'hanging'].indexOf(kind)].bonePos(name).toArray(); },
       shown(kind: keyof typeof CLIPS) { return views[['mourner', 'hound', 'hanging'].indexOf(kind)].shown; },
       sims, scene, ground, pv, post, FOG,
       /** The hero shown or hidden (the per-kind sheets hide him: he stands in front of the hound). */
@@ -111,4 +113,42 @@ export async function bootFoes(c: Ctx): Promise<void> {
     Object.assign(window, { __frames: frames });
   };
   startLoop(stepSims, (_a, ms) => draw(ms));
+}
+
+/** The Ashfields' light: a grey ash dusk. A heavy ash cloud overhead, a low pale grey-amber band at the horizon where the sun has gone, the sun itself a dim warm
+ * key from low behind the foes (so they stand dark against the lighter band), a cool fill from the camera's side, and grey fog. No fire glows in the fog:
+ * every arena must set the six glow slots (a fresh Vector4 has w = 1, which fills the air with orange). */
+function ashDusk(c: Ctx) {
+  const { scene, moon, moonDir, hemi, kick, post, renderer } = c;
+  for (const g of FOG.uGlowP.value) g.set(0, 0, 0, 0);
+  moonDir.set(-0.55, 0.2, -0.81).normalize(); moon.position.copy(moonDir).multiplyScalar(55); FOG.uMoonDir.value.copy(moonDir);
+  moon.color.setRGB(1, 0.78, 0.6); moon.intensity = 2.0;
+  hemi.color.setRGB(0.78, 0.75, 0.72); hemi.groundColor.setRGB(0.2, 0.18, 0.165); hemi.intensity = 0.85;
+  kick.color.setRGB(0.62, 0.66, 0.76); kick.intensity = 0.7; kick.position.set(6, 6, 14);
+  FOG.uFogCol.value.setRGB(0.15, 0.142, 0.138); FOG.uFogMoon.value.setRGB(0.2, 0.12, 0.06); FOG.uFogP.value.set(0.006, 0.012, 0.5, FOG.uFogP.value.w);
+  post.exposure.value = 1.45; post.shaft.value.set(0.7, 0.55, 0.42);
+  c.sky.visible = false;
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(400, 48, 24), new THREE.ShaderMaterial({
+    side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { uSun: { value: moonDir }, uT: FOG.uFogP },
+    vertexShader: 'varying vec3 d; void main(){ d = position; vec4 p = projectionMatrix * vec4(mat3(modelViewMatrix) * position, 1.); gl_Position = p.xyww; }',
+    fragmentShader: `varying vec3 d; uniform vec3 uSun; uniform vec4 uT;
+float h(vec3 p){ return fract(sin(dot(p, vec3(12.9898,78.233,37.719))) * 43758.5453); }
+float n(vec3 x){ vec3 i=floor(x), f=fract(x); f=f*f*(3.-2.*f); return mix(mix(mix(h(i),h(i+vec3(1,0,0)),f.x),mix(h(i+vec3(0,1,0)),h(i+vec3(1,1,0)),f.x),f.y),mix(mix(h(i+vec3(0,0,1)),h(i+vec3(1,0,1)),f.x),mix(h(i+vec3(0,1,1)),h(i+vec3(1,1,1)),f.x),f.y),f.z); }
+float fbm(vec3 p){ float a=.5,s=0.; for(int i=0;i<5;i++){ s+=a*n(p); p=p*2.03+vec3(7.1,3.3,1.7); a*=.5; } return s; }
+void main(){ vec3 r = normalize(d); float y = max(r.y, 0.), s = max(dot(r, uSun), 0.);
+  // the ash cloud: heavy, low, lit from beneath at the sun's side
+  vec2 q = r.xz / (r.y + .22); float cl = fbm(vec3(q * 1.1 + uT.w * .004, uT.w * .006)), cl2 = fbm(vec3(q * 3.1 + cl, 2.));
+  vec3 c = mix(vec3(.36,.33,.31), vec3(.085,.08,.085), pow(y, .42));
+  c += vec3(.5,.3,.15) * pow(s, 6.) * exp(-y * 5.) + vec3(.1,.07,.045) * pow(s, 2.) * exp(-y * 2.);
+  float band = exp(-abs(r.y - .015) * 28.); c += vec3(.2,.17,.13) * band * (.5 + .5 * s);
+  float cover = smoothstep(.3, .7, cl * .8 + cl2 * .3) * smoothstep(.0, .12, r.y);
+  c = mix(c, vec3(.07,.066,.068) + vec3(.22,.14,.08) * pow(s, 3.) * exp(-y * 3.) * (.5 + cl2), cover * .7);
+  if (r.y < 0.) c = mix(c, vec3(.1,.095,.09), smoothstep(0., -.1, r.y));
+  gl_FragColor = vec4(c, 1.); }`,
+  }));
+  dome.frustumCulled = false; dome.renderOrder = -10; scene.add(dome);
+  dome.onBeforeRender = (_r, _s, cam) => { dome.position.copy(cam.position); };
+  const env = new THREE.Scene(), d2 = dome.clone(); d2.material = (dome.material as THREE.ShaderMaterial).clone(); (d2.material as THREE.ShaderMaterial).depthTest = false; env.add(d2);
+  const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(env, 0.02, 0.1, 500).texture; scene.environmentIntensity = 0.7; pm.dispose();
+  DUST.value.set(0.2, 0.195, 0.19);
 }

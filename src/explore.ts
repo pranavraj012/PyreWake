@@ -75,7 +75,9 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
   const pieces = new Map<string, THREE.BufferGeometry>();
   if (wantsPieces) await Promise.all(PIECES.map(async n => { pieces.set(n, await loadGeo(n)); }));
   const [gM, gMs, gH, gHs, gG, gGs] = await Promise.all([loadGeo('mourner', lod), loadGeo('mourner', '.xs'), loadGeo('hound', lod), loadGeo('hound', '.xs'), loadGeo('hanging', lod), loadGeo('hanging', '.xs')]);
-  const mkFoe: MatFactory = (dis, flash, at) => surface(tex, tier, { ash: 0.25, fx: { dis, flash, at } } as SurfOpt);
+  const mkAsh = (ash: number): MatFactory => (dis, flash, at) => surface(tex, tier, { ash, fx: { dis, flash, at } } as SurfOpt);
+  // the same ash dusting as the foes' own stage: the hound's charred hide stays dark, the hanging ones a little dusted
+  const mkFoe = mkAsh(0.25), mkHound = mkAsh(0.05), mkHanging = mkAsh(0.1);
   const ropeMat = surface(tex, tier, { world: false });
 
   const moods = new Moods(c);
@@ -119,8 +121,8 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
   const killed = new Set<string>();
   let foes: { sp: Spawns; rows: Row[] } | null = null;
   const viewOf = (s: Spawn): FoeView => {
-    if (s.foe instanceof HangingOne) return new HangingView(scene, gG, gGs, mkFoe, ropeMat, s.foe);
-    if (s.foe instanceof Hound) return new HoundView(scene, gH, gHs, mkFoe, s.foe);
+    if (s.foe instanceof HangingOne) return new HangingView(scene, gG, gGs, mkHanging, ropeMat, s.foe);
+    if (s.foe instanceof Hound) return new HoundView(scene, gH, gHs, mkHound, s.foe);
     const mv = new MournerView(scene, gM, gMs, mkFoe, s.foe as Mourner);
     if (s.kind === 'elite') mv.group.scale.setScalar(1.3); // a stand-in for the Gravedigger: a big Mourner
     return mv;
