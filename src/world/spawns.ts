@@ -17,6 +17,8 @@ export const LEASH = 40;
 export const ELITE_LIFE = GRAVEDIGGER.life;
 /** How near (m) the hero must stand to the stuck spade for the ride press to take. */
 export const RIDE_RANGE = 4.5;
+/** Seconds a walking foe is held by a solid before it sidesteps round it. */
+const STALL = 0.25;
 
 /** Kinds that are made by a function, so a later kind (the Gravedigger) is one entry. Each is given where it stands and the pack (for hounds). */
 export type Maker = (x: number, z: number, pack: HoundPack | null) => Foe;
@@ -57,6 +59,7 @@ export class Spawns {
   /** The ride began (the press took). */
   onRide: (g: Gravedigger) => void = () => { };
   private seen = new Map<Gravedigger, { staging: string | null; open: boolean }>();
+  private stall = new Map<Foe, { t: number }>();
   private bySim = new Map<Foe, Spawn>();
 
   /** `solid` gives the walls and doors foes may not pass now. */
@@ -122,7 +125,17 @@ export class Spawns {
       this.seen.set(g, { staging: g.staging, open: g.mode === 'stuck' && g.open > 0 });
     }
     const bs = this.solid();
-    for (const f of this.enc.alive) if (f.solid) { const p = pushOut(bs, f.x, f.z, f.r); f.x = p.x; f.z = p.z; }
+    for (const f of this.enc.alive) if (f.solid) {
+      const p = pushOut(bs, f.x, f.z, f.r);
+      // a foe walking straight at the hero with a heap or a pillar dead between them is pushed back each step and never gets round: once it has been
+      // held for a moment, it sidesteps (the side is fixed by its id) so the push-out slides it round
+      const w = this.stall.get(f) ?? { t: 0 }, blocked = f.mode === 'approach' && Math.hypot(p.x - f.x, p.z - f.z) > 1e-4;
+      w.t = blocked ? w.t + dt : Math.max(0, w.t - dt * 0.5); this.stall.set(f, w);
+      if (w.t > STALL && f.mode === 'approach') {
+        const dx = m.x - p.x, dz = m.z - p.z, d = Math.hypot(dx, dz) || 1, side = f.id % 2 ? 1 : -1, v = f.spec.speed * dt * 1.2;
+        const q = pushOut(bs, p.x - dz / d * side * v, p.z + dx / d * side * v, f.r); f.x = q.x; f.z = q.z;
+      } else { f.x = p.x; f.z = p.z; }
+    }
     for (const e of this.enc.ev) if (e.k === 'foeDead') { const s = this.bySim.get(e.foe); if (s) this.killed.add(s.id); }
     return t;
   }

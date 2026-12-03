@@ -194,6 +194,18 @@ describe('a rest or a death puts him back', () => {
     resetFoe(g, { x: ELITE.x, z: ELITE.z });
     expect(g.staging).toBeNull(); expect(g.holding).toBe(false); expect(g.life).toBe(GRAVEDIGGER.life);
   });
+  it('a heap dead between him and a hero knocked back behind it: he walks round and closes to striking range', () => {
+    const { m, sp, g } = stage();
+    run(sp, 0.2);
+    g.x = ELITE.x; g.z = ELITE.z - 2.6; // against the heap at (24, -190.5), r 1.1
+    m.x = ELITE.x; m.z = ELITE.z - 11; // the hero, south of it, in line
+    let close = -1;
+    for (let i = 0; i < 10 * 60 && close < 0; i++) {
+      keepAlive(sp); sp.step(DT, 0, 0, []);
+      if (Math.hypot(g.x - m.x, g.z - m.z) - g.r < 3.2) close = i / 60;
+    }
+    expect(close).toBeGreaterThan(0); expect(close).toBeLessThan(10);
+  });
   it('the hero dying mid-pit frees the sim; he is not left holding', () => {
     const { m, sp, g } = stage(); g.next = 'heave'; sp.enc.hp = 5;
     run(sp, 7);

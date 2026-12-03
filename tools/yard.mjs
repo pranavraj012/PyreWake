@@ -51,8 +51,8 @@ const toward = (s, x, z) => {
   return want;
 };
 
-const boot = async () => {
-  await p.goto(`http://localhost:5217/?region=ashfields&at=yard,24,-160,3.14159&quiet&tier=${TIER}`);
+const boot = async (at = '24,-160,3.14159') => {
+  await p.goto(`http://localhost:5217/?region=ashfields&at=yard,${at}&quiet&tier=${TIER}`);
   await p.waitForFunction(() => document.body.classList.contains('ready') && window.__frames > 5, null, { timeout: 240000 });
   await p.waitForTimeout(800);
 };
@@ -99,12 +99,13 @@ const tick = async (mode) => {
   return true;
 };
 
-const run = async (mode) => {
+const run = async (mode, at, label = mode) => {
   console.log(`== ${mode}`);
   seen.clear(); ridden = false; pits = 0; freed = 0; wasHeld = false;
-  await boot();
+  await boot(at);
   await still(mode + '_yard_enter');
-  await approach(); await still(mode + '_elite_wakes');
+  if (label === 'south') { for (let i = 0; i < 200 && !(await state()).g?.awake; i++) await p.waitForTimeout(50); } else await approach();
+  await still(mode + '_elite_wakes');
   const t0 = Date.now(); let k = 0;
   while (Date.now() - t0 < 240000 && await tick(mode)) { await p.waitForTimeout(40); if (++k % 150 === 0) await still(mode + '_fight'); }
   await releaseAll();
@@ -126,8 +127,9 @@ const run = async (mode) => {
 };
 
 try {
-  if (WHICH !== 'loss') await run('win');
-  if (WHICH !== 'win') await run('loss');
+  if (WHICH === 'south') await run('win', '24,-196,0', 'south');
+  if (WHICH !== 'loss' && WHICH !== 'south') await run('win');
+  if (WHICH !== 'win' && WHICH !== 'south') await run('loss');
 } catch (e) {
   console.log('ERROR', e.message);
   await still('error').catch(() => { });
