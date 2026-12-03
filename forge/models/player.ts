@@ -334,13 +334,21 @@ export async function player(): Promise<Mesh> {
   // ---- iron lamellar: right pauldron, right tasset, chest half-plate, knee
   const iron = F(0.003, 0.0034, 4, 7500);
   const lam = (u: number, v: number, pu: number, pv: number) => { const row = Math.floor(v / pv), a = u / pu + (row & 1) * 0.5, fu = Math.abs(a - Math.floor(a) - 0.5) * 2, fv = v / pv - row; return 0.0035 * sstep(0.8, 0.98, fu) + 0.004 * fv; };
+  const binding = F(0, 0.0034, 38, 430);
   for (let i = 0; i < 5; i++) {
-    const cen: V3 = [-0.188 - i * 0.02, 1.452 - i * 0.034, -0.012], R = 0.098 + i * 0.002;
-    iron.put(any((x, y, z) => {
-      const dx = x - cen[0], dy = (y - cen[1]) * 1.05, dz = z - cen[2], q = Math.hypot(dx, dy, dz * 0.97), sh = Math.abs(q - R) - 0.0085;
-      const ax = -dx * 0.72 + dy * 0.62, low = -(-dx * 0.643 - dy * 0.766);
-      return Math.max(sh, 0.018 - ax, -low - 0.055, Math.abs(dz) - 0.09) * 0.9;
-    }, cen, 0.11), { bone: i < 2 ? b['clav.R'] : b['upperArm.R'] });
+    const cen: V3 = [-0.19 - i * 0.021, 1.463 - i * 0.035, -0.016];
+    const radius = 0.137 - i * 0.007;
+    const bone = i === 0 ? b['clav.R'] : b['upperArm.R'];
+    const plate = (rim: boolean) => any((x, y, z) => {
+      const dx = x - cen[0], dy = (y - cen[1]) * 1.18, dz = (z - cen[2]) * 0.91;
+      const shell = Math.hypot(dx, dy, dz) - radius;
+      const edge = -0.72 * dx + 0.62 * dy - 0.017;
+      const end = -0.643 * dx - 0.766 * dy - 0.056;
+      if (rim) return Math.max(Math.abs(shell - 0.007) - 0.004, Math.abs(edge - 0.007) - 0.007, end);
+      return Math.max(Math.abs(shell) - 0.007, -edge, end);
+    }, cen, radius * 1.3);
+    iron.put(plate(false), { bone });
+    if (i === 0) binding.put(plate(true), { bone });
   }
   for (let i = 0; i < 4; i++) {
     const y0 = 0.985 - i * 0.052;
@@ -382,7 +390,22 @@ export async function player(): Promise<Mesh> {
   for (const c of CLOTHS) {
     if (!c.hem) { out.push(sheet(c.at, { nu: c.nu, nv: c.nv, mat: c.mat, inner: c.inner, tatter: c.tatter, seed: c.seed, weights: (u, v) => clothWeights(c, b, u, v) })); continue; }
     const v0 = 1 - c.hem[0];
-    out.push(sheet((u, v) => c.at(u, v * v0), { nu: c.nu, nv: Math.round(c.nv * v0), mat: c.mat, inner: c.inner, weights: (u, v) => clothWeights(c, b, u, v * v0) }));
+    if (c.name === 'cape') {
+      // Width across the collar and hem for each edge of the inset funeral linen.
+      const edges = [[0, 0], [0.25, 0.34], [0.285, 0.365], [0.64, 0.435], [0.66, 0.451], [0.72, 0.475], [1, 1]];
+      const fabrics = [c.mat, 6, 2, 60, 6, c.mat];
+      for (let i = 0; i < fabrics.length; i++) {
+        const left = edges[i], right = edges[i + 1];
+        const atWidth = (u: number, v: number) => mix(mix(left[0], left[1], v), mix(right[0], right[1], v), u);
+        const columns = Math.max(2, Math.round(c.nu * Math.max(right[0] - left[0], right[1] - left[1])));
+        out.push(sheet((u, v) => c.at(atWidth(u, v), v * v0), {
+          nu: columns, nv: Math.round(c.nv * v0), mat: fabrics[i], inner: c.inner,
+          weights: (u, v) => clothWeights(c, b, atWidth(u, v), v * v0),
+        }));
+      }
+    } else {
+      out.push(sheet((u, v) => c.at(u, v * v0), { nu: c.nu, nv: Math.round(c.nv * v0), mat: c.mat, inner: c.inner, weights: (u, v) => clothWeights(c, b, u, v * v0) }));
+    }
     out.push(sheet((u, v) => c.at(u, v0 + v * c.hem![0]), { nu: c.nu, nv: 7, mat: c.hem[1], inner: c.hem[1], tatter: c.tatter * 1.5, seed: c.seed, weights: (u, v) => clothWeights(c, b, u, v0 + v * c.hem![0]) }));
   }
   out.push(sheet((u, v) => { const a = mix(0, Math.PI * 2, u); const k = 1.062 - v * 0.068 + Math.sin(a) * 0.012; return [Math.sin(a) * (0.158 + 0.006 * Math.sin(v * 22 + a * 2)), k, Math.cos(a) * (0.126 + 0.006 * Math.sin(v * 22 + a * 2))] as V3; }, { nu: 48, nv: 10, mat: 6, weights: () => [[b.hips, 1]] }));
