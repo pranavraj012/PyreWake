@@ -27,7 +27,7 @@ async function drifts(spots: [V3, V3][], stoneS: (x: number, y: number, z: numbe
  *  variant 0: 8 m, tall wall, a breach. 1: 7 m with a stub of a pillared pavilion (chhatri) on the wall's end. 2: low and mostly fallen. */
 export async function ghat(variant: 0 | 1 | 2): Promise<Mesh & { lo: Mesh }> {
   const r = rng(4100 + variant * 31), m = emptyMesh(), bs: Blk[] = [];
-  const L = variant === 1 ? 7 : 8, mat = () => (r() < 0.22 ? SAND : STONE);
+  const L = variant === 1 ? 7 : 8, mat = () => (r() < 0.06 ? SAND : STONE);
   const ch = 0.035;
   const put = (c: V3, h: V3, R = rot(), mt = mat(), jag = 0.35) => bs.push(block(m, c, h, R, ch, mt, r, jag, 1));
   // the steps: five risers, each a row of slabs; the far end crumbles, some slabs missing or sunk and tilted
@@ -120,7 +120,7 @@ export async function rubble(): Promise<Mesh & { lo: Mesh }> {
   const r = rng(5501), m = emptyMesh(), bs: Blk[] = [];
   for (let i = 0; i < 30; i++) {
     const a = r() * 6.283, d = Math.pow(r(), 0.8) * 1.5, s = 0.12 + r() * 0.2, hgt = Math.max(0, 0.8 - d * 0.5) * r();
-    bs.push(block(m, [Math.cos(a) * d, s * 0.7 + hgt, Math.sin(a) * d], [s * (1.2 + r()), s, s * (0.9 + r() * 0.5)], rot(r() * 6, (r() - 0.5) * 1.2, (r() - 0.5) * 1.2), 0.03, r() < 0.3 ? SAND : STONE, r, 0.5, 1));
+    bs.push(block(m, [Math.cos(a) * d, s * 0.7 + hgt, Math.sin(a) * d], [s * (1.2 + r()), s, s * (0.9 + r() * 0.5)], rot(r() * 6, (r() - 0.5) * 1.2, (r() - 0.5) * 1.2), 0.03, r() < 0.08 ? SAND : STONE, r, 0.5, 1));
   }
   // drums of a toppled pillar
   for (let k = 0; k < 3; k++) bs.push(block(m, [0.9 + k * 0.05, 0.22, -0.4 + k * 0.45], [0.22, 0.22, 0.21], rot(0.3 * k, 0, Math.PI / 2 + 0.1 * k), 0.06, SAND, r, 0.3, 1));

@@ -42,7 +42,11 @@ import type { Person } from './story/dialogue.ts';
 
 const REGIONS: Record<string, Region> = { test: TEST_REGION, ashfields: ASHFIELDS, hub: HUB };
 /** The baked set-dressing models the regions of module F use (public/baked/ash*.bin). */
-const PIECES = ['ashPyre0', 'ashPyre1', 'ashPyre2', 'ashBanyan', 'ashArch0', 'ashArch1', 'ashGrave0', 'ashGrave1', 'ashEarth', 'ashBowl', 'ashPole', 'ashStrip', 'ashShrine', 'ashGateClosed', 'ashGateOpen'];
+const PIECES = ['ashPyre0', 'ashPyre1', 'ashPyre2', 'ashBanyan', 'ashArch0', 'ashArch1', 'ashGrave0', 'ashGrave1', 'ashEarth', 'ashBowl', 'ashPole', 'ashStrip', 'ashShrine', 'ashGateClosed', 'ashGateOpen',
+  // the edge (module F art pass): src/world/rim.ts places them
+  'ashGhat0', 'ashGhat1', 'ashGhat2', 'ashRubble', 'ashTree0', 'ashTree1', 'ashBones',
+  // far copies: the model's own lo (names ending Far load <name>.lo.bin)
+  'ashTree0Far', 'ashTree1Far', 'ashFarShrineFar'];
 const PEOPLE: Record<string, Person> = { ammaji: AMMAJI, lohar: LOHAR };
 /** Seconds of the fade each way across a passage (or a fall). */
 const FADE = 0.3;
@@ -73,7 +77,7 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
 
   // the models: the set dressing, and the foes' bodies
   const pieces = new Map<string, THREE.BufferGeometry>();
-  if (wantsPieces) await Promise.all(PIECES.map(async n => { pieces.set(n, await loadGeo(n)); }));
+  if (wantsPieces) await Promise.all(PIECES.map(async n => { pieces.set(n, n.endsWith('Far') ? await loadGeo(n.slice(0, -3), '.lo') : await loadGeo(n)); }));
   const [gM, gMs, gH, gHs, gG, gGs] = await Promise.all([loadGeo('mourner', lod), loadGeo('mourner', '.xs'), loadGeo('hound', lod), loadGeo('hound', '.xs'), loadGeo('hanging', lod), loadGeo('hanging', '.xs')]);
   const mkAsh = (ash: number): MatFactory => (dis, flash, at) => surface(tex, tier, { ash, fx: { dis, flash, at } } as SurfOpt);
   // the same ash dusting as the foes' own stage: the hound's charred hide stays dark, the hanging ones a little dusted

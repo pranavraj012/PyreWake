@@ -6,7 +6,8 @@ import type { TexSet } from '../render/assets.ts';
 import { DEPTH, surface } from '../render/surface.ts';
 import { makeEmbers, makeFires, makeSmoke } from '../render/ambient.ts';
 import { progress } from '../game/progress.ts';
-import type { Reach, Slab } from './reach.ts';
+import type { Prop, Reach, Slab } from './reach.ts';
+import { farSmoke, landMesh, rimField, rimProps } from './rim.ts';
 
 export interface ReachView {
   group: THREE.Group;
@@ -53,6 +54,7 @@ function convex(tris: Vec3[][], centre: Vec3): THREE.BufferGeometry {
 
 /** Gives every vertex a material id (the surface shader reads it from aInfo.w, as the arena geometry does). */
 function tag(g: THREE.BufferGeometry, id: number): THREE.BufferGeometry {
+  if (g.attributes.aInfo) return g; // it carries its own ids
   const n = g.attributes.position.count, a = new Uint8Array(n * 4);
   for (let i = 0; i < n; i++) a.set([128, 128, 0, id], i * 4);
   g.setAttribute('aInfo', new THREE.BufferAttribute(a, 4, true));
@@ -102,8 +104,20 @@ export function buildReach(reach: Reach, tex: TexSet, tier: Tier, pieces: Map<st
     else if (s.kind === 'ramp') mesh(rampGeo(s), ground);
     // a void is a hole: nothing to draw
   }
+  // the edge (module F art): where the rim pieces are baked, the walls are not drawn as slabs: banks of ash and earth rise from the walk's edge,
+  // with ruined ghats, rubble, dead trees and bones along their foot and far ruins on the plain beyond (src/world/rim.ts). The walls stay solid.
+  const rim = pieces.has('ashGhat0') && reach.blockers.some(b => b.kind === 'box' && (b.h === undefined || b.h > 0));
+  let rimDressing: Prop[] = [];
+  if (rim) {
+    const f = rimField(reach), seed = [...reach.id].reduce((a, c) => a * 31 + c.charCodeAt(0), 7);
+    rimDressing = rimProps(f, seed); // first: the ghats cut the bank the land is then made from
+    mesh(landMesh(f, tier.name === 'phone' ? 2 : 1.25, tier.name === 'phone' ? 10 : 6), ground).castShadow = false;
+    const smoke = farSmoke(f, seed);
+    if (smoke.length) group.add(makeSmoke(smoke.flatMap(p => [p, p.clone().add(new THREE.Vector3(1.5, 6, 0.8)), p.clone().add(new THREE.Vector3(3.5, 13, 1.5))])));
+  }
   for (const b of reach.blockers) {
     if (b.h === 0) continue; // solid but unseen: a prop stands there
+    if (rim && b.kind === 'box') continue;
     // low walls are banks of ash and earth; tall ones are stone
     if (b.kind === 'box') mesh(boxGeo(b.x0, b.x1, b.z0, b.z1, -0.2, b.h ?? WALL_H), (b.h ?? WALL_H) <= 2.2 ? ground : wall);
     else mesh(new THREE.CylinderGeometry(b.r, b.r * 1.05, b.h ?? 2, 14).translate(b.x, (b.h ?? 2) / 2, b.z), stone);
@@ -112,7 +126,7 @@ export function buildReach(reach: Reach, tex: TexSet, tier: Tier, pieces: Map<st
   const by = new Map<string, { x: number; y: number; z: number; yaw: number; s: number }[]>();
   const put = (model: string, x: number, y: number, z: number, yaw: number, s: number) => { const l = by.get(model) ?? []; l.push({ x, y, z, yaw, s }); by.set(model, l); };
   const small: THREE.Vector3[] = [], big: THREE.Vector3[] = [];
-  for (const p of reach.props ?? []) {
+  for (const p of [...(reach.props ?? []), ...rimDressing]) {
     const y = p.y ?? 0, yaw = p.yaw ?? 0, s = p.s ?? 1;
     put(p.model, p.x, y, p.z, yaw, s);
     if (p.model === 'ashBowl') small.push(new THREE.Vector3(p.x, y + 0.22, p.z));
@@ -126,7 +140,7 @@ export function buildReach(reach: Reach, tex: TexSet, tier: Tier, pieces: Map<st
     const g = pieces.get(model); if (!g) continue;
     const im = new THREE.InstancedMesh(g, piece, list.length);
     list.forEach((o, i) => { Q.setFromAxisAngle(UP, o.yaw); M.compose(P.set(o.x, o.y, o.z), Q, S.setScalar(o.s)); im.setMatrixAt(i, M); });
-    im.castShadow = model !== 'ashStrip' && model !== 'ashBanyan'; im.receiveShadow = true; im.customDepthMaterial = DEPTH.inst;
+    im.castShadow = model !== 'ashStrip' && model !== 'ashBanyan' && !model.endsWith('Far') && model !== 'ashBones'; im.receiveShadow = true; im.customDepthMaterial = DEPTH.inst;
     im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere();
     group.add(im);
   }
