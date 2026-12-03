@@ -6,8 +6,8 @@ import { landMesh, rimField, rimProps } from '../src/world/rim.ts';
 it('counts', () => {
   for (const r of [...Object.values(ASHFIELDS.reaches), ...Object.values(HUB.reaches)]) {
     const t0 = performance.now(), f = rimField(r), seed = [...r.id].reduce((a, c) => a * 31 + c.charCodeAt(0), 7);
-    const g = landMesh(f), p = rimProps(f, seed), c: Record<string, number> = {};
+    const p = rimProps(f, seed), g = landMesh(f), c: Record<string, number> = {};
     for (const q of p) c[q.model] = (c[q.model] ?? 0) + 1;
-    console.log(r.id, 'land tris', g.attributes.position.count / 3, 'ms', (performance.now() - t0).toFixed(0), JSON.stringify(c));
+    console.log(r.id, 'land chunks', g.length, 'tris', g.reduce((a, c) => a + c.index!.count / 3, 0), 'ms', (performance.now() - t0).toFixed(0), JSON.stringify(c));
   }
 });

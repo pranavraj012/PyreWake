@@ -51,6 +51,8 @@ const PIECES = ['ashPyre0', 'ashPyre1', 'ashPyre2', 'ashBanyan', 'ashArch0', 'as
   'ashTree0Far', 'ashTree1Far', 'ashFarShrineFar',
   // the things to take
   'ashKauri', 'ashIron', 'ashBead'];
+/** Models drawn only in full (no lo copy for distance: single landmarks and the cloth). */
+const NO_LO = new Set(['ashBanyan', 'ashStrip', 'ashGateClosed', 'ashGateOpen', 'ashShrine']);
 const PEOPLE: Record<string, Person> = { ammaji: AMMAJI, lohar: LOHAR };
 /** Seconds of the fade each way across a passage (or a fall). */
 const FADE = 0.3;
@@ -81,7 +83,7 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
 
   // the models: the set dressing, and the foes' bodies
   const pieces = new Map<string, THREE.BufferGeometry>();
-  if (wantsPieces) await Promise.all(PIECES.map(async n => { pieces.set(n, n.endsWith('Far') ? await loadGeo(n.slice(0, -3), '.lo') : await loadGeo(n)); }));
+  if (wantsPieces) await Promise.all(PIECES.map(async n => { pieces.set(n, n.endsWith('Far') ? await loadGeo(n.slice(0, -3), '.lo') : await loadGeo(n)); if (!NO_LO.has(n) && !n.endsWith('Far')) pieces.set(n + '.lo', await loadGeo(n, '.lo')); }));
   const [gM, gMs, gH, gHs, gG, gGs] = await Promise.all([loadGeo('mourner', lod), loadGeo('mourner', '.xs'), loadGeo('hound', lod), loadGeo('hound', '.xs'), loadGeo('hanging', lod), loadGeo('hanging', '.xs')]);
   const mkAsh = (ash: number): MatFactory => (dis, flash, at) => surface(tex, tier, { ash, fx: { dis, flash, at } } as SurfOpt);
   // the same ash dusting as the foes' own stage: the hound's charred hide stays dark, the hanging ones a little dusted
@@ -418,7 +420,7 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
     pile.visible = !!dr && dr.region === region.id && Math.hypot(dr.x - m.x, dr.z - m.z) < 120;
     if (pile.visible && dr) pile.position.set(dr.x, 0.5 + Math.sin(t * 3) * 0.06, dr.z);
     if (frames % 6 === 0) glowFor(place.reach);
-    vw?.update(dt, t);
+    for (const w of views.values()) w.update(dt, t, { cam, sun: moon.shadow.camera, x: m.x, z: m.z });
     // the solids the lens may not pass through
     exp.boxes = solids(here(), isDoorOpen).filter((b): b is Extract<typeof b, { kind: 'box' }> => b.kind === 'box' && (b.h ?? 2.6) > 0.5);
     const lk = foes?.sp.enc.target ?? null;
@@ -444,7 +446,7 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
       __views: () => streamer.loaded.slice(), __vitals: v, __progress: () => progress.get() as Progress, __transit: () => transit,
       __panel: panel, __saves: saves, __camera: cam, __region: () => region.id, __foes: () => foes, __killed: killed, __talk: talk, __dying: () => dying,
       __go: (reach: string, x: number, z: number, yaw = Math.PI, rg?: string) => placeIn({ region: rg, reach, x, z, yaw }),
-      __info: renderer.info.render, __fx: fx, __cpu: cpu,
+      __info: renderer.info.render, __fx: fx, __cpu: cpu, __scene: scene,
     });
   };
 

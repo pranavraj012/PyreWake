@@ -12,6 +12,7 @@ import { PersonView } from './personView.ts';
 import type { MatFactory } from '../foes/ashfields/foeView.ts';
 import { farSmoke, landMesh, rimField, rimProps } from './rim.ts';
 import { makeBeacon, makeCrows, silhouette, windCloth } from './ashLook.ts';
+import { Scatter } from './scatter.ts';
 
 export interface ReachView {
   group: THREE.Group;
@@ -27,8 +28,8 @@ export interface ReachView {
   glows: { x: number; y: number; z: number; w: number }[];
   /** Shrine positions for the fog's glow slots, in the order they were given. */
   shrines: { x: number; y: number; z: number }[];
-  /** Each frame: the people's idles. */
-  update(dt: number, t: number): void;
+  /** Each frame: the people's idles, and (with a focus) what of the reach is near and in view. */
+  update(dt: number, t: number, focus?: ReachFocus): void;
   dispose(): void;
 }
 
@@ -87,6 +88,21 @@ function rampGeo(s: Extract<Slab, { kind: 'ramp' }>): THREE.BufferGeometry {
   return convex(tris, centre);
 }
 
+/** Set dressing: copies within this distance (m) of the hero draw as the full model, beyond it as the model's lo (src/world/scatter.ts). */
+const HI_DIST = 30;
+/** Small dressing is not drawn at all beyond this distance (m). */
+const SMALL = new Set(['ashRubble', 'ashBones', 'ashEarth', 'ashBowl']), SMALL_CULL = 110;
+/** A pickup uses its lo model beyond this distance (m); its beacon is not drawn beyond BEACON_FAR. */
+const PICK_LO = 8, BEACON_FAR = 90;
+/** A person is not posed beyond this distance (m) or off screen. */
+const IDLE_FAR = 60;
+
+const FR = new THREE.Frustum(), FM = new THREE.Matrix4(), SPH = new THREE.Sphere(undefined, 1);
+const frustumOf = (cam: THREE.Camera) => FR.setFromProjectionMatrix(FM.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse.copy(cam.matrixWorld).invert()));
+
+/** What a reach needs each frame to choose what to draw: the camera, the sun's shadow camera, the hero. */
+export interface ReachFocus { cam: THREE.Camera; sun: THREE.Camera | null; x: number; z: number }
+
 /** Models that give light, and how strongly (the fog's glow slots). */
 const GLOW_W: Record<string, number> = { ashShrine: 0.012, ashBowl: 0.004, ashPole: 0 };
 
@@ -99,7 +115,9 @@ const POSE: Record<string, { yaw: number; y?: number; clip?: string }> = {
 };
 
 export function buildReach(reach: Reach, tex: TexSet, tier: Tier, pieces: Map<string, THREE.BufferGeometry> = new Map(), folk?: Folk): ReachView {
-  const persons: PersonView[] = [];
+  const personAt = new Map<PersonView, THREE.Vector3>(), persons: PersonView[] = [], nears: { o: THREE.Object3D; pts: THREE.Vector3[]; d: number }[] = [];
+  /** An atmosphere layer drawn only while the hero is within `d` m of one of its points. */
+  const near = <T extends THREE.Object3D>(o: T, pts: THREE.Vector3[], d: number): T => { nears.push({ o, pts, d }); return o; };
   const people = new Map<string, THREE.Object3D>(), pickups = new Map<string, THREE.Object3D>();
   const group = new THREE.Group(), doors = new Map<string, THREE.Object3D>(), doorsOpen = new Map<string, THREE.Object3D>(), shrines: ReachView['shrines'] = [], glows: ReachView['glows'] = [];
   const geos: THREE.BufferGeometry[] = [], mats: THREE.Material[] = [];
@@ -125,7 +143,7 @@ export function buildReach(reach: Reach, tex: TexSet, tier: Tier, pieces: Map<st
   if (rim) {
     const f = rimField(reach), seed = [...reach.id].reduce((a, c) => a * 31 + c.charCodeAt(0), 7);
     rimDressing = rimProps(f, seed); // first: the ghats cut the bank the land is then made from
-    mesh(landMesh(f, tier.name === 'phone' ? 2 : 1.25, tier.name === 'phone' ? 10 : 6), ground).castShadow = false;
+    for (const g of landMesh(f, tier.name === 'phone' ? 2 : 1.25, tier.name === 'phone' ? 10 : 6)) mesh(g, ground).castShadow = false;
     const smoke = farSmoke(f, seed);
     if (smoke.length) group.add(makeSmoke(smoke.flatMap(p => [p, p.clone().add(new THREE.Vector3(1.5, 6, 0.8)), p.clone().add(new THREE.Vector3(3.5, 13, 1.5))])));
   }
@@ -149,7 +167,6 @@ export function buildReach(reach: Reach, tex: TexSet, tier: Tier, pieces: Map<st
     const w = GLOW_W[p.model];
     if (w) glows.push({ x: p.x, y: y + 0.4, z: p.z, w });
   }
-  const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), P = new THREE.Vector3(), S = new THREE.Vector3();
   // the banyan and the far ruins are shapes against the pale horizon; the shroud strips move in the wind (src/world/ashLook.ts)
   const look = new Map<string, THREE.Material>();
   const matFor = (model: string): THREE.Material => {
@@ -171,23 +188,24 @@ export function buildReach(reach: Reach, tex: TexSet, tier: Tier, pieces: Map<st
       if (q < 0.15) wisps.push(new THREE.Vector3(p.x, (p.y ?? 0) + 0.8 * s, p.z));
     }
   }
-  if (smoulder.length) group.add(makeEmbers(smoulder, { ...tier, particles: tier.particles * Math.min(1, smoulder.length / 6) * 0.5 }), makeFires(smoulder, 3, 0.16, 0.5));
-  if (wisps.length) group.add(makeSmoke(wisps));
+  if (smoulder.length) group.add(near(makeEmbers(smoulder, { ...tier, particles: tier.particles * Math.min(1, smoulder.length / 6) * 0.5 }), smoulder, 70), near(makeFires(smoulder, 3, 0.16, 0.5), smoulder, 70));
+  if (wisps.length) group.add(near(makeSmoke(wisps), wisps, 90));
   // crows over the banyan and over the reach
   if (pieces.has('ashGhat0')) {
     const bn = (reach.props ?? []).find(p => p.model === 'ashBanyan');
     const cx = reach.ground.reduce((a, g) => a + (g.x0 + g.x1) / 2, 0) / reach.ground.length, cz = reach.ground.reduce((a, g) => a + (g.z0 + g.z1) / 2, 0) / reach.ground.length;
     const rings: [number, number, number, number][] = [[cx + 20, 26, cz - 30, 22]];
     if (bn) rings.push([bn.x, 40 * (bn.s ?? 1) * 0.9, bn.z, 30], [bn.x - 20, 34, bn.z + 25, 18]);
-    const crows = makeCrows(rings, tier.name === 'phone' ? 10 : 22); group.add(crows); geos.push(crows.geometry); mats.push(crows.material as THREE.Material);
+    const crows = makeCrows(rings, tier.name === 'phone' ? 10 : 22); group.add(near(crows, rings.map(r => new THREE.Vector3(r[0], 0, r[2])), 130)); geos.push(crows.geometry); mats.push(crows.material as THREE.Material);
   }
+  const scatters: Scatter[] = [], picks: { im: THREE.Mesh; hi: THREE.BufferGeometry; lo?: THREE.BufferGeometry; bc: THREE.Object3D; x: number; z: number }[] = [];
   for (const [model, list] of by) {
     const g = pieces.get(model); if (!g) continue;
-    const im = new THREE.InstancedMesh(g, matFor(model), list.length);
-    list.forEach((o, i) => { Q.setFromAxisAngle(UP, o.yaw); M.compose(P.set(o.x, o.y, o.z), Q, S.setScalar(o.s)); im.setMatrixAt(i, M); });
-    im.castShadow = model !== 'ashStrip' && model !== 'ashBanyan' && !model.endsWith('Far') && model !== 'ashBones'; im.receiveShadow = true; im.customDepthMaterial = DEPTH.inst;
-    im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere();
-    group.add(im);
+    const far = model.endsWith('Far');
+    scatters.push(new Scatter(group, model, g, pieces.get(model + '.lo'), matFor(model), list.map(o => ({ ...o })), {
+      hiDist: HI_DIST, cullDist: SMALL.has(model) ? SMALL_CULL : Infinity, depth: DEPTH.inst,
+      cast: model !== 'ashStrip' && model !== 'ashBanyan' && !far && model !== 'ashBones',
+    }));
   }
   for (const e of reach.entities) {
     if (e.kind === 'shrine') {
@@ -205,7 +223,7 @@ export function buildReach(reach: Reach, tex: TexSet, tier: Tier, pieces: Map<st
     } else if (e.kind === 'speak' && !e.id.startsWith('ins:') && folk?.geo.has(e.id)) {
       const [g, lo] = folk.geo.get(e.id)!, ps = POSE[reach.id + '/' + e.id] ?? { yaw: 0 };
       const pv = new PersonView(folk.scene, e.id as 'ammaji' | 'lohar', g, lo, folk.mat, e.x, e.z, ps.yaw, ps);
-      group.add(pv.group); persons.push(pv); people.set(e.id, pv.group); mats.push(pv.mesh.material as THREE.Material);
+      group.add(pv.group); persons.push(pv); personAt.set(pv, new THREE.Vector3(e.x, 1, e.z)); people.set(e.id, pv.group); mats.push(pv.mesh.material as THREE.Material);
       pv.update(0, 0, null);
     } else if (e.kind === 'speak' && !e.id.startsWith('ins:')) {
       // a stand-in for a person until they have a model: a cloaked cone and a head
@@ -222,6 +240,7 @@ export function buildReach(reach: Reach, tex: TexSet, tier: Tier, pieces: Map<st
       geos.push(bc.geometry); mats.push(bc.material as THREE.Material);
       // the beacon is a child of the thing (it places itself in world space), so it goes when the page hides the thing once taken
       o.add(im, bc); o.position.set(e.x, y, e.z); group.add(o); pickups.set(e.id, o);
+      picks.push({ im, hi: pieces.get(model)!, lo: pieces.get(model + '.lo'), bc, x: e.x, z: e.z });
       glows.push({ x: e.x, y: y + 0.4, z: e.z, w: 0.004 });
     } else if (e.kind === 'pickup') {
       const o = new THREE.Mesh(new THREE.SphereGeometry(0.13, 10, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 1.0, 0.3) }));
@@ -244,11 +263,30 @@ export function buildReach(reach: Reach, tex: TexSet, tier: Tier, pieces: Map<st
   }
   // fire: a small flame in each shrine and offering bowl, a great one on each lit pyre
   if (small.length) group.add(makeFires(small, 2, 0.22, 0.06));
-  if (big.length) group.add(makeFires(big, 7, 1.7, 1.1), makeSmoke(big), makeEmbers(big, tier));
+  if (big.length) group.add(near(makeFires(big, 7, 1.7, 1.1), big, 90), near(makeSmoke(big), big, 90), near(makeEmbers(big, tier), big, 90));
   return {
     group, doors, doorsOpen, people, pickups, shrines, glows,
-    update(dt, t) { for (const p of persons) if (p.group.visible) p.update(dt, t, null); },
+    update(dt, t, f) {
+      if (!f) { for (const p of persons) if (p.group.visible) p.update(dt, t, null); return; }
+      const fr = frustumOf(f.cam);
+      // people are posed only while near and on screen (a body off screen is not seen to breathe)
+      for (const p of persons) {
+        if (!p.group.visible) continue;
+        const at = personAt.get(p)!;
+        if (Math.hypot(at.x - f.x, at.z - f.z) < IDLE_FAR && fr.intersectsSphere(SPH.set(at, 2.5))) p.update(dt, t, null);
+      }
+      for (const s of scatters) s.update(f.cam, f.sun, f.x, f.z);
+      for (const c of nears) c.o.visible = c.pts.some(p => Math.hypot(p.x - f.x, p.z - f.z) < c.d);
+      // a pickup within a few metres is the full model; the beacon of one far off is not drawn
+      for (const k of picks) {
+        const d = Math.hypot(k.x - f.x, k.z - f.z);
+        const g = d < PICK_LO || !k.lo ? k.hi : k.lo;
+        if (k.im.geometry !== g) k.im.geometry = g;
+        k.bc.visible = d < BEACON_FAR;
+      }
+    },
     dispose() {
+      for (const s of scatters) s.dispose();
       group.traverse(o => { if ((o as THREE.InstancedMesh).isInstancedMesh) (o as THREE.InstancedMesh).dispose(); });
       for (const g of geos) g.dispose();
       for (const m of mats) m.dispose();
