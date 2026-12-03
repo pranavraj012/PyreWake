@@ -4,16 +4,19 @@
 import type { Motor, Press } from '../player/motor.ts';
 import { Encounter } from '../combat/encounter.ts';
 import type { Foe } from '../foes/foe.ts';
-import { HangingOne, Hound, HoundPack, Mourner, ASHFIELD_KINDS } from '../foes/ashfields/index.ts';
+import { HangingOne, Hound, HoundPack, Mourner, Gravedigger, GRAVEDIGGER } from '../foes/ashfields/index.ts';
 import type { Blocker, Reach } from './reach.ts';
 import { pushOut } from './ground.ts';
+import { BURY } from '../foes/ashfields/index.ts';
 
 /** How near (m) the hero must come to wake a kind; a hanging one is always on its root and wakes itself. */
 export const WAKE: Record<string, number> = { mourner: 12, hound: 15, elite: 16 };
 /** How far (m) the hero goes before an awake foe gives up and goes home, whole again. */
 export const LEASH = 40;
-/** The elite's life, in the hero's blows' damage: three mourners (a stand-in; the Gravedigger replaces it). */
-export const ELITE_LIFE = ASHFIELD_KINDS.mourner.spec.life * 3;
+/** The elite's life, in the hero's blows' damage: the Gravedigger's. */
+export const ELITE_LIFE = GRAVEDIGGER.life;
+/** How near (m) the hero must stand to the stuck spade for the ride press to take. */
+export const RIDE_RANGE = 4.5;
 
 /** Kinds that are made by a function, so a later kind (the Gravedigger) is one entry. Each is given where it stands and the pack (for hounds). */
 export type Maker = (x: number, z: number, pack: HoundPack | null) => Foe;
@@ -21,8 +24,8 @@ export const MAKERS: Record<string, Maker> = {
   mourner: (x, z) => new Mourner(x, z),
   hanging: (x, z) => new HangingOne(x, z),
   hound: (x, z, pack) => new Hound(pack ?? new HoundPack(), x, z),
-  /** HOOK: the Gravedigger (module D, designed separately) replaces this stand-in: a big, slow Mourner. */
-  elite: (x, z) => { const f = new Mourner(x, z); f.life = ELITE_LIFE; return f; },
+  /** The region elite: the Gravedigger. */
+  elite: (x, z) => new Gravedigger(x, z),
 };
 
 export interface Spawn {
@@ -38,6 +41,7 @@ export interface Spawn {
 export function resetFoe(f: Foe, home: { x: number; z: number }): void {
   f.x = home.x; f.z = home.z; f.life = f.spec.life; f.dead = false; f.mode = 'idle'; f.attack = null; f.hasToken = false;
   f.stunT = 0; f.cooldown = 0; f.mt = 0; f.cues = []; f.live = [];
+  if (f instanceof Gravedigger) f.restore(home.x, home.z);
   if (f instanceof HangingOne) { f.phase = 'hang'; f.cueT = 0; f.mode = 'hang'; }
 }
 
@@ -47,6 +51,12 @@ export class Spawns {
   /** Spawn ids killed since the last rest: they stay dead (the page keeps this set across reaches). */
   readonly killed: Set<string>;
   private solid: () => readonly Blocker[];
+  /** HOOK (the Gravedigger's staged moments): called once when the hero is taken into the Bury (the pit), and once when the spade sticks and the ride is on offer. */
+  onGrab: (g: Gravedigger) => void = () => { };
+  onRideOffer: (g: Gravedigger) => void = () => { };
+  /** The ride began (the press took). */
+  onRide: (g: Gravedigger) => void = () => { };
+  private seen = new Map<Gravedigger, { staging: string | null; open: boolean }>();
   private bySim = new Map<Foe, Spawn>();
 
   /** `solid` gives the walls and doors foes may not pass now. */
@@ -76,6 +86,18 @@ export class Spawns {
   /** Foes awake and alive now. */
   get fighting(): Foe[] { return this.enc.alive.filter(f => this.bySim.get(f)?.awake && f.lockable); }
 
+  /** The awake Gravedigger, if any (alive or not). */
+  get digger(): Gravedigger | null { const s = this.list.find(x => x.foe instanceof Gravedigger && x.awake); return s ? s.foe as Gravedigger : null; }
+
+  /** The quick-time prompt now due, for the page's Prompt: the mash in the pit, the ride while the spade is stuck. */
+  prompt(): { action: 'attack' | 'jump'; text: string; secs: number } | null {
+    const g = this.digger; if (!g || g.dead) return null;
+    if (g.mode === 'bury' && g.stage >= BURY.pit && g.stage < BURY.free) return { action: 'attack', text: 'Mash to break free', secs: BURY.free - g.stage };
+    if (g.mode === 'stuck' && g.open > 0 && this.rideNear(g)) return { action: 'jump', text: 'Into his own grave', secs: g.open };
+    return null;
+  }
+  private rideNear(g: Gravedigger): boolean { const s = g.spadeAt(), m = this.enc.m; return Math.hypot(s.x - m.x, s.z - m.z) < RIDE_RANGE; }
+
   /** One step: foes wake and sleep with the hero's distance, the encounter runs the fight, foes are kept out of walls. Returns the simulated time. */
   step(dt: number, mx: number, mz: number, presses: Press[]): number {
     const m = this.enc.m;
@@ -86,7 +108,19 @@ export class Spawns {
       if (!s.awake) { if (hd < (WAKE[s.kind] ?? 12)) this.wake(s); }
       else if (d > LEASH && hd > LEASH) this.sleep(s);
     }
+    // the reward: a jump press while the spade is stuck and the hero is near takes the ride (and is not a jump)
+    const g = this.digger;
+    if (g && g.mode === 'stuck' && g.open > 0 && !m.dead && this.rideNear(g)) {
+      const i = presses.findIndex(p => p.a === 'jump' && !p.up);
+      if (i >= 0 && g.ride()) { presses = presses.filter(p => p.a !== 'jump'); this.onRide(g); }
+    }
     const t = this.enc.step(dt, mx, mz, presses);
+    if (g) {
+      const o = this.seen.get(g) ?? { staging: null, open: false };
+      if (g.staging === 'bury' && o.staging !== 'bury') this.onGrab(g);
+      if (g.mode === 'stuck' && g.open > 0 && !o.open) this.onRideOffer(g);
+      this.seen.set(g, { staging: g.staging, open: g.mode === 'stuck' && g.open > 0 });
+    }
     const bs = this.solid();
     for (const f of this.enc.alive) if (f.solid) { const p = pushOut(bs, f.x, f.z, f.r); f.x = p.x; f.z = p.z; }
     for (const e of this.enc.ev) if (e.k === 'foeDead') { const s = this.bySim.get(e.foe); if (s) this.killed.add(s.id); }

@@ -29,7 +29,9 @@ import { ASHFIELDS } from './world/regions/ashfields.ts';
 import { HUB } from './world/regions/hub.ts';
 import { INSCRIPTIONS, NOTES } from './world/regions/ashfieldsScript.ts';
 import type { Region, Reach } from './world/reach.ts';
-import { Mourner, Hound, HangingOne } from './foes/ashfields/index.ts';
+import { Mourner, Hound, HangingOne, Gravedigger } from './foes/ashfields/index.ts';
+import { standInView } from './world/gravediggerStandIn.ts';
+import { Prompt } from './game/moment.ts';
 import { HangingView, HoundView, MournerView, type FoeView, type MatFactory } from './foes/ashfields/views.ts';
 import { Talk } from './ui/talk.ts';
 import { Shop } from './ui/meta/shop.ts';
@@ -107,6 +109,7 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
   let lastReach = '';
 
   // the talk, the shops, the purse
+  const qte = new Prompt(app);
   const talk = new Talk(app);
   const smith = new Smith(app), ash = new Shop(app, 'ash');
   new Kauri(app);
@@ -123,11 +126,11 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
   const viewOf = (s: Spawn): FoeView => {
     if (s.foe instanceof HangingOne) return new HangingView(scene, gG, gGs, mkHanging, ropeMat, s.foe);
     if (s.foe instanceof Hound) return new HoundView(scene, gH, gHs, mkHound, s.foe);
-    const mv = new MournerView(scene, gM, gMs, mkFoe, s.foe as Mourner);
-    if (s.kind === 'elite') mv.group.scale.setScalar(1.3); // a stand-in for the Gravedigger: a big Mourner
-    return mv;
+    if (s.foe instanceof Gravedigger) return standInView(scene, gM, gMs, mkFoe, s.foe); // TEMP until GravediggerView: replace this one line
+    return new MournerView(scene, gM, gMs, mkFoe, s.foe as Mourner);
   };
   const clearFoes = () => {
+    qte.hide();
     if (!foes) return;
     for (const r of foes.rows) {
       r.v.group.removeFromParent();
@@ -142,6 +145,10 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
     const r = here();
     if (!r.entities.some(e => e.kind === 'foe')) return;
     const sp = new Spawns(m, r, killed, () => solids(r, isDoorOpen));
+    // HOOKS for the Gravedigger's staged moments (the pit, the ride): the sim already pins the hero and times both; a moment only stages them.
+    sp.onGrab = _g => { /* HOOK onGrab(sim): start the Bury moment here */ };
+    sp.onRideOffer = _g => { /* HOOK onRideOffer(sim): start the offer moment here (the spade is stuck for g.open seconds) */ };
+    sp.onRide = _g => { /* HOOK: the ride began (g.stage runs 0 to RIDE.len) */ };
     foes = { sp, rows: sp.list.map(s => ({ s, v: viewOf(s) })) };
   };
   // the Kauri that fly to the hero from a fallen foe, and the lock-on mark
@@ -261,6 +268,8 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
         fx.sparks.emit(p, up, e.dead ? 30 : 12, 3.4, 1.2, 1.4, t);
         exp.follow.hit(e.power, new THREE.Vector3(Math.sin(m.yaw), 0, Math.cos(m.yaw)));
         sound.play(e.power > 1.7 ? 'fleshH' : 'flesh', { x: e.foe.x, z: e.foe.z, gain: 0.7 });
+      } else if (e.k === 'trip') {
+        exp.follow.trauma = Math.max(exp.follow.trauma, 0.4); sound.play('hurt', { gain: 0.5 });
       } else if (e.k === 'foeDead') {
         sound.play('doom', { gain: 0.25 });
       } else if (e.k === 'hurt') {
@@ -335,6 +344,10 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
     pv.update(dt, m, t);
     if (sp) {
       feel();
+      if (sp.enc.iron > 0) { const n = sp.enc.iron; sp.enc.iron = 0; progress.change(p => { p.iron += n; }); panel.say(`Pyre-iron, ${n}.`, 3); }
+      const q = sp.prompt();
+      if (q && !qte.on) qte.show(q.action, q.text, q.secs, input.lastDevice === 'pad' ? 'pad' : 'keys'); else if (!q && qte.on) qte.hide();
+      qte.step(dt);
       if (sp.enc.kauri > 0) { const n = sp.enc.kauri; sp.enc.kauri = 0; progress.change(p => { p.kauri += n; }); }
     } else if (m.dead && dying < 0) dying = 0;
     // the dead stay down a while, then the world wakes them at the last shrine, and the foes rise again
