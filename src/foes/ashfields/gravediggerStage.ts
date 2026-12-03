@@ -206,6 +206,9 @@ export interface DiggerStageOpts {
   ground?: (x: number, z: number) => number;
   /** The input device, for the prompt's key. */
   device?: () => 'keys' | 'pad' | 'touch';
+  /** false: the page shows its own prompts and takes the ride press itself (the region: Spawns.prompt() and its jump press); the stage then never
+   *  shows its Prompt, and press() only knocks earth off the lens. Default true (the test stage: attack rides, the stage prompts). */
+  prompts?: boolean;
 }
 
 /** Drives the Gravedigger's staging on a page. Call, each step: press() before the referee (it takes the ride press), rate() for the step's time scale,
@@ -238,7 +241,7 @@ export class DiggerStage {
     this.graves = new Graves(o.scene, o.earth);
     this.clods = new Clods(o.scene, o.earth);
     this.dirt = new Dirt(o.app);
-    this.offer = new Offer(this.moment, offerSpec(o.m, () => ({ x: o.d.x, y: 2.3, z: o.d.z, tilt: 34, back: 2.8 })), (_r, secs) => this.qte.show('attack', DIGGER_PRESS.ride, secs, this.dev()));
+    this.offer = new Offer(this.moment, offerSpec(o.m, () => ({ x: o.d.x, y: 2.3, z: o.d.z, tilt: 34, back: 2.8 })), (_r, secs) => { if (o.prompts !== false) this.qte.show('attack', DIGGER_PRESS.ride, secs, this.dev()); });
     this.crack = new THREE.Mesh(tagMat(new THREE.PlaneGeometry(1, 1, 8, 1).rotateX(-Math.PI / 2).translate(0, 0.015, 0.5), 59, 20), o.earth);
     this.crack.visible = false; o.scene.add(this.crack);
   }
@@ -415,7 +418,7 @@ export class DiggerStage {
       this.clods.throw(V(m.x, 0.2, m.z), UP, 24, 5, 0.9, 0.09); fx.puffs.emit(V(m.x, 0, m.z), 18, 3, 1.2, t);
       sound.play('break', { gain: 0.8, x: m.x, z: m.z }); sound.play('hurt', { gain: 0.5 }); this.moment.kick(0.8);
     });
-    this.once('pit', s, BURY.pit, () => { this.qte.show('attack', DIGGER_PRESS.mash, BURY.free - BURY.pit, this.dev()); sound.play('thud', { gain: 0.6 }); });
+    this.once('pit', s, BURY.pit, () => { if (this.o.prompts !== false) this.qte.show('attack', DIGGER_PRESS.mash, BURY.free - BURY.pit, this.dev()); sound.play('thud', { gain: 0.6 }); });
     // a spadeful: off his blade at the throw, at the lens a beat later
     for (const [n, a, b] of [['t1', BURY_BEATS.throw1, BURY_BEATS.hit1], ['t2', BURY_BEATS.throw2, BURY_BEATS.hit2]] as const) {
       this.once(n, s, a, () => { const eye = V(m.x, 0.4, m.z), dir = eye.clone().sub(view.tip); this.clods.throw(view.tip.clone(), dir.normalize(), 16, dir.length() / 0.14 + 6, 0.12, 0.07, 0.6); sound.play('whooshH', { gain: 0.5, x: d.x, z: d.z }); });
