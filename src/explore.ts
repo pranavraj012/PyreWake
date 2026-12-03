@@ -221,6 +221,8 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
     for (const [id, vw] of views) vw.group.visible = id === to.reach;
     place.reach = to.reach;
     place.h = groundAt(here(), to.x, to.z) ?? 0;
+    pv.groundY = place.h;
+    pv.offset.set(0, place.h, 0);
     m.revive(to.x, to.z, to.yaw);
     m.moveYaw = to.yaw;
     m.speed = 0;
@@ -388,6 +390,7 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
       v.hp = Math.min(v.hp, Math.max(0, sp.enc.hp / D.hp * v.max));
     } : undefined;
     const st = stepHero(r, place, m, dt, mx, mz, presses, isDoorOpen, drive);
+    pv.groundY = place.h;
     if (stage) { stage.step(dt, t); pv.tumble = stage.hero(tmpV); pv.offset.set(tmpV.x, place.h + tmpV.y, tmpV.z); } else { pv.offset.set(0, place.h, 0); pv.tumble = 0; }
     pv.update(dt, m, t);
     if (sp) {
