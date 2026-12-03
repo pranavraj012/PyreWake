@@ -6,17 +6,23 @@
 //   t (s)     shot                         camera                                         the viewer must understand
 //   0.0-0.6   medium, low, 3/4 behind hero  eased push-in, knee high                       his spade is coming down at the ground at your feet
 //   0.6-1.1   wide, low, side-on            hard cut, static                               he levers the ground open; you drop in to the waist
-//   1.1-3.4   POV in the pit, at the lip    locked on him, slow drift; jolts on each throw you are stuck and he is filling the grave: two
-//                                                                                          spadefuls hit the lens (the frame browns and darkens);
-//                                                                                          the mash prompt sits low in this shot
-//   3.4-3.8   insert, low beside the hero   hard cut                                       your arm and the burning blade burst out of the earth
-//   3.8-4.5   medium, 3/4 front             eased pull-back, then the follow cam           you are out; he staggers back from the fire
+//   1.1-3.4   POV in the pit, at the lip    locked on him, slow drift; a kick on each hit, you are stuck and he is filling the grave: three
+//                                           the lens narrowing as he leans closer           spadefuls (scoop, swing back, throw at 1.62, 2.27, 2.92);
+//                                                                                          each clump seen flying at the lens for 0.3 s, then wet
+//                                                                                          earth on the glass, each darker; the mash prompt small,
+//                                                                                          in the bottom of this shot (lowPrompt)
+//   3.4-3.6   insert on the ground at the lip hard cut, him out of frame                   the earth breaks: the arm and the burning blade come through
+//   3.6-3.95  low, a step back                hard cut                                       the hero rising out of it, blade up
+//   3.95-4.5  medium, 3/4 front              eased pull-back, then the follow cam           you are out; he staggers back from the fire
 //
-//   "Into His Own Grave" (the hero's reward; RIDE: leap 0.5, hit 1.6, len 3.0); offered while the spade is stuck, with the low looming shot.
-//   0.0-0.85  medium, low, side-on           slow push along the haft                       you vault onto the stuck haft; he wrenches it and it
-//                                                                                          throws you up like a beam
+//   "Into His Own Grave" (the hero's reward; RIDE: leap 0.5, hit 1.6, len 3.0). The offer, while the spade is stuck: low, side-on to the
+//   stuck haft from the side away from the hero (the man heaving at it fills the frame, the hero across the shot), time at 0.35, the prompt.
+//   0.0-0.85  medium, low, side-on on the   slow push in                                    you come in and your feet land on the haft (0.5); a beat
+//             point of the haft he lands on                                                  of balance, crouched (time at 0.45); it springs under you
+//                                                                                          and throws you up like a beam
 //   0.85-1.6  low, under him, looking up    tilt up with the hero                          you are above him, blade down, falling on him (slowed)
-//   1.6-2.05  insert on his left shoulder    hard cut, close; 100 ms hit-stop, shake        the blade goes in: sparks, fire, his whole body buckles
+//   1.6-2.05  insert: behind him and to his  hard cut; 100 ms hit-stop, shake               the blade's line down into his shoulder against the sky;
+//             left, low, looking up past the                                                the hero above it, his body beyond the shoulder
 //   2.05-3.0  wide, low, side-on             hard cut, slow drift                           he goes over backwards into a grave; you land in front
 import * as THREE from 'three';
 import { Moment, Offer, Prompt, offerSpec, type MomentSpec } from '../../game/moment.ts';
@@ -26,18 +32,20 @@ import type { Motor, Press } from '../../player/motor.ts';
 import type { PlayerView } from '../../player/view.ts';
 import type { Fx } from '../../render/impact.ts';
 import { KHANDA } from '../../weapons/khanda.ts';
-import type { Clip } from '../../anim/pose.ts';
+import { clip, type Clip } from '../../anim/pose.ts';
 import { tagMat } from './foeView.ts';
 import type { Gravedigger } from './gravedigger.ts';
 import { BURY, HOLE, RIDE } from './gravediggerMoves.ts';
-import { BURY_HEAP, DEATH_PIT, RIDE_PIT, type GravediggerView } from './gravediggerView.ts';
+import { BURY_HEAP, CUT_TIP, DEATH_PIT, RIDE_PIT, type GravediggerView } from './gravediggerView.ts';
 
 const E = (a: number, b: number, t: number) => { const k = Math.max(0, Math.min(1, (t - a) / (b - a))); return k * k * (3 - 2 * k); };
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const UP = V(0, 1, 0);
 
 /** The Bury's beats, on the stage clock: the throws (each spadeful leaves the blade, and hits the lens a beat later). */
-export const BURY_BEATS = { drive: 0.22, crack: 0.3, throw1: 2.02, hit1: 2.16, throw2: 2.8, hit2: 2.94, burst: BURY.free };
+export const BURY_BEATS = { drive: 0.22, crack: 0.3, throw1: 1.62, hit1: 1.92, throw2: 2.27, hit2: 2.57, throw3: 2.92, hit3: 3.22, burst: BURY.free };
+/** The three spadefuls: [throw, hit, how much earth]; each darker than the last. */
+const SPADEFULS = [[BURY_BEATS.throw1, BURY_BEATS.hit1, 0.7], [BURY_BEATS.throw2, BURY_BEATS.hit2, 1.1], [BURY_BEATS.throw3, BURY_BEATS.hit3, 1.6]] as const;
 /** The ride's beats: the haft springs, the blade lands. */
 export const RIDE_BEATS = { land: 0.5, spring: 0.78, apex: 1.15, hit: RIDE.hit, off: 2.05, ground: 2.5 };
 /** The text of the prompts (STYLE: short, a verb). */
@@ -68,15 +76,26 @@ export class Clods {
       it.o.visible = true; it.o.scale.setScalar(it.s);
     }
   }
+  /** count big lumps lobbed from p to arrive at `to` after `secs` (on the same gravity), gone just short of it (they become the earth on the lens). */
+  lob(p: THREE.Vector3, to: THREE.Vector3, secs: number, count: number, size: number) {
+    for (let k = 0; k < count; k++) {
+      const it = this.items[this.i]; this.i = (this.i + 1) % this.items.length;
+      const aim = to.clone().add(V((Math.random() - 0.5) * 0.25 * (k ? 1 : 0), (Math.random() - 0.5) * 0.15 * (k ? 1 : 0), (Math.random() - 0.5) * 0.25 * (k ? 1 : 0)));
+      it.o.position.copy(p).add(V((Math.random() - 0.5) * 0.12, 0, (Math.random() - 0.5) * 0.12));
+      it.v.copy(aim).sub(it.o.position).divideScalar(secs); it.v.y += 0.5 * 22 * secs;
+      it.spin.set(Math.random() * 6, Math.random() * 6, Math.random() * 6); it.age = 0; it.life = secs * 0.8; it.s = size * (k ? 0.35 + Math.random() * 0.4 : 1);
+      it.o.visible = true; it.o.scale.setScalar(it.s);
+    }
+  }
   step(dt: number, ground: (x: number, z: number) => number) {
     for (const it of this.items) {
       if (!it.o.visible) continue;
       it.age += dt; if (it.age > it.life) { it.o.visible = false; continue; }
       const p = it.o.position, g = ground(p.x, p.z);
       it.v.y -= 22 * dt; p.addScaledVector(it.v, dt);
-      if (p.y < g + it.s * 0.4) { p.y = g + it.s * 0.4; it.v.multiplyScalar(0.25); it.v.y = Math.abs(it.v.y) * 0.3; it.spin.multiplyScalar(0.3); }
+      if (it.life > 0.5 && p.y < g + it.s * 0.4) { p.y = g + it.s * 0.4; it.v.multiplyScalar(0.25); it.v.y = Math.abs(it.v.y) * 0.3; it.spin.multiplyScalar(0.3); }
       it.o.rotation.x += it.spin.x * dt; it.o.rotation.y += it.spin.y * dt; it.o.rotation.z += it.spin.z * dt;
-      it.o.scale.setScalar(it.s * (1 - E(it.life - 0.35, it.life, it.age)));
+      if (it.life > 0.5) it.o.scale.setScalar(it.s * (1 - E(it.life - 0.35, it.life, it.age)));
     }
   }
   clear() { for (const it of this.items) it.o.visible = false; }
@@ -138,48 +157,85 @@ export class Graves {
 }
 
 // ---------------------------------------------------------------- the dirt on the lens
-/** Earth on the lens (the Bury's spadefuls) and the brown edges of the Shovelful's blinding: a canvas over the picture, under the HUD and the prompt. */
+/** One clump of wet earth on the glass: a ragged outline (radius per angle), a crumb ring and grit, and a drip that runs down from its bottom. */
+interface Clump { x: number; y: number; r: number; edge: number[]; crumbs: number[]; drip: number; dripV: number; dripW: number; tone: number }
+/** Earth on the lens (the Bury's spadefuls) and the brown edges of the Shovelful's blinding: a canvas over the picture, under the HUD and the prompt.
+ *  The earth is wet and dark: opaque warm-brown cores with a wet sheen, crumbly edges with grit flung round them, and drips that slide down. */
 export class Dirt {
   readonly el: HTMLCanvasElement;
   private g: CanvasRenderingContext2D;
-  /** 0-1: how much earth is on the lens (decays when cleared). */
-  load = 0; private edge = 0; private dirty = true; private seeds: { x: number; y: number; r: number; a: number; lumps: number[] }[] = [];
+  /** 0-1: how much earth is on the lens. */
+  load = 0; private edge = 0; private clumps: Clump[] = []; private moving = false;
   constructor(parent: HTMLElement) {
     this.el = document.createElement('canvas'); this.el.className = 'dirt';
     Object.assign(this.el.style, { position: 'absolute', inset: '0', width: '100%', height: '100%', pointerEvents: 'none', zIndex: '2', opacity: '0' });
     parent.appendChild(this.el); this.g = this.el.getContext('2d')!;
   }
-  /** A spadeful hits the lens: a wet brown splash, thick at the middle-bottom where it struck. */
+  /** A spadeful hits the lens: k 0.5-1.3, how big. Clumps land round the point it struck (low and to the middle), the biggest where it struck. */
   splat(k = 1) {
-    for (let i = 0; i < 26 * k; i++) {
-      const a = Math.random() * 6.28, r = Math.pow(Math.random(), 0.7) * 0.55, lumps: number[] = [];
-      // each splat a clot of smaller lumps with a drip or a fleck thrown off it (dx, dy, radius as parts of the splat's)
-      for (let n = 0; n < 5; n++) lumps.push((Math.random() - 0.5) * 1.1, (Math.random() - 0.3) * 0.9, 0.35 + Math.random() * 0.5);
-      lumps.push((Math.random() - 0.5) * 0.4, 1.1 + Math.random() * 0.9, 0.16 + Math.random() * 0.12);
-      this.seeds.push({ x: 0.5 + Math.cos(a) * r * 0.9, y: 0.62 + Math.sin(a) * r * 0.6, r: 0.03 + Math.random() * 0.12 * (1 - r), a: 0.55 + Math.random() * 0.4, lumps });
+    const cx = 0.5 + (Math.random() - 0.5) * 0.36, cy = 0.6 + (Math.random() - 0.5) * 0.14, n = Math.round(2 + 5 * k);
+    for (let i = 0; i < n; i++) {
+      const main = i === 0, a = Math.random() * 6.283, d = main ? 0 : Math.pow(Math.random(), 0.8) * (0.22 + 0.25 * k);
+      const r = main ? 0.05 + 0.06 * k : (0.018 + Math.random() * 0.05) * (1 - d * 0.9);
+      const edge: number[] = [], crumbs: number[] = [];
+      for (let e = 0; e < 11; e++) edge.push(0.78 + Math.random() * 0.34);
+      for (let c = 0; c < 10 + 160 * r; c++) { const ca = Math.random() * 6.283, cd = 1.02 + Math.pow(Math.random(), 2.5) * 0.8; crumbs.push(Math.cos(ca) * cd, Math.sin(ca) * cd * 0.86, 0.015 + Math.random() * 0.045); }
+      this.clumps.push({ x: cx + Math.cos(a) * d * 0.95, y: cy + Math.sin(a) * d * 0.55, r, edge, crumbs, drip: 0, dripV: Math.random() < 0.55 ? 0.05 + Math.random() * 0.12 : 0, dripW: 0.18 + Math.random() * 0.2, tone: Math.random() });
     }
-    this.load = Math.min(1, this.load + 0.5 * k); this.dirty = true;
+    this.load = Math.min(1, this.load + 0.45 * k); this.moving = true;
   }
   /** Earth knocked off (a mash press shakes a little loose; the burst throws it all off). */
-  shake(k: number) { this.load = Math.max(0, this.load - k); if (this.load <= 0.01) this.seeds = []; }
-  /** Draws: earth `load`, the brown edge `blind` (0-1). */
-  step(blind: number) {
+  shake(k: number) {
+    this.load = Math.max(0, this.load - k);
+    // the smallest clumps fall away first
+    if (this.clumps.length) { this.clumps.sort((a, b) => b.r - a.r); this.clumps.length = Math.ceil(this.clumps.length * (1 - Math.min(0.5, k * 2))); this.moving = true; }
+    if (this.load <= 0.01) this.clumps = [];
+  }
+  /** Draws: the brown edge `blind` (0-1); `dt` runs the drips. */
+  step(blind: number, dt = 1 / 60) {
+    blind = Math.max(blind, Math.min(0.85, this.load * 0.75));
     const w = this.el.clientWidth, h = this.el.clientHeight;
-    if (w && (this.el.width !== Math.round(w / 2) || this.dirty || Math.abs(this.edge - blind) > 0.02)) {
-      this.el.width = Math.round(w / 2); this.el.height = Math.round(h / 2); this.dirty = false; this.edge = blind;
+    for (const c of this.clumps) if (c.dripV > 0 && c.drip < 0.35) { c.drip += c.dripV * dt; this.moving = true; }
+    if (w && (this.el.width !== Math.round(w / 2) || this.moving || Math.abs(this.edge - blind) > 0.02)) {
+      this.el.width = Math.round(w / 2); this.el.height = Math.round(h / 2); this.moving = false; this.edge = blind;
       const g = this.g, W = this.el.width, H = this.el.height;
       g.clearRect(0, 0, W, H);
-      if (blind > 0) { const gr = g.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.22, W / 2, H / 2, Math.max(W, H) * 0.7); gr.addColorStop(0, 'rgba(40,28,18,0)'); gr.addColorStop(0.6, `rgba(48,33,20,${0.55 * blind})`); gr.addColorStop(1, `rgba(30,20,12,${0.95 * blind})`); g.fillStyle = gr; g.fillRect(0, 0, W, H); }
-      for (const s of this.seeds) for (let i = 0; i < s.lumps.length; i += 3) {
-        const x = (s.x + s.lumps[i] * s.r) * W, y = s.y * H + s.lumps[i + 1] * s.r * W, rr = s.lumps[i + 2] * s.r * W;
-        const gr = g.createRadialGradient(x - rr * 0.25, y - rr * 0.3, 0, x, y, rr);
-        gr.addColorStop(0, `rgba(70,50,32,${s.a})`); gr.addColorStop(0.35, `rgba(38,26,16,${s.a})`); gr.addColorStop(0.85, `rgba(46,32,20,${s.a * 0.85})`); gr.addColorStop(1, 'rgba(50,35,22,0)');
-        g.fillStyle = gr; g.beginPath(); g.ellipse(x, y, rr, rr * (0.7 + 0.3 * s.lumps[i + 2]), s.lumps[i] * 2, 0, 6.283); g.fill();
-      }
+      if (blind > 0) { const gr = g.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.22, W / 2, H / 2, Math.max(W, H) * 0.7); gr.addColorStop(0, 'rgba(40,24,12,0)'); gr.addColorStop(0.6, `rgba(52,32,16,${0.6 * blind})`); gr.addColorStop(1, `rgba(32,19,9,${0.96 * blind})`); g.fillStyle = gr; g.fillRect(0, 0, W, H); }
+      for (const c of this.clumps) this.clump(g, c, W, H);
     }
-    this.el.style.opacity = String(Math.min(1, Math.max(blind, this.load * 1.25)));
+    this.el.style.opacity = this.clumps.length || blind > 0 ? '1' : '0';
   }
-  clear() { this.load = 0; this.seeds = []; this.dirty = true; }
+  private clump(g: CanvasRenderingContext2D, c: Clump, W: number, H: number) {
+    const x = c.x * W, y = c.y * H, r = c.r * W, n = c.edge.length;
+    // warm earth: dark umber, a little redder or yellower clump to clump
+    const R = 58 + 18 * c.tone, G = 36 + 8 * c.tone, B = 18;
+    // the drip: a tapering run of wet earth sliding down from under it
+    if (c.drip > 0) {
+      const dl = c.drip * H, dw = r * c.dripW;
+      g.fillStyle = `rgba(${R - 14},${G - 10},${B - 6},0.92)`;
+      g.beginPath(); g.moveTo(x - dw, y + r * 0.5); g.quadraticCurveTo(x - dw * 0.6, y + r * 0.6 + dl * 0.6, x, y + r * 0.6 + dl); g.quadraticCurveTo(x + dw * 0.6, y + r * 0.6 + dl * 0.6, x + dw, y + r * 0.5); g.fill();
+      g.beginPath(); g.arc(x, y + r * 0.55 + dl, dw * 0.9, 0, 6.283); g.fill();
+    }
+    // the core: an opaque ragged lump
+    g.beginPath();
+    const pt = (e: number) => { const a = (e % n) / n * 6.283, rr = r * c.edge[e % n]; return [x + Math.cos(a) * rr, y + Math.sin(a) * rr * 0.86]; };
+    // a smooth, lumpy outline: curves through the midpoints, each edge point a control
+    const m0 = pt(0), m1 = pt(1); g.moveTo((m0[0] + m1[0]) / 2, (m0[1] + m1[1]) / 2);
+    for (let e = 1; e <= n; e++) { const a = pt(e), b = pt(e + 1); g.quadraticCurveTo(a[0], a[1], (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); }
+    g.closePath();
+    const core = g.createRadialGradient(x - r * 0.2, y - r * 0.25, r * 0.05, x, y, r * 1.15);
+    core.addColorStop(0, `rgba(${R + 22},${G + 14},${B + 8},1)`); core.addColorStop(0.45, `rgba(${R - 8},${G - 8},${B - 4},1)`); core.addColorStop(1, `rgba(${R - 26},${G - 20},${B - 10},0.97)`);
+    g.fillStyle = core; g.fill();
+    // the wet sheen: a hard little highlight near the top
+    g.fillStyle = 'rgba(190,150,110,0.28)'; g.beginPath(); g.ellipse(x - r * 0.28, y - r * 0.35, r * 0.22, r * 0.09, -0.5, 0, 6.283); g.fill();
+    // the crumbly edge and the grit flung round it
+    for (let i = 0; i < c.crumbs.length; i += 3) {
+      const px = x + c.crumbs[i] * r, py = y + c.crumbs[i + 1] * r, cr = c.crumbs[i + 2] * r + 0.6;
+      g.fillStyle = i % 2 ? `rgba(${R - 20},${G - 16},${B - 8},0.95)` : `rgba(${R + 30},${G + 20},${B + 10},0.85)`;
+      g.beginPath(); g.arc(px, py, cr, 0, 6.283); g.fill();
+    }
+  }
+  clear() { this.load = 0; this.clumps = []; this.moving = true; }
   dispose() { this.el.remove(); }
 }
 
@@ -188,7 +244,30 @@ let burstClip: Clip | null = null, rideClip: Clip | null = null;
 /** Bursting out of the pit: the rising cut, the blade coming up out of the earth on fire. */
 export function heroBurst(): Clip { return burstClip ??= retime('gdBurst', KHANDA.clips.risingCut, BURY.len - BURY.free, warp([[0, 0.1], [0.22, 0.28], [0.5, 0.5], [1.05, 1.1]])); }
 /** The ride: crouched on the haft, in the air blade down, then the plunge into his shoulder at RIDE.hit. */
-export function heroRide(): Clip { return rideClip ??= compose('gdRide', RIDE.len, [{ src: KHANDA.clips.plunge, hit: 0.3, at: 1.3, k: 1 }, { src: KHANDA.clips.plungeHit, hit: 0.0, at: RIDE.hit, k: 1.05 }]); }
+export function heroRide(): Clip {
+  if (rideClip) return rideClip;
+  const c = compose('gdRide', RIDE.len, [{ src: KHANDA.clips.plunge, hit: 0.3, at: 1.3, k: 1 }, { src: KHANDA.clips.plungeHit, hit: 0.0, at: RIDE.hit, k: 1.05 }]);
+  // crouched on the haft, feet on it, the sword arm out for balance; the knees load before the spring
+  const k0 = c.keys[0] as unknown as Record<string, number>;
+  const crouch = (t: number, low: number) => ({ ...k0, t, air: 1, hy: -0.18 - 0.12 * low, hp: 18 + 10 * low, sp: 10 + 6 * low, np: -14, re: 40, rl: 0.4, be: -40, le: 40, ll: 0.3, fly: 0.03, fry: 0.03, flz: 0.2, frz: -0.24, flp: 0, frp: 0 });
+  const keys = [...c.keys.filter(k => k.t < 0.46 || k.t > 0.79), crouch(0.5, 0.6), crouch(0.58, 0.2), crouch(0.74, 1)].sort((a, b) => a.t - b.t) as typeof c.keys;
+  return rideClip = clip('gdRide', { ...c, keys });
+}
+
+// ---------------------------------------------------------------- the prompt, low in the shot
+let lowStyle = false;
+/** A Prompt that sits low and small in the frame (the bottom fifth, under the subject, never over a face), for the Gravedigger's two moments.
+ *  The region page can make its own quick-time prompt with this too, so it reads the same as on the test stage. */
+export function lowPrompt(app: HTMLElement): Prompt {
+  if (!lowStyle) {
+    lowStyle = true;
+    const st = document.createElement('style');
+    st.textContent = '.gd-low{position:absolute;inset:0;pointer-events:none;z-index:6}.gd-low .qte{bottom:6.5%;transform:translateX(-50%) scale(.56);transform-origin:50% 100%;gap:6px}.gd-low .qte kbd{box-shadow:0 0 22px #ff7a1e80}';
+    document.head.appendChild(st);
+  }
+  const box = document.createElement('div'); box.className = 'gd-low'; app.appendChild(box);
+  return new Prompt(box);
+}
 
 // ---------------------------------------------------------------- the stage
 export interface DiggerStageOpts {
@@ -237,11 +316,11 @@ export class DiggerStage {
 
   constructor(o: DiggerStageOpts) {
     this.o = o; this.ground = o.ground ?? (() => 0);
-    this.qte = new Prompt(o.app);
+    this.qte = lowPrompt(o.app);
     this.graves = new Graves(o.scene, o.earth);
     this.clods = new Clods(o.scene, o.earth);
     this.dirt = new Dirt(o.app);
-    this.offer = new Offer(this.moment, offerSpec(o.m, () => ({ x: o.d.x, y: 2.3, z: o.d.z, tilt: 34, back: 2.8 })), (_r, secs) => { if (o.prompts !== false) this.qte.show('attack', DIGGER_PRESS.ride, secs, this.dev()); });
+    this.offer = new Offer(this.moment, this.offerShot(), (_r, secs) => { if (o.prompts !== false) this.qte.show('attack', DIGGER_PRESS.ride, secs, this.dev()); });
     this.crack = new THREE.Mesh(tagMat(new THREE.PlaneGeometry(1, 1, 8, 1).rotateX(-Math.PI / 2).translate(0, 0.015, 0.5), 59, 20), o.earth);
     this.crack.visible = false; o.scene.add(this.crack);
   }
@@ -253,7 +332,7 @@ export class DiggerStage {
     if (this.staged === 'ride') {
       const t = d.stage;
       if (t >= RIDE_BEATS.hit) { if (this.hitAt < 0) this.hitAt = this.real * 1000; if (this.real * 1000 - this.hitAt < 100) return 0.02; return 1; }
-      return t > RIDE_BEATS.apex ? 0.55 : 1;
+      return t > RIDE_BEATS.apex ? 0.55 : t > RIDE_BEATS.land && t < RIDE_BEATS.spring ? 0.45 : 1;
     }
     if (this.staged === 'bury') {
       const t = d.stage;
@@ -300,7 +379,7 @@ export class DiggerStage {
     this.offer.step(dt, !this.staged && d.mode === 'stuck' && d.open > 0 && !m.dead ? 'ride' : null, d.open, this.staged !== null);
     this.qte.step(dt);
     if (this.qte.on && !this.staged && d.mode !== 'stuck' && d.mode !== 'bury') this.qte.hide();
-    this.dirt.step(Math.min(1, d.blind * 1.4));
+    this.dirt.step(Math.min(1, d.blind * 1.4), dt);
     document.body.classList.toggle('letter', this.moment.letterbox);
     // first person: the hero's body, eye trail and blade trail out of the lens
     const hide = this.moment.hideHero;
@@ -378,23 +457,31 @@ export class DiggerStage {
           view.bonePos('head', H);
           const jolt = this.joltAt(t), sw = 0.06 * Math.sin(t * 1.3), k = E(BURY.pit, BURY.pit + 0.35, t);
           eye.set(hx + sx * sw - ux * 0.05, 0.34 + 0.02 * Math.sin(t * 2.1) - 0.05 * jolt, hz + sz * sw - uz * 0.05);
-          at.set(H.x * 0.85 + hx * 0.15 + sx * 0.25 * Math.sin(t * 0.8), (H.y - 0.25) * k + 0.6 * (1 - k) - 0.6 * jolt, H.z * 0.85 + hz * 0.15 + sz * 0.25 * Math.sin(t * 0.8));
-          return 74 - 4 * E(BURY.pit, BURY.free, t);
+          at.set(H.x * 0.85 + hx * 0.15 + sx * 0.2 * Math.sin(t * 0.8), (H.y - 0.5) * k + 0.6 * (1 - k) - 0.6 * jolt, H.z * 0.85 + hz * 0.15 + sz * 0.2 * Math.sin(t * 0.8));
+          // the lens narrows a little on each spadeful: he looms
+          let n = 0; for (const [, h] of SPADEFULS) if (t >= h) n++;
+          return 76 - 4 * n - 3 * jolt;
         }
-        if (t < BURY.free + 0.4) {
-          // the insert: low beside the hero, the arm and the blade coming up out of the earth on fire
-          eye.set(hx - ux * 0.6 + sx * 1.7, 0.45, hz - uz * 0.6 + sz * 1.7);
-          at.set(hx + ux * 0.25, 1.0 + 0.6 * E(BURY.free, BURY.free + 0.4, t), hz + uz * 0.25); return 44;
+        if (t < BURY.free + 0.2) {
+          // the insert: on the ground at the lip, side-on, him out of frame: the earth breaking and the arm and the burning blade coming through it
+          eye.set(hx - ux * 0.9 + sx * 2.0, 0.28, hz - uz * 0.9 + sz * 2.0);
+          at.set(hx + ux * 0.1, 0.35 + 0.5 * E(BURY.free, BURY.free + 0.2, t), hz + uz * 0.1); return 40;
+        }
+        if (t < BURY.free + 0.55) {
+          // the hero rising out of it, the blade up: low, a step back, him at the edge of the frame
+          const k = E(BURY.free + 0.2, BURY.free + 0.55, t);
+          eye.set(hx - ux * 1.6 + sx * 2.6, 0.5 + 0.2 * k, hz - uz * 1.6 + sz * 2.6);
+          at.set(hx + ux * 0.6, 1.0 + 0.3 * k, hz + uz * 0.6); return 48;
         }
         // 3/4 front of the hero, pulling back: he is out, the man staggering away from the fire
-        const k = E(BURY.free + 0.4, BURY.len, t);
+        const k = E(BURY.free + 0.55, BURY.len, t);
         eye.set(hx + ux * (1.6 + 0.4 * k) + sx * (2.6 + 0.8 * k) - ux * 0.0, 1.35 + 0.35 * k, hz + uz * (1.6 + 0.4 * k) + sz * (2.6 + 0.8 * k));
         at.set((hx + d.x) * 0.5, 1.25, (hz + d.z) * 0.5); return 54 + 4 * k;
       },
     };
   }
   /** The lens jolting back as earth hits it. */
-  private joltAt(t: number) { let j = 0; for (const h of [BURY_BEATS.hit1, BURY_BEATS.hit2]) if (t >= h) j = Math.max(j, Math.exp(-(t - h) * 9) * (t - h < 0.05 ? (t - h) / 0.05 : 1)); return j; }
+  private joltAt(t: number) { let j = 0; for (const [, h] of SPADEFULS) if (t >= h) j = Math.max(j, Math.exp(-(t - h) * 9) * (t - h < 0.05 ? (t - h) / 0.05 : 1)); return j; }
 
   private buryStep(t: number) {
     const { d, m, pv, fx, view } = this.o, s = d.stage;
@@ -420,16 +507,18 @@ export class DiggerStage {
     });
     this.once('pit', s, BURY.pit, () => { if (this.o.prompts !== false) this.qte.show('attack', DIGGER_PRESS.mash, BURY.free - BURY.pit, this.dev()); sound.play('thud', { gain: 0.6 }); });
     // a spadeful: off his blade at the throw, at the lens a beat later
-    for (const [n, a, b] of [['t1', BURY_BEATS.throw1, BURY_BEATS.hit1], ['t2', BURY_BEATS.throw2, BURY_BEATS.hit2]] as const) {
-      this.once(n, s, a, () => { const eye = V(m.x, 0.4, m.z), dir = eye.clone().sub(view.tip); this.clods.throw(view.tip.clone(), dir.normalize(), 16, dir.length() / 0.14 + 6, 0.12, 0.07, 0.6); sound.play('whooshH', { gain: 0.5, x: d.x, z: d.z }); });
-      this.once(n + 'h', s, b, () => { this.dirt.splat(n === 't1' ? 0.8 : 1.1); this.moment.kick(0.5); sound.play('thud', { gain: 0.9 }); sound.play('land', { gain: 0.7 }); fx.puffs.emit(V(m.x, 0.1, m.z), 8, 1.4, 0.8, t); });
-    }
+    SPADEFULS.forEach(([a, b, k], i) => {
+      const n = 't' + i;
+      // the lens is at the hero's eye in the pit (0.34 m up): the clump arrives there at the hit, in the stage's own seconds
+      this.once(n, s, a, () => { const eye = V(m.x, 0.34, m.z), from = this.local([-0.05, 1.5, 0.95]); this.clods.lob(from, eye, b - a, 5, 0.17 + 0.03 * i); this.clods.throw(from.clone(), V(-uz, 0.8, ux), 5, 2.2, 0.6, 0.045, 0.8); sound.play('whooshH', { gain: 0.55, x: d.x, z: d.z }); });
+      this.once(n + 'h', s, b, () => { this.dirt.splat(k); this.moment.kick(0.3 + 0.25 * k); sound.play('thud', { gain: 0.8 + 0.15 * k }); sound.play('land', { gain: 0.7 }); fx.puffs.emit(V(m.x, 0.1, m.z), 8, 1.4, 0.8, t); });
+    });
     // the burst: the earth thrown off, the blade's fire, him thrown back
     if (s >= BURY.free && !this.done.has('burst')) {
       this.done.add('burst'); this.dirt.clear(); this.qte.hide();
       m.beginClip(heroBurst());
       const hand = V(m.x + ux * 0.3, 0.9, m.z + uz * 0.3);
-      this.clods.throw(V(m.x, 0.3, m.z), UP, 30, 7, 0.8, 0.09); fx.puffs.emit(V(m.x, 0, m.z), 20, 3.4, 1.2, t);
+      this.clods.throw(V(m.x, 0.3, m.z), UP, 18, 6, 0.8, 0.08); fx.puffs.emit(V(m.x, 0, m.z), 14, 3.0, 1.1, t);
       fx.bursts.add('fire', hand.clone(), 2.4, 0.5, t); fx.bursts.add('flare', hand.clone().setY(1.4), 2.6, 0.3, t); fx.bursts.add('ring', V(m.x, 0.05, m.z), 2.6, 0.5, t);
       fx.sparks.emit(hand, UP, 90, 7, 1.4, 1.0, t);
       sound.play('erupt', { gain: 0.9 }); sound.play('fire', { gain: 0.9 }); this.moment.kick(1);
@@ -440,6 +529,21 @@ export class DiggerStage {
   }
 
   // ---------------------------------------------------------------- Into His Own Grave
+  /** The offer: low, side-on to the stuck haft from the side away from the hero (so he is across the shot, never in front of it): the man
+   *  heaving at his stuck spade fills the frame, the hero beyond. A slow push in. */
+  private offerShot(): MomentSpec {
+    const { d, m } = this.o, T = V(), M = V();
+    return {
+      letterbox: true, rate: () => 0.35,
+      frame: (t, eye, at) => {
+        const fx = Math.sin(d.yaw), fz = Math.cos(d.yaw), px = -fz, pz = fx;
+        this.local(CUT_TIP, T); M.set((d.x + T.x) / 2, 0, (d.z + T.z) / 2);
+        const side = (m.x - M.x) * px + (m.z - M.z) * pz > 0 ? -1 : 1, u = Math.min(1, t / 1.2), dist = 4.4 - 0.7 * u;
+        eye.set(M.x + px * side * dist - fx * 0.6, 0.55, M.z + pz * side * dist - fz * 0.6);
+        at.set(M.x, 1.0, M.z); return 50 - 3 * u;
+      },
+    };
+  }
   private rideSpec(): MomentSpec {
     const { d, m, view } = this.o, S2 = V(), F = V();
     return {
@@ -449,10 +553,10 @@ export class DiggerStage {
         const side = 1, px = -fz * side, pz = fx * side; // his left, in the world
         const hp = this.P;
         if (t < RIDE_BEATS.spring + 0.07) {
-          // side-on to the haft, low; a slow push along it
-          const k = E(0, RIDE_BEATS.spring, t), mid = this.local([0, 0, 1.9]);
-          eye.set(mid.x + px * (5.4 - 0.8 * k), 0.75, mid.z + pz * (5.4 - 0.8 * k));
-          at.set(mid.x - fx * 0.1, 1.15 + 0.3 * k, mid.z - fz * 0.1); return 48;
+          // side-on medium on the point of the haft he lands on, low: the hero comes in, his feet land on it, he balances, it springs under him
+          const k = E(0, RIDE_BEATS.land, t), hf = this.haftAt(F);
+          eye.set(hf.x + px * (4.0 - 0.9 * k), 0.75, hf.z + pz * (4.0 - 0.9 * k));
+          at.set(hf.x + fx * 0.2, 0.95 + 0.25 * k, hf.z + fz * 0.2); return 46 - 4 * k;
         }
         if (t < RIDE_BEATS.hit) {
           // under him, in front, looking up: the hero falling out of the sky at him, blade down
@@ -463,8 +567,9 @@ export class DiggerStage {
         if (t < RIDE_BEATS.off) {
           // the insert: close on the shoulder, the blade in it
           view.bonePos('upperArm.L', S2);
-          eye.set(S2.x + fx * 2.3 + px * 2.0, S2.y + 0.45, S2.z + fz * 2.3 + pz * 2.0);
-          at.set(S2.x, S2.y + 0.1, S2.z); return 40;
+          const k = E(RIDE_BEATS.hit, RIDE_BEATS.off, t);
+          eye.set(S2.x - fx * 1.5 + px * 1.5, S2.y - 0.75, S2.z - fz * 1.5 + pz * 1.5);
+          at.set(S2.x + fx * 0.2, S2.y + 0.35 - 0.1 * k, S2.z + fz * 0.2); return 50;
         }
         // wide and low, side-on: over backwards into the grave; the hero lands in front of it
         const k = E(RIDE_BEATS.off, RIDE.len, t), mid = this.local([0, 0, 0.4]);
@@ -475,6 +580,8 @@ export class DiggerStage {
     };
   }
 
+  /** The point of the haft the hero stands on: a metre down from the blade's end. */
+  private haftAt(out: THREE.Vector3) { return out.set(0, 1.0, 0).applyMatrix4(this.o.view.spade.matrixWorld); }
   /** The hero's world place on the ride at stage time t. */
   private ridePath(t: number, out: THREE.Vector3) {
     const { d, view } = this.o, sp = view.spade;
@@ -483,7 +590,7 @@ export class DiggerStage {
     view.bonePos('upperArm.L', this.shoulder);
     const fx = Math.sin(d.yaw), fz = Math.cos(d.yaw);
     const land = V(this.shoulder.x + fx * 0.42, this.shoulder.y - 0.05, this.shoulder.z + fz * 0.42);
-    if (t < RIDE_BEATS.land) { const u = E(0, RIDE_BEATS.land, t); return out.set(this.from.x + (haft.x - this.from.x) * u, haft.y * u + 1.0 * Math.sin(Math.PI * Math.min(1, t / RIDE_BEATS.land)), this.from.z + (haft.z - this.from.z) * u); }
+    if (t < RIDE_BEATS.land) { const u = E(0, RIDE_BEATS.land, t); return out.set(this.from.x + (haft.x - this.from.x) * u, haft.y * u + 0.6 * Math.sin(Math.PI * Math.min(1, t / RIDE_BEATS.land)), this.from.z + (haft.z - this.from.z) * u); }
     if (t < RIDE_BEATS.spring) { this.airFrom.copy(haft); return out.copy(haft); }
     if (t < RIDE_BEATS.hit) {
       // thrown up off the haft, over the top, and down on him
@@ -514,8 +621,8 @@ export class DiggerStage {
     this.once('spring', s, RIDE_BEATS.spring, () => { this.clods.throw(spadeTip.clone(), UP, 20, 6, 0.5, 0.08); fx.puffs.emit(spadeTip.clone().setY(0), 12, 2.6, 1.0, t); sound.play('break', { gain: 0.8, x: d.x, z: d.z }); sound.play('whooshH', { gain: 0.7 }); this.moment.kick(0.6); });
     this.once('hit', s, RIDE_BEATS.hit, () => {
       const S2 = this.shoulder;
-      fx.sparks.emit(S2.clone(), UP, 120, 7, 2.0, 0.9, t); fx.gore.emit(S2.clone(), V(Math.sin(d.yaw), 0.5, Math.cos(d.yaw)), 40, 4, 1.2, 0.8, t);
-      fx.bursts.add('flare', S2.clone(), 2.6, 0.25, t); fx.bursts.add('fire', S2.clone(), 1.8, 0.5, t); fx.bursts.add('ring', S2.clone(), 2.2, 0.3, t);
+      fx.sparks.emit(S2.clone(), UP, 70, 6, 1.6, 0.8, t); fx.gore.emit(S2.clone(), V(Math.sin(d.yaw), 0.5, Math.cos(d.yaw)), 40, 4, 1.2, 0.8, t);
+      fx.bursts.add('flare', S2.clone().setY(S2.y + 0.3), 1.6, 0.2, t); fx.bursts.add('fire', S2.clone(), 1.1, 0.5, t); fx.bursts.add('ring', S2.clone(), 1.6, 0.3, t);
       sound.play('fleshH', { gain: 1 }); sound.play('boom', { gain: 0.9 }); this.moment.kick(1);
     });
     this.once('grave', s, RIDE_BEATS.off - 0.2, () => { const g = this.local(RIDE_PIT); this.graves.add(g.x, g.z, 1.2, HOLE.life, d.yaw + Math.PI); this.clods.throw(g.clone().setY(0.2), UP, 18, 4.5, 0.8, 0.09); fx.puffs.emit(g, 14, 2.6, 1.1, t); });
