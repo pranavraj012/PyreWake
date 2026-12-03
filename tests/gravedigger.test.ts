@@ -215,6 +215,13 @@ describe('gravedigger: the ride (Into His Own Grave)', () => {
   });
 });
 
+describe('gravedigger: tuning', () => {
+  it('his life is about fourteen light blows, so a rusher needs 12 to 20 s (tools/analyseFoes.mjs)', () => {
+    expect(GRAVEDIGGER.life).toBe(180);
+    expect(Math.round(GRAVEDIGGER.life / 13)).toBe(14);
+  });
+});
+
 describe('gravedigger: a long fight', () => {
   it('120 s against a bot runs without NaN or a stuck state', () => {
     const { d, e, m } = mk(); let s = 7; const rnd = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
