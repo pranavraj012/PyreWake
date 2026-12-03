@@ -46,7 +46,9 @@ const PIECES = ['ashPyre0', 'ashPyre1', 'ashPyre2', 'ashBanyan', 'ashArch0', 'as
   // the edge (module F art pass): src/world/rim.ts places them
   'ashGhat0', 'ashGhat1', 'ashGhat2', 'ashRubble', 'ashTree0', 'ashTree1', 'ashBones',
   // far copies: the model's own lo (names ending Far load <name>.lo.bin)
-  'ashTree0Far', 'ashTree1Far', 'ashFarShrineFar'];
+  'ashTree0Far', 'ashTree1Far', 'ashFarShrineFar',
+  // the things to take
+  'ashKauri', 'ashIron', 'ashBead'];
 const PEOPLE: Record<string, Person> = { ammaji: AMMAJI, lohar: LOHAR };
 /** Seconds of the fade each way across a passage (or a fall). */
 const FADE = 0.3;
@@ -404,6 +406,9 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
     exp.boxes = solids(here(), isDoorOpen).filter((b): b is Extract<typeof b, { kind: 'box' }> => b.kind === 'box' && (b.h ?? 2.6) > 0.5);
     const lk = foes?.sp.enc.target ?? null;
     exp.update(cam, dt, m, place.h, input.takeLook(), t, baseFov(), lk ? { x: lk.x, z: lk.z, h: 1.0 } : null);
+    // a fixed lens for stills (tools/ashLook.mjs): [[x, y, z], [look x, y, z], fov?]
+    const shot = (window as unknown as { __shotCam?: [number[], number[], number?] }).__shotCam;
+    if (shot) { cam.position.set(shot[0][0], shot[0][1], shot[0][2]); cam.lookAt(shot[1][0], shot[1][1], shot[1][2]); if (shot[2]) { cam.fov = shot[2]; cam.updateProjectionMatrix(); } }
     sound.listen(cam.position.x * 0.3 + m.x * 0.7, cam.position.z * 0.3 + m.z * 0.7, exp.follow.yaw);
     // the sun and its shadow follow the hero, as the fight pages do
     focus.set(m.x, 0, m.z);

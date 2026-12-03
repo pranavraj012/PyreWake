@@ -11,13 +11,17 @@ const PI = Math.PI;
 // [name, region, reach, x, z, yaw]: yaw is the way the hero faces (PI: -z, the way on; 0: +z, back; -PI/2: -x, west; PI/2: +x, east)
 const VIEWS = [
   ['hub_start', 'hub', 'pyre', 0, 14, PI], ['hub_west', 'hub', 'pyre', 8, 2, -PI / 2], ['hub_east', 'hub', 'pyre', -8, 2, PI / 2],
-  ['hub_back', 'hub', 'pyre', 0, -10, 0], ['hub_gate', 'hub', 'pyre', 0, -18, PI], ['hub_ammaji', 'hub', 'pyre', 5, 6, PI / 2],
+  ['hub_back', 'hub', 'pyre', 3, -6, 0.3], ['hub_gate', 'hub', 'pyre', 0, -18, PI], ['hub_ammaji', 'hub', 'pyre', 5, 6, PI / 2],
   ['pyres_start', 'ashfields', 'pyres', 0, 16, PI], ['pyres_west', 'ashfields', 'pyres', 0, -20, -PI / 2], ['pyres_east', 'ashfields', 'pyres', 0, -20, PI / 2],
   ['pyres_back', 'ashfields', 'pyres', 0, -40, 0], ['pyres_north', 'ashfields', 'pyres', -10, -44, PI], ['pyres_corner', 'ashfields', 'pyres', 20, 10, PI * 0.75],
   ['road_enter', 'ashfields', 'road', 24, -66, PI], ['road_tunnel', 'ashfields', 'road', 24, -90, PI], ['road_clearing', 'ashfields', 'road', 24, -104, PI],
   ['road_clearw', 'ashfields', 'road', 24, -116, -PI / 2], ['road_cleare', 'ashfields', 'road', 22, -116, PI / 2], ['road_short', 'ashfields', 'road', -26, -120, 0],
   ['road_ledge', 'ashfields', 'road', 43, -84, -PI / 2],
   ['yard_enter', 'ashfields', 'yard', 24, -152, PI], ['yard_wide', 'ashfields', 'yard', 24, -166, PI], ['yard_west', 'ashfields', 'yard', 24, -190, -PI / 2],
+  // the things to take, from 15 m and near, with a fixed lens ([[x, y, z], [look at], fov]); the hero stands aside
+  ['pick_kauri15', 'ashfields', 'pyres', -8, -30, 0, [[-9.5, 1.7, -37.2], [-23.5, 0.4, -36.6], 50]], ['pick_kauri', 'ashfields', 'pyres', -8, -30, 0, [[-22.3, 1.0, -35.6], [-23.5, 0.05, -36.6], 50]],
+  ['pick_bead15', 'ashfields', 'pyres', 8, -30, 0, [[9, 1.7, -41], [-6, 1.0, -40], 50]], ['pick_bead', 'ashfields', 'pyres', 8, -30, 0, [[-4.9, 1.6, -39.3], [-6, 0.95, -40], 50]],
+  ['pick_iron15', 'ashfields', 'road', 24, -100, 0, [[30, 2.0, -87], [44, 2.4, -88], 50]], ['pick_iron', 'ashfields', 'road', 24, -100, 0, [[42.7, 3.0, -87.2], [44, 2.25, -88], 50]],
   ['yard_east', 'ashfields', 'yard', 24, -190, PI / 2], ['yard_gate', 'ashfields', 'yard', 24, -204, PI], ['yard_pit', 'ashfields', 'yard', 8, -176, -PI * 0.6], ['yard_back', 'ashfields', 'yard', 24, -210, 0],
 ];
 const srv = await createServer({ server: { port: +(process.env.PORT ?? 5231) }, logLevel: 'error' }); await srv.listen();
@@ -28,14 +32,14 @@ p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type(
 await p.addInitScript(() => { try { localStorage.clear(); } catch { /* none */ } });
 let region = '';
 const files = [], stats = [];
-for (const [name, rg, reach, x, z, yaw] of VIEWS) {
+for (const [name, rg, reach, x, z, yaw, shot] of VIEWS) {
   if (only && !only.has(name) && !only.has(name.split('_')[0])) continue;
   if (rg !== region) {
     await p.goto(`http://localhost:${process.env.PORT ?? 5231}/?region=${rg}&quiet&tier=${TIER}${process.env.FOES ? '' : '&nofoes'}${process.env.Q ? '&' + process.env.Q : ''}`);
     await p.waitForFunction(() => document.body.classList.contains('ready') && window.__frames > 5, null, { timeout: 240000 });
     region = rg;
   }
-  await p.evaluate(([reach, x, z, yaw, rg]) => window.__go(reach, x, z, yaw, rg), [reach, x, z, yaw, rg]);
+  await p.evaluate(([reach, x, z, yaw, rg, shot]) => { window.__shotCam = shot ?? null; window.__go(reach, x, z, yaw, rg); }, [reach, x, z, yaw, rg, shot]);
   await p.waitForTimeout(+(process.env.WAIT ?? 1400));
   const s = await p.evaluate(() => ({ calls: window.__info.calls, tris: window.__info.triangles }));
   const file = `${out}/${name}.jpg`;

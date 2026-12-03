@@ -91,7 +91,8 @@ function bankAt(f: RimField, x: number, z: number): number {
   let bank = crest * t * t * (3 - 2 * t);
   // cut terraces: the bank steps where it is steep (strata of ash and earth)
   const step = 0.45 + 0.2 * n2;
-  bank = bank - 0.35 * ((bank / step) % 1) * step * Math.min(1, t * 2);
+  const cut = 0.15 + 0.45 * Math.max(0, fbm(x * 0.12 - 3, z * 0.12 + 8, 2) - 0.3) * 2;
+  bank = bank - cut * (((bank + n2 * 0.7) / step) % 1) * step * Math.min(1, t * 2);
   // beyond the bank the land falls away to the plain, swelling now and then
   const away = Math.max(0, d - 9 - 4 * n1);
   const plain = 0.6 + 2.6 * fbm(x * 0.018 + 3, z * 0.018 + 1, 3) * Math.min(1, away / 40) + 1.6 * Math.pow(Math.max(0, fbm(x * 0.05, z * 0.05, 2) - 0.45), 1.5) * 6;
@@ -118,8 +119,8 @@ export function landMesh(f: RimField, fine = 1.25, coarse = 6): THREE.BufferGeom
     }
   };
   // the fine band: every fine cell whose centre lies within 16 m of the walk; the coarse land elsewhere (sunk a little under the fine)
-  for (let z = Z0; z < Z1; z += fine) for (let x = X0; x < X1; x += fine) { const d = distAt(f, x + fine / 2, z + fine / 2); if (d > 0 && d < 16) quad(x, z, fine, 0); }
-  for (let z = Z0; z < Z1; z += coarse) for (let x = X0; x < X1; x += coarse) { const d = distAt(f, x + coarse / 2, z + coarse / 2); if (d > 12) quad(x, z, coarse, d < 20 ? 0.25 : 0); }
+  for (let z = Z0; z < Z1; z += fine) for (let x = X0; x < X1; x += fine) { const d = distAt(f, x + fine / 2, z + fine / 2); if (d > 0 && d < 24) quad(x, z, fine, 0); }
+  for (let z = Z0; z < Z1; z += coarse) for (let x = X0; x < X1; x += coarse) { const d = distAt(f, x + coarse / 2, z + coarse / 2); if (d > 20) quad(x, z, coarse, d < 28 ? 0.3 : 0); }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));

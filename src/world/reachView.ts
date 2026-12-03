@@ -7,7 +7,9 @@ import { DEPTH, surface } from '../render/surface.ts';
 import { makeEmbers, makeFires, makeSmoke } from '../render/ambient.ts';
 import { progress } from '../game/progress.ts';
 import type { Prop, Reach, Slab } from './reach.ts';
+import { groundAt } from './ground.ts';
 import { farSmoke, landMesh, rimField, rimProps } from './rim.ts';
+import { makeBeacon, makeCrows, silhouette, windCloth } from './ashLook.ts';
 
 export interface ReachView {
   group: THREE.Group;
@@ -136,9 +138,40 @@ export function buildReach(reach: Reach, tex: TexSet, tier: Tier, pieces: Map<st
     if (w) glows.push({ x: p.x, y: y + 0.4, z: p.z, w });
   }
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), P = new THREE.Vector3(), S = new THREE.Vector3();
+  // the banyan and the far ruins are shapes against the pale horizon; the shroud strips move in the wind (src/world/ashLook.ts)
+  const look = new Map<string, THREE.Material>();
+  const matFor = (model: string): THREE.Material => {
+    const k = model === 'ashBanyan' ? 'banyan' : model.endsWith('Far') ? 'far' : model === 'ashStrip' ? 'strip' : '';
+    if (!k) return piece;
+    let m = look.get(k);
+    if (!m) { const b = surface(tex, tier, { ash: 0.12 }); m = k === 'banyan' ? silhouette(b, 0.85, 25, 170) : k === 'far' ? silhouette(b, 0.6, 25, 150) : windCloth(b); look.set(k, m); mats.push(m); }
+    return m;
+  };
+  // the cold pyres: a few still smoulder, embers in the ash at their hearts and a thread of smoke (seeded per reach)
+  const smoulder: THREE.Vector3[] = [], wisps: THREE.Vector3[] = [];
+  {
+    let sd = [...reach.id].reduce((a, c) => a * 31 + c.charCodeAt(0), 3) >>> 0;
+    const rr = () => { sd = (sd * 1664525 + 1013904223) >>> 0; return sd / 4294967296; };
+    for (const p of reach.props ?? []) {
+      if (!p.model.startsWith('ashPyre') || (p.lit && progress.get().burned.includes(p.lit))) continue;
+      const q = rr(), s = p.s ?? 1;
+      if (q < 0.4) { smoulder.push(new THREE.Vector3(p.x, (p.y ?? 0) + 0.25 * s, p.z)); glows.push({ x: p.x, y: 0.6, z: p.z, w: 0.0025 }); }
+      if (q < 0.15) wisps.push(new THREE.Vector3(p.x, (p.y ?? 0) + 0.8 * s, p.z));
+    }
+  }
+  if (smoulder.length) group.add(makeEmbers(smoulder, { ...tier, particles: tier.particles * Math.min(1, smoulder.length / 6) * 0.5 }), makeFires(smoulder, 3, 0.16, 0.5));
+  if (wisps.length) group.add(makeSmoke(wisps));
+  // crows over the banyan and over the reach
+  if (pieces.has('ashGhat0')) {
+    const bn = (reach.props ?? []).find(p => p.model === 'ashBanyan');
+    const cx = reach.ground.reduce((a, g) => a + (g.x0 + g.x1) / 2, 0) / reach.ground.length, cz = reach.ground.reduce((a, g) => a + (g.z0 + g.z1) / 2, 0) / reach.ground.length;
+    const rings: [number, number, number, number][] = [[cx + 20, 26, cz - 30, 22]];
+    if (bn) rings.push([bn.x, 40 * (bn.s ?? 1) * 0.9, bn.z, 30], [bn.x - 20, 34, bn.z + 25, 18]);
+    const crows = makeCrows(rings, tier.name === 'phone' ? 10 : 22); group.add(crows); geos.push(crows.geometry); mats.push(crows.material as THREE.Material);
+  }
   for (const [model, list] of by) {
     const g = pieces.get(model); if (!g) continue;
-    const im = new THREE.InstancedMesh(g, piece, list.length);
+    const im = new THREE.InstancedMesh(g, matFor(model), list.length);
     list.forEach((o, i) => { Q.setFromAxisAngle(UP, o.yaw); M.compose(P.set(o.x, o.y, o.z), Q, S.setScalar(o.s)); im.setMatrixAt(i, M); });
     im.castShadow = model !== 'ashStrip' && model !== 'ashBanyan' && !model.endsWith('Far') && model !== 'ashBones'; im.receiveShadow = true; im.customDepthMaterial = DEPTH.inst;
     im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere();
@@ -163,6 +196,16 @@ export function buildReach(reach: Reach, tex: TexSet, tier: Tier, pieces: Map<st
       const body = mesh(new THREE.ConeGeometry(0.45, 1.5, 10).translate(0, 0.75, 0), wood, f), head = mesh(new THREE.SphereGeometry(0.17, 10, 8).translate(0, 1.62, 0), stone, f);
       void body; void head;
       f.position.set(e.x, 0, e.z); group.add(f); people.set(e.id, f);
+    } else if (e.kind === 'pickup' && pieces.has('ashKauri')) {
+      // the thing itself (a heap of cowries, the broken bar of pyre-iron, a bead on its thread) and its beacon: a soft column of light, motes, a glint
+      const [model, col, s, dx] = e.give.kauri ? ['ashKauri', new THREE.Color(1.6, 1.25, 0.7), 1.4, 0.5] as const : e.give.iron ? ['ashIron', new THREE.Color(2.2, 0.75, 0.22), 1.5, 0] as const : ['ashBead', new THREE.Color(0.9, 1.1, 1.5), 2.4, 0] as const;
+      const o = new THREE.Group(), y = Math.max(groundAt(reach, e.x, e.z) ?? 0, e.minH ?? 0) + (e.give.beads ? 0.12 : 0), im = new THREE.Mesh(pieces.get(model)!, piece);
+      im.scale.setScalar(s); im.position.set(dx, 0, 0); im.rotation.y = e.x * 1.7; im.castShadow = im.receiveShadow = true; im.customDepthMaterial = DEPTH.still;
+      const bc = makeBeacon(new THREE.Vector3(e.x + dx, y + 0.03, e.z), col, e.give.kauri ? 2.6 : 3.2);
+      geos.push(bc.geometry); mats.push(bc.material as THREE.Material);
+      // the beacon is a child of the thing (it places itself in world space), so it goes when the page hides the thing once taken
+      o.add(im, bc); o.position.set(e.x, y, e.z); group.add(o); pickups.set(e.id, o);
+      glows.push({ x: e.x, y: y + 0.4, z: e.z, w: 0.004 });
     } else if (e.kind === 'pickup') {
       const o = new THREE.Mesh(new THREE.SphereGeometry(0.13, 10, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 1.0, 0.3) }));
       o.position.set(e.x, (e.minH ?? 0) + 0.35, e.z); group.add(o); pickups.set(e.id, o); geos.push(o.geometry); mats.push(o.material as THREE.Material);

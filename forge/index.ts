@@ -85,6 +85,10 @@ const JOBS: Record<string, () => Promise<Mesh | Mesh[]>> = {
   ashTree1: async () => (await import('./models/world/rim.ts')).deadTree(1),
   ashFarShrine: async () => (await import('./models/world/rim.ts')).farShrine(),
   ashBones: async () => (await import('./models/world/rim.ts')).boneScatter(),
+  // the things to take (module F art pass)
+  ashKauri: async () => (await import('./models/world/pickups.ts')).kauri(),
+  ashIron: async () => (await import('./models/world/pickups.ts')).pyreIron(),
+  ashBead: async () => (await import('./models/world/pickups.ts')).nameBead(),
   // the Gravedigger (region-1 elite): his body bakes [full, lo (about 8k), xs], like the other region-1 foes; the spade and the lantern are separate meshes
   gravedigger: async () => (await import('./models/foes/gravedigger.ts')).gravedigger(),
   gdSpade: async () => (await import('./models/foes/gravedigger.ts')).spade(),
