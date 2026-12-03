@@ -14,7 +14,8 @@ export const LOCK_RANGE = 14;
 export const KAURI_SPEED = 9, KAURI_WAIT = 0.35, KAURI_REACH = 0.7;
 
 /** The fight's events, plus what only a crowd has. Foe events name the foe. */
-export type EncounterEvent = FightEvent
+export type EncounterEvent = Exclude<FightEvent, { k: 'zone' }>
+  | { k: 'zone'; z: Hazard; foe: Foe }
   | { k: 'foeHit'; foe: Foe; dmg: number; power: number; dead: boolean }
   | { k: 'foeStagger'; foe: Foe }
   | { k: 'foeDead'; foe: Foe; kauri: number; iron: number; x: number; z: number }
@@ -171,7 +172,7 @@ export class Encounter {
     this.ev.push({ k: 'cue', strike: s, lead: s.t[0] - f.mt, first: false });
     for (const z of s.zones ?? []) {
       const at = z.at === 'player' ? m : f, h: Hazard = { id: ++this.ids, shape: z.shape, x: at.x, z: at.z, yaw: f.yaw + (z.yaw ?? 0), r: z.r ?? 0, len: z.len ?? 0, half: z.half ?? 0.45, t: 0, delay: z.delay, dmg: s.dmg, down: !!s.down, speed: z.speed ?? 0, max: z.max ?? 0, done: false, visual: !!(s.box || s.arc || s.head || s.silent), first: false, mode: f.mode, inner: z.inner, spin: z.spin, dur: z.dur };
-      this.hazards.push(h); this.ev.push({ k: 'zone', z: h });
+      this.hazards.push(h); this.ev.push({ k: 'zone', z: h, foe: f });
     }
   }
   /** Live strikes against the hero. A parry staggers the foe; a block chips; anything else hurts. */

@@ -1,6 +1,7 @@
 // The Ferryman's scenes: the way in (the crossing and what he guards), the turn (the net thrown off), and the way out (a lamp touched to a boat). All skippable.
 import * as THREE from 'three';
 import { sound } from '../../audio/sound.ts';
+import type { RiverSceneEffects } from './sceneEffects.ts';
 import { MOONK } from '../../render/sky.ts';
 import type { RiverView } from './riverView.ts';
 import type { River } from './river.ts';
@@ -21,7 +22,7 @@ import type { MomentSpec, Prompt } from '../../game/moment.ts';
 /** The flame in a hand: a soft orange point, drawn once. */
 function flameCanvas(): HTMLCanvasElement { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d')!, g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,220,150,1)'); g.addColorStop(0.16, 'rgba(255,150,60,.6)'); g.addColorStop(1, 'rgba(255,90,20,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return c; }
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), E = (a: number, b: number, t: number) => { const k = Math.max(0, Math.min(1, (t - a) / (b - a))); return k * k * (3 - 2 * k); };
-export interface RiverKit { f: Fight; pv: PlayerView; k1: RiverView; k2: RiverView; fx: Fx; hud: Hud; ghats: Awaited<ReturnType<typeof buildGhats>>; rd: RiverDirector; /** The page's press prompt (the same one the moments use). */ prompt: Prompt }
+export interface RiverKit { f: Fight; pv: PlayerView; k1: RiverView; k2: RiverView; fx: Fx; hud: Hud; effects?: RiverSceneEffects; ghats: Awaited<ReturnType<typeof buildGhats>>; rd: RiverDirector; /** The page's press prompt (the same one the moments use). */ prompt: Prompt }
 
 // ---------------------------------------------------------------- the way in
 // The river at night. You set a lamp on the water to call the ferry. Every lamp on the river goes out, from the far bank toward you, and last of all yours.
@@ -57,12 +58,12 @@ export class RiverIntro {
   private light(_time: number) { this.lit = true; this.waiting = false; this.kit.prompt.hide(); }
   /** At rest: the hero at the top of the steps, the Ferryman far out in the dark. */
   rest() { const { f, k1 } = this.kit, k = f.boss as River; k.form = 1; k.x = 0; k.z = -26; k.y = 0; k.yaw = 0; k.set('idle'); k1.settle(); k1.eyes(1); k1.show(true); }
-  start() { const { f, pv } = this.kit, m = f.m; this.t = 0; this.c.clear(); this.resetHold(); this.lens.cut = 0; this.lens.trauma = 0; this.rest(); m.revive(0, 15.5, Math.PI); pv.reset(); this.kit.rd.reset(); this.kit.ghats.lamps(1, true); this.kit.ghats.setOut(0, 0, 0); this.kit.ghats.setFront(0); this.kit.ghats.flames(1); this.lamp.visible = false; this.eyeK = 0; this.dark = 0; this.black = 0; this.kit.k1.show(false); sound.score?.set('vigil'); }
+  start() { this.kit.effects?.clear(); const { f, pv } = this.kit, m = f.m; this.t = 0; this.c.clear(); this.resetHold(); this.lens.cut = 0; this.lens.trauma = 0; this.rest(); m.revive(0, 15.5, Math.PI); pv.reset(); this.kit.rd.reset(); this.kit.ghats.lamps(1, true); this.kit.ghats.setOut(0, 0, 0); this.kit.ghats.setFront(0); this.kit.ghats.flames(1); this.lamp.visible = false; this.eyeK = 0; this.dark = 0; this.black = 0; this.kit.k1.show(false); sound.score?.set('vigil'); }
   stop() { this.t = INTRO_LEN; this.kit.hud.verse(''); this.restore(); }
   private resetHold() { this.waiting = false; this.lit = false; this.waitK = 0; this.flameK = 0; this.flame.visible = false; MOONK.value = 1; this.kit.prompt.hide(); }
   skip() { if (!this.active || this.t < 0.6) return; this.c.off = true; this.t = INTRO_LEN; this.finish(); }
   /** However it ended, the river is as the fight needs it. */
-  private restore() { const { ghats, k1, f } = this.kit, k = f.boss as River; this.kit.rd.cine = null; this.resetHold(); ghats.setOut(0, 0, 0); ghats.setFront(0); ghats.flames(1); ghats.lamps(1); this.lamp.visible = false; ghats.bowlsLit(true); k1.eyes(1); k1.lampHidden = false; if (k.form === 1) k1.show(true); if (k.form === 1) { k.y = 0; if (k.z < -4.5 || k.z > -3.5) { k.x = 0; k.z = -4; k.yaw = 0; k.set('idle'); k1.settle(); } } }
+  private restore() { this.kit.effects?.clear(); const { ghats, k1, f } = this.kit, k = f.boss as River; this.kit.rd.cine = null; this.resetHold(); ghats.setOut(0, 0, 0); ghats.setFront(0); ghats.flames(1); ghats.lamps(1); this.lamp.visible = false; ghats.bowlsLit(true); k1.eyes(1); k1.lampHidden = false; if (k.form === 1) k1.show(true); if (k.form === 1) { k.y = 0; if (k.z < -4.5 || k.z > -3.5) { k.x = 0; k.z = -4; k.yaw = 0; k.set('idle'); k1.settle(); } } }
   private finish() { this.kit.hud.verse(''); this.restore(); this.onEnd(); }
   /** Returns the hero's forward walk. */
   step(dt: number, time: number, dev: 'keys' | 'pad' | 'touch' = 'keys'): number {
@@ -125,7 +126,9 @@ export class RiverIntro {
     c.at(t, B.lift, 'lift', () => { hud.verse(''); k.set('plant'); sound.play('creak', { gain: 0.8, wet: 0.5 }); });
     // the pole goes into the riverbed: the lamps run back out to the far bank, brighter than before
     c.at(t, B.slam, 'slam', () => { sound.play('braam', { gain: 0.85 }); sound.play('boom', { gain: 0.8 }); sound.play('flare', { gain: 0.7, wet: 0.6 }); sound.duck(0.5, 1.4); this.lens.trauma = 1; ghats.setOut(0, 0, 0); ghats.flames(1); ghats.bowlsLit(true); ghats.ripple(0, -3.6, 4.5, time); fx.puffs.emit(V(0, 0.3, -3.4), 26, 4, 2, time); fx.sparks.emit(V(0, 0.4, -3.4), V(0, 1, 0), 60, 6, 2.2, 0.6, time); });
-    if (t >= B.slam) ghats.setFront(t < B.title + 2 ? Math.max(0.01, (t - B.slam) * 60) : 0);
+    if (t >= B.slam) ghats.setFront(Math.max(0.01, (t - B.slam) * 60));
+    const sprayAt = t < B.slam ? B.plunge : B.slam;
+    this.kit.effects?.scatter('spray', 0.2, -4.2, ghats.water.mesh.position.y, (t - sprayAt) / 2.5);
     c.at(t, B.title, 'title', () => { hud.say(RIVER_INTRO.title.name, 2.6, 'title', RIVER_INTRO.title.sub); sound.play('rise', { gain: 0.6, wet: 0.6 }); });
     if (t >= INTRO_LEN) this.finish();
     return walk;
@@ -141,10 +144,15 @@ export class RiverIntro {
     else if (t < B.reveal) { const u = E(B.last + 0.5, B.reveal, t); L.aim(cam, 4, V(m.x - 0.7, 1.5, m.z + 2.3 - u * 0.6), V(0, 1.7, -26), 26 - u * 3, time); }
     // his eyes, close: the lens is a stride from the veil, and it pushes in slowly while the sting dies away
     else if (t < B.plunge) { const h = k1.eyeAt(V()), u = E(B.reveal, B.plunge, t); L.aim(cam, 10, V(h.x + 0.05, h.y - 0.75, h.z + 0.95 - u * 0.1), V(h.x, h.y - 0.05, h.z), 40 - u * 6, time); }
-    else if (t < B.risen + 0.3) { const u = E(B.rise, B.risen, t); L.aim(cam, 5, V(1.9 - u * 0.6, 0.32, -0.4 - u * 0.3), V(0, 0.4 + u * 2.3, -4.2), 42 - u * 4, time, 0.02); }
+    else if (t < B.risen + 0.3) {
+      const u = E(B.rise, B.risen, t);
+      L.aim(cam, 5, V(1.55 + u * 0.8, 0.48 + u * 0.42, -0.25 + u * 1.3), V(0, 0.3 + u * 2.25, -4.2), 43 + u * 7, time);
+    }
     else if (t < B.lift + 0.2) { const h = k1.eyeAt(V()), u = E(B.risen + 0.3, B.lift, t); L.aim(cam, 6, V(h.x + 0.3 - u * 0.25, h.y - 0.95 + u * 0.22, h.z + 1.6 - u * 0.68), V(h.x, h.y - 0.08 + u * 0.06, h.z), 40 - u * 7, time); }
     else if (t < B.title) { const u = E(B.lift + 0.2, B.title, t); L.aim(cam, 7, V(m.x + 2.4 - u * 0.6, 0.75 + u * 0.5, m.z + 3.6), V(0, 1.4 + u * 0.3, -9), 52, time); }
     else { const u = E(B.title, INTRO_LEN, t); L.aim(cam, 8, V(m.x + 1.2, 1.5, m.z + 3.2 - u * 0.4), V(0, 1.9, -4), base - 2, time); }
+    const onWater = this.lamp.visible && t < B.last;
+    this.kit.effects?.light(onWater ? this.lamp.position : this.flame.position, cam.position, this.kit.ghats.water.mesh.position.y, time, onWater ? 0.85 : this.flameK);
   }
   /** 0-1: how much of the night has come in; the director may darken the frame with it. */
   get night() { return this.dark; }
@@ -159,7 +167,7 @@ export class RiverTurn {
   constructor(kit: RiverKit) { this.kit = kit; }
   get active() { return this.t >= 0; }
   start() { const { f } = this.kit, m = f.m, k = f.boss as River; this.t = 0; this.off = false; this.c.clear(); this.lens.cut = 0; this.mono = 0; if (Math.hypot(m.x - k.x, m.z - k.z) < 3.4) { m.revive(k.x, k.z + 3.6, Math.PI); this.kit.pv.reset(); } document.body.classList.add('cine'); sound.score?.set('scene'); }
-  stop() { this.t = -1; this.mono = 0; this.kit.rd.turnK = 0; this.kit.k1.holding(false); document.body.classList.remove('cine'); }
+  stop() { this.kit.effects?.clear(); this.t = -1; this.mono = 0; this.kit.rd.turnK = 0; this.kit.k1.holding(false); document.body.classList.remove('cine'); }
   skip() { if (!this.active || this.t < 0.8) return; this.become(); this.c.off = true; this.kit.hud.verse(''); this.t = TURN_LEN; }
   private become() { const { f, k1, k2, ghats } = this.kit, k = f.boss as River, m = f.m; if (k.form === 2) return; k1.holding(false); k1.show(false); k.form = 2; k.set('riseW'); k.x = 0; k.z = -5; k.y = 0; k.yaw = 0; k.reset(); k2.show(true); k2.settle(); ghats.lamps(0.28, true); if (Math.hypot(m.x, m.z - 5) > 0.8) { m.revive(0, 5, Math.PI); this.kit.pv.reset(); } }
   step(dt: number, time: number) {
@@ -185,6 +193,10 @@ export class RiverTurn {
     // the coin comes up out of the river and gathers on him, a few seconds, before the armour closes
     c.at(t, T.build - 0.3, 'build', () => { sound.play('riser', { gain: 0.7, wet: 0.5 }); sound.play('coinTurn', { gain: 0.6, wet: 0.7 }); });
     if (t > T.build && t < T.net) { const u = (t - T.build) / (T.net - T.build); for (let i = 0; i < 3; i++) if (Math.random() < dt * (20 + 40 * u)) { const a = Math.random() * 6.283, r = 3 + Math.random() * 3, p = V(k.x + Math.cos(a) * r, 0.2, k.z + Math.sin(a) * r), d = V(k.x - p.x, 1.8 + Math.random() * 0.6 - p.y, k.z - p.z).normalize(); fx.sparks.emit(p, d, 1, 5, 0.1, 0.9, time); } this.lens.trauma = Math.max(this.lens.trauma, 0.12 + 0.3 * u); }
+    const level = ghats.water.mesh.position.y;
+    if (t < T.build) this.kit.effects?.scatter('souls', k.x, k.z, level, (t - T.hands) / (T.build - T.hands));
+    else if (t < T.net) this.kit.effects?.scatter('coins', k.x, k.z, level, (t - T.build) / (T.net - T.build));
+    else this.kit.effects?.scatter('spray', k.x, k.z, level, (t - T.net) / 2.4);
     this.kit.rd.turnK = E(T.net + 0.6, T.lamps, t);
     c.at(t, T.net, 'net', () => { this.become(); sound.play('drain', { gain: 1, wet: 0.7 }); sound.play('snap', { gain: 0.9, wet: 0.6 }); sound.play('wave', { gain: 0.7, wet: 0.7 }); sound.play('coinHit', { gain: 0.8, wet: 0.6 }); this.lens.trauma = 0.9; ghats.ripple(0, -5, 3, time); fx.puffs.emit(V(0, 0.4, -5), 24, 4, 2, time); for (let i = 0; i < 60; i++) fx.sparks.emit(V((Math.random() - 0.5) * 1.6, 1 + Math.random() * 2.4, -5 + (Math.random() - 0.5) * 1.6), V((Math.random() - 0.5), 0.6, (Math.random() - 0.5)), 2, 4, 1.6, 0.9, time); });
     c.at(t, T.rise, 'rise', () => { sound.score?.set('weight'); sound.play('wRoar', { gain: 0.9, wet: 0.7, bus: 'voice' }); sound.play('braam', { gain: 0.9 }); sound.play('boom', { gain: 0.7 }); sound.duck(0.35, 1.2); this.lens.trauma = 1; ghats.lamps(0.6); ghats.ripple(0, -5, 4, time); fx.sparks.emit(V(0, 2, -5), V(0, 1.5, 0), 120, 7, 2, -1.2, time); });
@@ -202,7 +214,10 @@ export class RiverTurn {
     else if (t < T.lift) { const u = E(T.show + 1.2, T.lift, t); L.aim(cam, 8, V(bw.x + 1.5 - u * 0.7, bw.y + 0.5 - u * 0.2, bw.z + 1.8 - u * 0.8), V(bw.x, bw.y, bw.z), 32 - u * 4, time); }
     else if (t < T.hands) { const u = E(T.lift, T.hands, t); L.aim(cam, 9, V(m.x - 1.0 + u * 0.4, 1.5, m.z + 0.9), V(k.x, 1.5 + u * 0.2, k.z + 0.3), 42 - u * 6, time, -0.015); }
     else if (t < T.build) { const u = E(T.hands, T.build, t); L.aim(cam, 2, V(m.x - 2.6, 0.45 + u * 1.9, m.z + 1.2 + u * 1.6), V(k.x, 0.9 + u * 0.9, k.z - 2), 44 - u * 4, time, -0.02); }
-    else if (t < T.net) { const u = E(T.build, T.net, t); L.aim(cam, 3, V(k.x + 2.0 - u * 1.2, 0.35 + u * 0.15, k.z + 5.2 - u * 1.2), V(k.x, 1.8 + u * 0.8, k.z), 52 - u * 6, time); }
+    else if (t < T.net) {
+      const u = E(T.build, T.net, t);
+      L.aim(cam, 3, V(k.x + 3.0 - u * 2.1, 0.62 + u * 1.15, k.z + 6.1 - u * 1.2), V(k.x, 1.1 + u * 1.15, k.z), 58 - u * 8, time);
+    }
     else if (t < T.lamps) { const u = E(T.net, T.lamps, t); L.aim(cam, 4, V(k.x - 1.6 + u * 0.8, 0.5 + u * 0.3, k.z + 4.6 + u * 1.4), V(k.x, 2.4 + u * 1.0, k.z), 54, time); }
     else if (t < T.title + 1.2) { const u = E(T.lamps, T.title + 1.2, t); L.aim(cam, 5, V(k.x + 2.2 - u * 0.6, 1.3 + u * 0.2, k.z + 3.4 + u * 0.4), V(k.x, 1.9, k.z), 38 - u * 4, time, 0.03); }
     else { const u = E(T.title + 1.2, TURN_LEN, t), dx = k.x - m.x, dz = k.z - m.z, d = Math.hypot(dx, dz) || 1; L.aim(cam, 6, V(m.x - dx / d * 2.6 + dz / d * 1.0, 1.5, m.z - dz / d * 2.6 - dx / d * 1.0), V(k.x, 2.0, k.z), 46, time); }
@@ -225,8 +240,8 @@ export class RiverEnding {
     this.flame.renderOrder = 6; this.flame.visible = false; kit.ghats.group.add(this.flame);
   }
   get active() { return this.t >= 0; }
-  start() { const m = this.kit.f.m; this.t = 0; this.over = false; this.dawn = 0; this.front = 0; this.lit = false; this.waiting = false; this.waitK = 0; this.flameK = 0; this.c.clear(); this.lens.cut = 0; this.A.set(m.x, 0, m.z); document.body.classList.add('cine'); sound.score?.set('scene'); }
-  stop() { this.t = -1; this.dawn = 0; this.front = 0; this.over = false; this.waiting = false; this.lit = false; this.flameK = 0; this.flame.visible = false; this.kit.prompt.hide(); this.kit.f.sceneMove = { x: 0, z: 0 }; this.kit.k2.boat(false); this.kit.k2.standing(false); this.kit.hud.verse(''); this.kit.ghats.lamps(1, true); this.kit.ghats.setFront(0); document.body.classList.remove('cine'); DAWN.value = 0; }
+  start() { this.kit.effects?.clear(); const m = this.kit.f.m; this.t = 0; this.over = false; this.dawn = 0; this.front = 0; this.lit = false; this.waiting = false; this.waitK = 0; this.flameK = 0; this.c.clear(); this.lens.cut = 0; this.A.set(m.x, 0, m.z); document.body.classList.add('cine'); sound.score?.set('scene'); }
+  stop() { this.kit.effects?.clear(); this.t = -1; this.dawn = 0; this.front = 0; this.over = false; this.waiting = false; this.lit = false; this.flameK = 0; this.flame.visible = false; this.kit.prompt.hide(); this.kit.f.sceneMove = { x: 0, z: 0 }; this.kit.k2.boat(false); this.kit.k2.standing(false); this.kit.hud.verse(''); this.kit.ghats.lamps(1, true); this.kit.ghats.setFront(0); document.body.classList.remove('cine'); DAWN.value = 0; }
   /** Before the boat, any press skips the scene (as it always has). At the boat only the light does; nothing else gets past it. True when the press was used. */
   press(ev: Press[], time: number): boolean {
     if (!this.active || this.over || !ev.some(e => !e.up)) return false;
@@ -263,10 +278,13 @@ export class RiverEnding {
     c.at(t, N.boat, 'boat', () => { sound.play('boatRise', { gain: 0.9, wet: 0.6 }); k2.boat(true); ghats.ripple(0, -9, 3, time); });
     // you walk out to it; this is the one blow you do not swing
     f.sceneMove = t > N.walk && t < N.walk + 5 ? { x: 0, z: -0.5 } : { x: 0, z: 0 };
-    if (t > N.touch + 0.3) this.front = (t - N.touch - 0.3) * 14; ghats.setFront(this.front);
+    if (t > N.touch + 0.3) this.front = (t - N.touch - 0.3) * 14;
+    ghats.setFront(this.front, true);
+    const sprayAt = t < N.boat ? 0.5 : N.boat;
+    if (!this.over) this.kit.effects?.scatter('spray', t < N.boat ? k.x : 0, t < N.boat ? k.z : -9, ghats.water.mesh.position.y, (t - sprayAt) / 3);
     c.at(t, N.run, 'run', () => { sound.score?.set('won'); sound.play('fireRun', { gain: 1, wet: 0.7 }); ghats.lamps(1); });
     this.dawn = E(N.dawn, N.dawn + 9, t); DAWN.value = this.dawn;
-    if (t >= END_LEN && !this.over) { this.over = true; this.dawn = 1; document.body.classList.remove('cine'); hud.won(f); }
+    if (t >= END_LEN && !this.over) { this.kit.effects?.clear(); this.over = true; this.dawn = 1; document.body.classList.remove('cine'); hud.won(f); }
   }
   camera(cam: THREE.PerspectiveCamera, time: number) {
     const { f, k2 } = this.kit, m = f.m, k = f.boss as River, t = this.t, L = this.lens;
@@ -275,8 +293,19 @@ export class RiverEnding {
     else if (t < 17.4) { const u = E(N.boat, 17.4, t); L.aim(cam, 6, V(3.6 - u * 1.2, 0.9 + u * 0.3, -1.4 - u * 1.2), V(0, 1.0 + u * 0.3, -9.4), 36, time, 0.02); }
     else if (t < N.walk) { const h = k2.eyeAt(V()), u = E(17.4, N.walk, t); L.aim(cam, 7, V(h.x - 1.4 + u * 0.4, h.y - 0.2, h.z + 3.6 - u * 0.8), V(h.x, h.y - 0.45, h.z), 30 - u * 3, time); }
     else if (t < N.touch) { const u = E(N.walk, N.touch, t); L.aim(cam, 3, V(m.x + 1.3, 1.2, m.z + 3.0 - u * 0.6), V(0, 1.2, -8.5), 32, time); }
-    else if (t < N.touch + 6) { const u = E(N.touch, N.touch + 6, t), push = Math.min(1, this.waitK / 9) * 0.5; if (this.waiting) L.aim(cam, 11, V(m.x + 0.8, 1.3, m.z + 2.7 - push), V(m.x, 1.0, m.z - 1.6), 40, time); else L.aim(cam, 4, V(m.x - 1.5 - u * 1.2, 1.0 + u * 2.2, m.z + 3.8 + u * 3.8), V(0, 1.1 + u * 0.7, -30), 44 + u * 6, time); }
+    else if (t < N.touch + 1.1) {
+      const push = E(0, 8, this.waitK);
+      L.aim(cam, 11, V(m.x + 1.5 - push * 0.18, 1.34, m.z + 0.86), this.flame.position, 43, time);
+    }
+    else if (t < N.touch + 6) {
+      const u = E(N.touch + 1.1, N.touch + 6, t);
+      L.aim(cam, 4, V(m.x - 1.5 - u * 1.2, 1.0 + u * 3.2, m.z + 3.8 + u * 4.8), V(0, 1.1 + u * 0.7, -30), 45 + u * 9, time);
+    }
     else { const u = E(N.touch + 6, END_LEN, t); L.aim(cam, 5, V(m.x + 0.3, 1.2 + u * 0.6, m.z + 4.8), V(0, 1.5, -40), 48, time); }
+    if (!this.over) {
+      const ignition = E(N.touch, N.touch + 0.8, t) * (1 - E(N.touch + 1.4, N.touch + 5, t));
+      this.kit.effects?.light(this.flame.position, cam.position, this.kit.ghats.water.mesh.position.y, time, this.flameK + ignition, 1 + ignition * 0.62);
+    }
   }
 }
 

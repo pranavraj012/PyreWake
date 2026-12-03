@@ -17,6 +17,7 @@ import { RiverBrain } from './brain.ts';
 import { RiverView } from './riverView.ts';
 import { RiverDirector } from './riverDirector.ts';
 import { RiverIntro, RiverEnding, RiverTurn, riverMoments } from './riverScenes.ts';
+import { RiverSceneEffects } from './sceneEffects.ts';
 import { RewardRun, beginReward, syncReward } from '../../game/rewardShots.ts';
 import { riverTheatre } from './theatre.ts';
 import { ChainGeo, LanternGeo, chainBeats, lanternBeats, riverClip, riverRewards, type RiverRewardKit, type RiverRewardProps } from './rewards.ts';
@@ -102,7 +103,8 @@ function wireRiver(k: WireKit<RiverParts>): Wired {
   const rKit: RiverRewardKit = { fx, kick: s => moment.kick(s), get river() { return sim.form === 2 ? v2 : v1; }, end: () => { const v = sim.form === 2 ? v2 : v1; v.poleAim = null; v.lampHidden = false; } };
   const rewardRun = new RewardRun<RiverRewardProps>(rKit, { lantern: new LanternGeo(), chainGeo: new ChainGeo() });
   Object.assign(rSpecs, riverRewards(sim, m, rKit, rewardRun));
-  const kit = { f: fight, pv, k1: v1, k2: v2, fx, hud, ghats, rd, prompt: qte };
+  const effects = new RiverSceneEffects(ghats.group, c.tier.name === 'phone');
+  const kit = { f: fight, pv, k1: v1, k2: v2, fx, hud, ghats, rd, prompt: qte, effects };
   const intro = new RiverIntro(kit);
   const turn = new RiverTurn(kit);
   const ending = new RiverEnding(kit);

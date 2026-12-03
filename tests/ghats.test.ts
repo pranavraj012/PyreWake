@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { D } from '../src/combat/difficulty.ts';
 import { Encounter } from '../src/combat/encounter.ts';
 import { Drowned, RISE_TIME } from '../src/foes/ghats/drowned.ts';
+import { Boatwright, LampWisp, WISP_CAST } from '../src/foes/ghats/riverFoes.ts';
 import { Motor } from '../src/player/motor.ts';
 import { KHANDA } from '../src/weapons/khanda.ts';
 import { gateDestination } from '../src/world/ferryPassage.ts';
@@ -19,6 +20,8 @@ describe('the river road', () => {
     expect(gateDestination('king', ['king'])).toBe('ghats');
     expect(gateDestination('river', ['king'])).toBe('river');
     expect(gateDestination('king', ['king', 'river'])).toBe('hours');
+    expect(gateDestination('river', ['king', 'river'])).toBe('hours');
+    expect(gateDestination('river', ['king', 'river', 'hours'])).toBeNull();
   });
 
   it('can walk from the upper steps to the ferry and back up every riser', () => {
@@ -31,9 +34,22 @@ describe('the river road', () => {
       expect(point.h).toBeCloseTo(groundAt(reach, 3, z)!);
     };
     for (let z = 38; z >= -17; z -= 0.25) step(z);
-    const boarding = exitAt(reach, point.x, point.z, () => false)!;
-    expect(boarding.boss).toBe('river');
-    expect(exitAt(reach, boarding.to.x, boarding.to.z, () => false)).toBeNull();
+    const passage = reach.exits.find(exit => exit.to.reach === 'lamp-banks')!;
+    expect(passage.boss).toBeUndefined();
+    const banks = GHATS.reaches[passage.to.reach];
+    expect(groundAt(banks, passage.to.x, passage.to.z)).not.toBeNull();
+    const ferry = banks.exits.find(exit => exit.boss === 'river')!;
+    expect(groundAt(banks, (ferry.x0 + ferry.x1) / 2, (ferry.z0 + ferry.z1) / 2)).not.toBeNull();
+    expect(exitAt(banks, ferry.to.x, ferry.to.z, () => false)).toBeNull();
+
+    // The stairs, shallows, landing and ferry deck connect without a jump.
+    let bankPoint = { x: 2, z: 4, h: groundAt(banks, 2, 4)! };
+    for (let z = 3.75; z >= -47; z -= 0.25) {
+      bankPoint = walk(banks, bankPoint, pushOut(banks.blockers, 2, z), false);
+      expect(bankPoint.z).toBeCloseTo(z);
+      expect(bankPoint.h).toBeCloseTo(groundAt(banks, 2, z)!);
+    }
+    expect(exitAt(banks, bankPoint.x, bankPoint.z, () => false)).toBe(ferry);
     for (let z = -17; z <= 39; z += 0.25) step(z);
     expect(exitAt(reach, point.x, point.z, () => false)?.to.region).toBe('ashfields');
   });
@@ -77,5 +93,44 @@ describe('the first Drowned', () => {
     expect(wasHeld).toBe(!dodge);
     expect(encounter.hp).toBe(dodge ? D.hp : D.hp - 8);
     expect(foe.holding).toBe(false);
+  });
+});
+
+describe('the Lantern Walk encounters', () => {
+  it('marks the original aim point, leaves time to move, and dies to the first hit', () => {
+    const hero = new Motor(KHANDA);
+    hero.revive(0, 0, 0);
+    const wisp = new LampWisp(0, 8);
+    const encounter = new Encounter(hero, [wisp]);
+    let armed = false;
+    for (let i = 0; i < 105; i++) {
+      encounter.step(dt, 0, 0, []);
+      const launch = encounter.ev.find(e => e.k === 'zone');
+      if (launch?.k === 'zone') {
+        expect(launch.foe).toBe(wisp);
+        expect(launch.z.mode).toBe(WISP_CAST);
+        expect(launch.z.x).toBeCloseTo(0);
+        hero.x = 3;
+        armed = true;
+      }
+    }
+    expect(armed).toBe(true);
+    expect(encounter.hp).toBe(D.hp);
+    expect(wisp.struck(1, 1)).toBe(true);
+  });
+
+  it('offers a parryable oar sweep before the longer dodge-only thrust', () => {
+    const hero = new Motor(KHANDA);
+    hero.revive(0, 0, 0);
+    const boatwright = new Boatwright(0, 4.8);
+    const encounter = new Encounter(hero, [boatwright]);
+    const cues = new Set<string>();
+    for (let i = 0; i < 480; i++) {
+      encounter.hp = D.hp;
+      encounter.invuln = 1;
+      encounter.step(dt, 0, 0, []);
+      for (const e of encounter.ev) if (e.k === 'cue') cues.add(e.strike.kind);
+    }
+    expect(cues).toEqual(new Set(['white', 'red']));
   });
 });

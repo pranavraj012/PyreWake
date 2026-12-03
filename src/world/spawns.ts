@@ -7,11 +7,12 @@ import type { Foe } from '../foes/foe.ts';
 import { HangingOne, Hound, HoundPack, Mourner, Gravedigger, GRAVEDIGGER } from '../foes/ashfields/index.ts';
 import type { Blocker, Reach } from './reach.ts';
 import { pushOut } from './ground.ts';
+import { Boatwright, LampWisp } from '../foes/ghats/riverFoes.ts';
 import { Drowned } from '../foes/ghats/drowned.ts';
 import { BURY } from '../foes/ashfields/index.ts';
 
 /** How near (m) the hero must come to wake a kind; a hanging one is always on its root and wakes itself. */
-export const WAKE: Record<string, number> = { mourner: 12, hound: 15, elite: 16, drowned: 7.5 };
+export const WAKE: Record<string, number> = { mourner: 12, hound: 15, elite: 16, drowned: 7.5, 'lamp-wisp': 13, boatwright: 12 };
 /** How far (m) the hero goes before an awake foe gives up and goes home, whole again. */
 export const LEASH = 40;
 /** The elite's life, in the hero's blows' damage: the Gravedigger's. */
@@ -24,6 +25,8 @@ const STALL = 0.25;
 /** Kinds that are made by a function, so a later kind (the Gravedigger) is one entry. Each is given where it stands and the pack (for hounds). */
 export type Maker = (x: number, z: number, pack: HoundPack | null) => Foe;
 export const MAKERS: Record<string, Maker> = {
+  'lamp-wisp': (x, z) => new LampWisp(x, z),
+  boatwright: (x, z) => new Boatwright(x, z),
   drowned: (x, z) => new Drowned(x, z),
   mourner: (x, z) => new Mourner(x, z),
   hanging: (x, z) => new HangingOne(x, z),

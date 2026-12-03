@@ -1,8 +1,9 @@
 import type { BossId } from '../bosses/index.ts';
 
-/** During the campaign, victory at court opens the river road. Boarding the ferry always visits its owner. */
-export function gateDestination(gate: string, burned: readonly string[]): BossId | 'ghats' {
-  if (gate === 'river') return 'river';
+/** Campaign gates advance through the chapters. Rematches are started at the title. */
+export function gateDestination(gate: string, burned: readonly string[]): BossId | 'ghats' | null {
+  if (gate === 'river' && !burned.includes('river')) return 'river';
   if (!burned.includes('king')) return 'king';
-  return burned.includes('river') ? 'hours' : 'ghats';
+  if (!burned.includes('river')) return 'ghats';
+  return burned.includes('hours') ? null : 'hours';
 }

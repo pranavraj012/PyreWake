@@ -27,6 +27,9 @@ import { freeLohar, loharFreed, sendLoharToHub } from './world/lohar.ts';
 import { TEST_REGION } from './world/regions/test.ts';
 import { ASHFIELDS } from './world/regions/ashfields.ts';
 import { GHATS } from './world/regions/ghats.ts';
+import { Boatwright, BOATWRIGHT, LampWisp, WISP_CAST } from './foes/ghats/riverFoes.ts';
+import { BoatwrightView, WispFire, WispView } from './foes/ghats/riverFoeViews.ts';
+import { dressLampReach } from './world/lampReach.ts';
 import { dressLanding } from './world/ferryLanding.ts';
 import { gateDestination } from './world/ferryPassage.ts';
 import { Drowned } from './foes/ghats/drowned.ts';
@@ -68,7 +71,7 @@ const FAR = 80;
 
 interface Where { region?: string; reach: string; x: number; z: number; yaw: number }
 interface Transit { to: Where; t: number; line: string | null; switched: boolean; boss?: string }
-interface Row { s: Spawn; v: FoeView }
+interface Row { s: Spawn; v: FoeView | WispView }
 
 const tmpV = new THREE.Vector3();
 /** The world page. `regionId` names a region in REGIONS. */
@@ -82,7 +85,7 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
   // the save: the slot in play is loaded into progress, and every change is written
   const saves: Saves = attachSaves();
   const checkpoint = progress.get().at;
-  if (Q.has('resume') && checkpoint.shrine && REGIONS[checkpoint.region]) region = REGIONS[checkpoint.region];
+  if (Q.has('resume') && REGIONS[checkpoint.region]) region = REGIONS[checkpoint.region];
   const tex: TexSet = await loadTextures(tier, Math.min(8, renderer.capabilities.getMaxAnisotropy()));
   const lod = tier.name === 'high' ? '.lo' : '.xs';
   const hero: Hero = await makeHero(scene, tex, tier, lod);
@@ -113,7 +116,8 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
   const views = new Map<string, ReachView>();
   const makeStreamer = () => new Streamer(2, id => {
     const v = buildReach(region.reaches[id], tex, tier, pieces, folk);
-    if (region === GHATS) dressLanding(v, tex, tier, pieces, () => {
+    if (region === GHATS && id === 'lamp-banks') dressLampReach(v, tex, tier, pieces);
+    else if (region === GHATS) dressLanding(v, tex, tier, pieces, () => {
       const enemy = foes?.sp.list[0]?.foe;
       return enemy instanceof Drowned ? enemy : null;
     });
@@ -129,12 +133,25 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
   let streamer = makeStreamer();
 
   const panel = new Panel(app);
+  const pause = document.createElement('section');
+  pause.className = 'pause';
+  pause.setAttribute('aria-label', 'Paused');
+  pause.innerHTML = '<h2>Paused</h2><div><button data-b="go" type="button">Resume</button><button data-b="title" type="button">Return to Title</button></div>';
+  app.append(pause);
+  const resumeButton = pause.querySelector<HTMLButtonElement>('[data-b=go]')!;
+  const setPaused = (on: boolean) => {
+    document.body.classList.toggle('paused', on);
+    if (on) resumeButton.focus();
+  };
+  resumeButton.onclick = () => setPaused(false);
+  pause.querySelector<HTMLButtonElement>('[data-b=title]')!.onclick = () => { saves.write(); location.search = ''; };
   const exp = new ExploreCam();
   const place: Place = { reach: '', h: 0 };
   const v: Vitals = freshVitals(progress.get());
   let transit: Transit | null = null;
   let dying = -1;
   let lastReach = '';
+  let gateDenied = false;
 
   // the talk, the shops, the purse
   const qte = lowPrompt(app); // low in frame, never over his face (the cutscene standard)
@@ -151,7 +168,10 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
   // ---- the foes of the reach the hero stands in
   const killed = new Set<string>();
   let foes: { sp: Spawns; rows: Row[] } | null = null;
-  const viewOf = (s: Spawn): FoeView => {
+  const wispFire = new WispFire(scene);
+  const viewOf = (s: Spawn): Row['v'] => {
+    if (s.foe instanceof LampWisp) return new WispView(scene, s.foe);
+    if (s.foe instanceof Boatwright) return new BoatwrightView(scene, gM, gMs, mkAsh(0.09), s.foe);
     if (s.foe instanceof Drowned) return new DrownedView(scene, gM, gMs,
       (dis, flash, at) => surface(tex, tier, { wet: 0.92, ash: 0, fx: { dis, flash, at } }), s.foe);
     if (s.foe instanceof HangingOne) return new HangingView(scene, gG, gGs, mkHanging, ropeMat, s.foe);
@@ -166,10 +186,11 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
   };
   const clearFoes = () => {
     qte.hide();
+    wispFire.clear();
     stage?.dispose(); stage = null;
     if (!foes) return;
     for (const r of foes.rows) {
-      if (r.v instanceof DrownedView) r.v.dispose();
+      if (r.v instanceof DrownedView || r.v instanceof WispView || r.v instanceof BoatwrightView) r.v.dispose();
       r.v.group.removeFromParent();
       if (r.v instanceof HangingView) { r.v.rope.removeFromParent(); r.v.shade.removeFromParent(); }
       (r.v.mesh.material as THREE.Material).dispose();
@@ -181,6 +202,7 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
     if (Q.has('nofoes')) return;
     const r = here();
     if (!r.entities.some(e => e.kind === 'foe')) return;
+    if (progress.get().flags[BOATWRIGHT]) killed.add(BOATWRIGHT);
     const sp = new Spawns(m, r, killed, () => solids(r, isDoorOpen));
     // HOOKS for the Gravedigger's staged moments (the pit, the ride): the sim already pins the hero and times both; a moment only stages them.
     sp.onGrab = _g => { /* HOOK onGrab(sim): start the Bury moment here */ };
@@ -231,7 +253,7 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
       exp.follow.snap(m, { x: m.x + Math.sin(to.yaw), z: m.z + Math.cos(to.yaw) }, place.h);
     }
     exp.follow.yaw = to.yaw + Math.PI;
-    if (region === GHATS) exp.follow.pitch = 0.24;
+    if (region === GHATS) exp.follow.pitch = to.reach === 'lamp-banks' ? 0.12 : 0.24;
     dying = -1;
     buildFoes();
     glowFor(to.reach);
@@ -252,6 +274,9 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
     // back from a boss: stand at the gate the fight was entered through
     const ex = Object.values(region.reaches).flatMap(r => r.exits).find(e => e.boss);
     placeIn(ex ? ex.to : wake());
+    if (region === GHATS && progress.get().burned.includes('river') && !progress.get().burned.includes('hours')) {
+      panel.say('Board the ferry to continue to the Sister of Hours.', 5);
+    }
   } else placeIn({ ...respawn(region, v), region: region.id });
   moods.apply(region.mood ?? 'night');
   sound.score?.set(regionScore());
@@ -318,7 +343,20 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
       } else if (e.k === 'trip') {
         exp.follow.trauma = Math.max(exp.follow.trauma, 0.4); sound.play('hurt', { gain: 0.5 });
       } else if (e.k === 'foeDead') {
+        if (e.foe instanceof Boatwright) {
+          progress.change(p => { p.flags[BOATWRIGHT] = true; });
+          panel.say('The ferry is free.', 3);
+        }
         sound.play('doom', { gain: 0.25 });
+      } else if (e.k === 'zone' && e.foe instanceof LampWisp) {
+        const floor = (x: number, z: number) => groundAt(here(), x, z) ?? 0;
+        wispFire.add(e.z, new THREE.Vector3(e.foe.x, floor(e.foe.x, e.foe.z) + 1, e.foe.z), floor(e.z.x, e.z.z));
+      } else if (e.k === 'zoneHit' && e.z.mode === WISP_CAST) {
+        const y = groundAt(here(), e.z.x, e.z.z) ?? 0;
+        const p = new THREE.Vector3(e.z.x, y + 0.19, e.z.z);
+        fx.bursts.add('fire', p, 1.38, 0.35, t);
+        fx.sparks.emit(p, new THREE.Vector3(0, 1, 0), 25, 3, 1, 0.65, t);
+        sound.play('waterDive', { x: p.x, z: p.z, gain: 0.28 });
       } else if (e.k === 'hurt') {
         pv.flash.value.set(1, 0.1, 0.04, 0.7);
         exp.follow.trauma = Math.max(exp.follow.trauma, e.down ? 0.9 : 0.6);
@@ -360,6 +398,12 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
       FOG.uFogP.value.w = SHARED.uTime.value = t;
       return;
     }
+    if (!busy() && ev.some(e => e.a === 'pause' && !e.up)) {
+      setPaused(!document.body.classList.contains('paused'));
+      extra.length = 0;
+      return;
+    }
+    if (document.body.classList.contains('paused')) { padNav(input); return; }
     t += dt;
     FOG.uFogP.value.w = SHARED.uTime.value = t;
     // a talk or a shop holds the world; its own keys go to it
@@ -410,8 +454,16 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
       rise();
       const w = wake(); progress.change(p => die(p, region.id, m.x, m.z)); go(w, NOTES.fall);
     } else if (st.exit && dying < 0) {
-      go(st.exit.to, null, st.exit.boss);
-    }
+      const p = progress.get();
+      const unguarded = p.flags[BOATWRIGHT] || p.burned.includes('river') || Q.has('nofoes');
+      if (st.exit.boss === 'river' && !unguarded) {
+        if (!gateDenied) panel.say('Defeat the Boatwright to free the ferry.');
+        gateDenied = true;
+      } else if (st.exit.boss && gateDestination(st.exit.boss, p.burned) === null) {
+        if (!gateDenied) panel.say('The pyres are lit. Replay cleared bosses from the title screen.');
+        gateDenied = true;
+      } else go(st.exit.to, null, st.exit.boss);
+    } else gateDenied = false;
     // the Kauri that lay where the hero fell
     const d = progress.get().dropped;
     if (!transit && dying < 0 && d && d.region === region.id && Math.hypot(d.x - m.x, d.z - m.z) < 2) { let n = 0; progress.change(p => { n = recoverKauri(p, region.id, m.x, m.z); }); if (n) panel.say(NOTES.kauriBack(n), 3); }
@@ -428,7 +480,7 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
 
   const draw = (_: number, ms: number) => {
     const dt = Math.min(ms / 1000, 0.05);
-    const tgt = transit || busy() ? null : targetAt(here(), m.x, m.z, isDoorOpen, undefined, place.h);
+    const tgt = transit || busy() || document.body.classList.contains('paused') ? null : targetAt(here(), m.x, m.z, isDoorOpen, undefined, place.h);
     panel.setPrompt(riverRoad(tgt?.e.id) ? 'Take the river road' : tgt?.verb ?? null, input.lastDevice === 'pad' ? 'pad' : 'keys');
     panel.setStatus(here().name, v.hp, v.max, progress.get().flasks.count);
     panel.tick(dt);
@@ -442,6 +494,7 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
     }
     // the foes: pose and place their bodies on the ground
     if (foes) {
+      wispFire.update(foes.sp.enc.hazards);
       const lock = foes.sp.enc.target;
       for (const r of foes.rows) {
         const near = Math.hypot(r.s.foe.x - m.x, r.s.foe.z - m.z) < FAR;
@@ -453,7 +506,7 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
       const em = foes.sp.enc.embers;
       embers.forEach((o, i) => { const e = em[i]; o.visible = !!e; if (e) o.position.set(e.x, 0.25 + Math.min(1.2, e.age * 1.5) * 0.5, e.z); });
       lockMark.visible = !!lock && !stage?.staged && !qte.on; // no marker over a staged moment or its offer
-      if (lock) lockMark.position.set(lock.x, (groundAt(here(), lock.x, lock.z) ?? 0) + 2.15 + Math.sin(t * 5) * 0.05, lock.z);
+      if (lock) lockMark.position.set(lock.x, (groundAt(here(), lock.x, lock.z) ?? 0) + (lock instanceof LampWisp ? 1.50 : 2.15) + Math.sin(t * 5) * 0.05, lock.z);
       sound.score?.setDanger(Math.min(1, foes.sp.fighting.reduce((k, f) => Math.max(k, 1 - Math.hypot(f.x - m.x, f.z - m.z) / 14), 0)));
     } else { embers.forEach(o => { o.visible = false; }); lockMark.visible = false; sound.score?.setDanger(0); }
     const dr = progress.get().dropped;
@@ -465,7 +518,7 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
     exp.boxes = solids(here(), isDoorOpen).filter((b): b is Extract<typeof b, { kind: 'box' }> => b.kind === 'box' && (b.h ?? 2.6) > 0.5);
     const lk = foes?.sp.enc.target ?? null;
     if (!stage?.camera(cam, dt, t)) {
-      exp.update(cam, dt, m, place.h, input.takeLook(), t, baseFov(), lk ? { x: lk.x, z: lk.z, h: 1.0 } : null);
+      exp.update(cam, dt, m, place.h, input.takeLook(), t, baseFov(), lk ? { x: lk.x, z: lk.z, h: (groundAt(here(), lk.x, lk.z) ?? 0) + 1 } : null);
       stage?.settle(cam, dt);
     }
     // a fixed lens for stills (tools/ashLook.mjs): [[x, y, z], [look x, y, z], fov?]

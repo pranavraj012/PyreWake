@@ -9,9 +9,9 @@ export function padNav(input: Input): boolean {
   if (!keys.length) return true; const root = document.querySelector<HTMLElement>(P[1])!, list = [...root.querySelectorAll<HTMLElement>('button, input')].filter(e => e.offsetParent !== null); body.toggle('silent', !!sound.ctx && sound.ctx.state !== 'running');
   for (const k of keys) {
     const at = document.activeElement as HTMLElement | null, cur = at && list.includes(at) ? at : null;
-    if (k === 'ok') { (cur ?? root.querySelector<HTMLElement>(P[2]))?.click(); continue; }
+    if (k === 'ok') { (cur ?? list.find(element => element.matches(P[2])) ?? list[0])?.click(); continue; }
     if (k === 'back') { if (P[0] === 'paused' || P[0] === 'meta') root.querySelector<HTMLElement>(P[2])?.click(); else if (P[0] === 'menu') root.querySelector<HTMLElement>('nav [aria-expanded=true]')?.click(); else if (P[0] === 'theatre') body.remove('theatre'); continue; }
-    if (!cur) { (root.querySelector<HTMLElement>(P[2]) ?? list[0])?.focus(); continue; }
+    if (!cur) { (list.find(element => element.matches(P[2])) ?? list[0])?.focus(); continue; }
     if (cur instanceof HTMLInputElement && (k === 'left' || k === 'right')) { cur.value = String(+cur.value + (k === 'right' ? 0.1 : -0.1)); cur.dispatchEvent(new Event('input', { bubbles: true })); continue; }
     // the nearest one that way
     const a = cur.getBoundingClientRect(), gap = (a0: number, a1: number, b0: number, b1: number) => Math.max(0, b0 - a1, a0 - b1); let best: HTMLElement | null = null, score = 1e9;

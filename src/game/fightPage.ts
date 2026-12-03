@@ -41,7 +41,8 @@ import type { Boss, BossBrain } from '../boss/boss.ts';
 import type { BossView } from '../boss/view.ts';
 import type { Ruin } from '../arena/ruin.ts';
 import { mountTheatre, type MomentPlan } from '../dev/theatre.ts';
-import { fightList, type BossId } from '../bosses/index.ts';
+import { BOSSES, type BossId } from '../bosses/index.ts';
+import { campaignBattle } from '../world/bossReturn.ts';
 
 type Tex = Awaited<ReturnType<typeof loadTextures>>;
 type Mat = THREE.MeshStandardMaterial;
@@ -325,8 +326,12 @@ export async function fightPage<P extends Parts>(c: Ctx, spec: FightPageSpec<P>)
     turnWait = 0.9;
     if (Q.has('turn')) fight.passive = false;
   };
+  const replay = Q.has('replay');
+  const campaign = campaignBattle(Q, spec.bossId);
+  const title = !campaign && !replay && !Q.has('boss') && !Q.has('train');
   dir.onWon = () => {
-    saveSettings({ beaten: settings.beaten | spec.beaten });
+    campaign?.won();
+    if (!replay) saveSettings({ beaten: settings.beaten | spec.beaten });
     ending.start();
   };
   turn.onEnd = () => {
@@ -361,10 +366,8 @@ export async function fightPage<P extends Parts>(c: Ctx, spec: FightPageSpec<P>)
     if (e.pointerType === 'touch') wired.tap(t);
   });
   const bars = (on: boolean) => document.body.classList.toggle('cine', on);
-  menu = new Menu(app, () => hud.controls());
-  // the plain title page (no query) is the game's front door: Play walks into the Last Pyre (src/world), and the King's fight keeps a place in the list
-  const toHub = spec.bossId === 'king' && location.search === '';
-  menu.fights(toHub ? [['The Last Pyre', null], ...fightList(spec.bossId).map(([n, go]): [string, (() => void) | null] => [n, go ?? (() => { location.search = '?boss=1'; })])] : fightList(spec.bossId));
+  const bossName = BOSSES.find(boss => boss.id === spec.bossId)!.name;
+  menu = new Menu(app, () => hud.controls(), title, bossName);
   const toMenu = () => {
     hud.setPaused(false);
     moment.stop();
@@ -386,11 +389,16 @@ export async function fightPage<P extends Parts>(c: Ctx, spec: FightPageSpec<P>)
     sound.score?.set('still');
     menu.show();
   };
-  hud.onMenu = toMenu;
+  hud.onMenu = campaign || replay ? () => { location.search = ''; } : toMenu;
   hud.onResume = regainFullscreen;
   hud.next = '';
   hud.onSkip = () => {};
   wired.hudOverride?.(hud);
+  if (campaign) {
+    hud.next = campaign.onwardLabel;
+    hud.onNext = campaign.onward;
+    hud.setCampaignRetreat(campaign.retreatLabel, campaign.retreat);
+  } else if (replay) hud.next = '';
   // the pause triggers: the menu, a scene and the win are never paused by focus loss
   const busy = () => menu.open || intro.active || turn.active || ending.active || fight.phase === 'won' || (wired.sceneBusy?.() ?? false);
   document.addEventListener('visibilitychange', () => {
@@ -424,7 +432,6 @@ export async function fightPage<P extends Parts>(c: Ctx, spec: FightPageSpec<P>)
     fight.time = 0;
   };
   menu.onPlay = () => {
-    if (toHub) { location.search = '?region=hub'; return; }
     regainFullscreen();
     startIntro();
     grab();
@@ -538,8 +545,8 @@ export async function fightPage<P extends Parts>(c: Ctx, spec: FightPageSpec<P>)
     fight.passive = true;
     bars(false);
     intro.rest();
-    if (Q.has('from')) startIntro();
-    else menu.show();
+    if (campaign || replay) startIntro();
+    else { menu.show(); if (Q.has('train')) menu.train(); }
   }
   document.body.classList.toggle('fps', Q.has('fps'));
   document.body.classList.add('ready');

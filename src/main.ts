@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { DynamicScale, pickTier } from './core/quality.ts';
 import { onViewport, viewport } from './core/viewport.ts';
 import { Input } from './input/input.ts';
+import { campaignSaves, unlockedReplays } from './game/campaign.ts';
 import { mountTouch } from './input/touch.ts';
 import { useLowLod } from './render/assets.ts';
 import { FOG, installFog, setScars } from './render/surface.ts';
@@ -41,7 +42,7 @@ function resize() {
 }
 onViewport(resize);
 const input = new Input(canvas);
-if (matchMedia('(pointer: coarse)').matches || Q.has('touch')) { document.body.classList.add('touch'); mountTouch(app, input); }
+if (matchMedia('(pointer: coarse)').matches || Q.has('touch')) { document.body.classList.add('touch'); mountTouch(app, input, Q.has('region')); }
 else if (!SHOT && !BENCH) canvas.addEventListener('click', () => { if (!document.pointerLockElement) Promise.resolve(canvas.requestPointerLock()).catch(() => { }); });
 
 const status = (s: string) => { document.querySelector('#load span')!.textContent = s; };
@@ -55,8 +56,7 @@ else if (Q.get('foes') === 'ashfields') {
 } else {
   // every boss boots the same way: ?boss=N names the page, and no ?boss= (or an unknown one) is the King
   const page = BOSSES.find(b => String(b.n) === Q.get('boss')) ?? BOSSES[0];
-  page.load().then(b => b(ctx)).catch(e => { console.error(e); status('Could not start: ' + e.message); });
-  // ?from=<region>: this fight was entered from a region's boss gate; offer the way back and keep the win (src/world/bossReturn.ts)
-  const from = Q.get('from');
-  if (from) import('./world/bossReturn.ts').then(r => r.mountReturn(from, page.id, app));
+  if (Q.has('replay') && !unlockedReplays(campaignSaves()).has(page.id)) location.search = '';
+  else page.load().then(b => b(ctx)).catch(e => { console.error(e); status('Could not start: ' + e.message); });
+
 }

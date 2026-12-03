@@ -29,6 +29,7 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 .tb-jump { width: max(44px, calc(var(--q) * 58)); height: max(44px, calc(var(--q) * 58)); right: calc(var(--r) + calc(var(--q) * 158)); bottom: calc(var(--b) + calc(var(--q) * 68)); }
 .tb-skill1 { right: calc(var(--r) + calc(var(--q) * 14)); bottom: calc(var(--b) + calc(var(--q) * 98)); }
 .tb-skill2 { right: calc(var(--r) + calc(var(--q) * 14)); bottom: calc(var(--b) + calc(var(--q) * 166)); }
+.tb-interact { right: calc(var(--r) + calc(var(--q) * 88)); bottom: calc(var(--b) + calc(var(--q) * 152)); }
 .tb-ultimate { right: calc(var(--r) + calc(var(--q) * 88)); bottom: calc(var(--b) + calc(var(--q) * 152)); opacity: 0; pointer-events: none; transition: opacity .3s; } .tb-ultimate.ready { opacity: 1; pointer-events: auto; }
 .tb-heal { width: max(44px, calc(var(--q) * 52)); height: max(44px, calc(var(--q) * 52)); right: calc(var(--r) + calc(var(--q) * 174)); bottom: calc(var(--b) + calc(var(--q) * 2)); }
 .tb-pause { width: max(34px, calc(var(--q) * 38)); height: max(34px, calc(var(--q) * 38)); right: var(--r); top: 12px; opacity: .7; }
@@ -220,3 +221,14 @@ body.talking #touch { opacity: .25; }
 .from-return { position: absolute; left: 16px; top: 14px; z-index: 30; padding: 8px 14px; background: rgba(10, 8, 6, .72); color: #e8dfd0; border: 1px solid rgba(232, 223, 208, .4); font: 600 13px/1.2 Georgia, serif; cursor: pointer; }
 .from-return.won { border-color: #e0a02a; color: #f4d58a; box-shadow: 0 0 18px rgba(224, 160, 42, .45); }
 body.cine .from-return, body.menu .from-return { display: none; }
+
+#menu .campaign-options { width:min(360px,49vw); max-height:82vh; overflow:auto; }
+#menu .campaign-options h2 { font:500 23px Georgia,serif; margin:0 0 14px; color:#ffd7a6; }
+#menu .campaign-options .choices { display:grid; gap:7px; }
+#menu .campaign-options button { display:grid; gap:4px; min-height:44px; padding:7px 12px; border:1px solid #af987770; background:#1d1714; color:#f5e8ce; text-align:left; cursor:pointer; }
+#menu .campaign-options button:focus-visible, #menu .campaign-options button:hover { outline:1px solid #ffb468; }
+#menu .campaign-options small { color:#c1b49f; }
+@media (max-width:550px) {
+  #menu:has(.campaign-options:not([hidden])) .title { display:none; }
+  #menu .campaign-options { width:min(360px,90vw); }
+}

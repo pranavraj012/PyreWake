@@ -15,16 +15,17 @@ export const ICON: Record<string, string> = {
   skill2: '<path d="M4 17C6 9 12 5 20 5c-5 2-9 6-9 13-2-2-4-2-7-1z"/>',
   ultimate: '<path d="M12 2c1 5 5 6 5 12a5 5 0 0 1-10 0c0-3 2-4 2-7 2 1 3 3 3 5 2-3 1-6 0-10z"/>',
   heal: '<path d="M12 20C7 17 4 13 5 9c1-3 5-3 7 0 2-3 6-3 7 0 1 4-2 8-7 11z"/>',
+  interact: '<path d="M5 12h14m-5-5 5 5-5 5"/>',
   pause: '<path d="M9 5v14M15 5v14"/>',
 };
-const LABEL: Partial<Record<Action, string>> = { attack: 'Attack', dodge: 'Dodge', jump: 'Jump', guard: 'Guard', heal: 'Heal', skill1: 'Rush', skill2: 'Sunder', ultimate: 'Rites' };
+const LABEL: Partial<Record<Action, string>> = { attack: 'Attack', dodge: 'Dodge', jump: 'Jump', guard: 'Guard', heal: 'Heal', interact: 'Interact', skill1: 'Rush', skill2: 'Sunder', ultimate: 'Rites' };
 
 /** The spell buttons show whatever is carried. */
 export function spellButtons(a: Spell, b: Spell) { for (const [k, s] of [['skill1', a], ['skill2', b]] as const) { ICON[k] = s.icon; LABEL[k] = s.short; const e = document.querySelector(`.tb-${k}`); if (e) { e.querySelector('svg')!.innerHTML = s.icon; const i = e.querySelector('i'); if (i) i.textContent = s.short; } } }
-export function mountTouch(root: HTMLElement, input: Input) {
+export function mountTouch(root: HTMLElement, input: Input, exploring = false) {
   const ui = document.createElement('div'); ui.id = 'touch';
   ui.innerHTML = `<div class="pad-l"><div class="base"><div class="knob"></div></div></div><div class="pad-r"></div>` +
-    (['attack', 'dodge', 'jump', 'guard', 'skill1', 'skill2', 'ultimate', 'heal', 'pause'] as Action[]).map(a =>
+    (['attack', 'dodge', 'jump', 'guard', 'skill1', 'skill2', exploring ? 'interact' : 'ultimate', 'heal', 'pause'] as Action[]).map(a =>
       `<button class="tb tb-${a}" data-a="${a}" aria-label="${a}"><b></b><svg viewBox="0 0 24 24">${ICON[a]}</svg>${LABEL[a] ? `<i>${LABEL[a]}</i>` : ''}</button>`).join('');
   root.append(ui); input.lastDevice = 'touch';
   const L = ui.querySelector<HTMLElement>('.pad-l')!, R = ui.querySelector<HTMLElement>('.pad-r')!, base = ui.querySelector<HTMLElement>('.base')!, knob = ui.querySelector<HTMLElement>('.knob')!;
