@@ -69,7 +69,7 @@ const film = async (p, kind, label, dt = 0.2, len = 5) => {
     tiles.push(await tile(p, `${label} ${s.st ? s.s.toFixed(2) : 'after ' + s.mode}`));
     if (!s.st) break;
   }
-  for (let i = 0; i < 3; i++) { await p.evaluate(() => window.__foes.duel.advance(12)); await p.waitForTimeout(60); tiles.push(await tile(p, `${label} +${(i + 1) * 0.2}s after`)); }
+  for (let i = 0; i < 3; i++) { await p.evaluate(() => window.__foes.duel.advance(12)); await p.waitForTimeout(60); tiles.push(await tile(p, `${label} +${((i + 1) * 0.2).toFixed(1)}s after`)); }
   return tiles;
 };
 

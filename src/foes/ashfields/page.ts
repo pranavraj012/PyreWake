@@ -92,7 +92,7 @@ export async function bootFoes(c: Ctx): Promise<void> {
     m.arena = 60; follow.snap(m, digger);
     views.forEach((v, i) => v.show(i === 3));
   }
-  showOnly(null);
+  showOnly(duel ? 'gravedigger' : null);
   Object.assign(window, {
     __foes: {
       kinds: Object.keys(CLIPS),
