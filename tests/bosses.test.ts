@@ -7,12 +7,12 @@ describe('the boss registry', () => {
   it('has unique ids and names, in fight order', () => {
     expect(new Set(BOSSES.map(b => b.id)).size).toBe(BOSSES.length);
     expect(new Set(BOSSES.map(b => b.name)).size).toBe(BOSSES.length);
-    expect(BOSSES.map(b => b.id)).toEqual(['king', 'river', 'hours']);
-    expect(BOSSES.map(b => b.name)).toEqual(['The Hanged King', 'The Ferryman', 'The Sister of Hours']);
+    expect(BOSSES.map(b => b.id)).toEqual(['king', 'river', 'hours', 'unburned']);
+    expect(BOSSES.map(b => b.name)).toEqual(['The Hanged King', 'The Ferryman', 'The Sister of Hours', 'The Unburned']);
   });
 
-  it('numbers the bosses 1 to 3, one each', () => {
-    expect(BOSSES.map(b => b.n).sort()).toEqual([1, 2, 3]);
+  it('numbers the bosses 1 to 4, one each', () => {
+    expect(BOSSES.map(b => b.n).sort()).toEqual([1, 2, 3, 4]);
   });
 
   it('gives every boss a loader: the King too, so main.ts boots every page the same way', () => {
@@ -25,6 +25,7 @@ describe('bossHref', () => {
     expect(bossHref(1)).toBe('');
     expect(bossHref(2)).toBe('?boss=2');
     expect(bossHref(3)).toBe('?boss=3');
+    expect(bossHref(4)).toBe('?boss=4');
   });
 });
 
@@ -54,7 +55,7 @@ describe('the registry module', () => {
   it('imports no boss module statically (only through each load())', () => {
     const src = readFileSync(new URL('../src/bosses/index.ts', import.meta.url), 'utf8');
     const statics = src.split('\n').filter(l => /^\s*(import|export)\b.*\bfrom\s+['"]/.test(l));
-    const bossImports = statics.filter(l => /from\s+['"]\.\/(king|river|hours)/.test(l));
+    const bossImports = statics.filter(l => /from\s+['"]\.\/(king|river|hours|unburned)/.test(l));
     expect(bossImports).toEqual([]);
   });
 });

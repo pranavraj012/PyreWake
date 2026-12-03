@@ -2,7 +2,7 @@
 import type { sound as SoundT } from './sound.ts';
 import type { TrackName } from './tracks.ts';
 type S = typeof SoundT;
-export type Mood = 'still' | 'vigil' | 'lesson' | 'spar' | 'r1' | 'crawl' | 'hang' | 'scene' | 'reveal' | 'r2' | 'eclipse' | 'finish' | 'won' | 'dead' | 'row' | 'row2' | 'row3' | 'weight' | 'weight2' | 'hours' | 'pall' | 'pall2' | 'region' | 'hub';
+export type Mood = 'still' | 'vigil' | 'lesson' | 'spar' | 'r1' | 'crawl' | 'hang' | 'scene' | 'reveal' | 'r2' | 'eclipse' | 'finish' | 'won' | 'dead' | 'row' | 'row2' | 'row3' | 'weight' | 'weight2' | 'hours' | 'pall' | 'pall2' | 'region' | 'hub' | 'burning' | 'unburned' | 'procession';
 interface M { bpm: number; drum: number; hi: number; str: number; bra: number; cho: number; trem: number; anvil: number; drone: number; lead: number }
 const MOOD: Record<Mood, M> = {
   vigil: { bpm: 84, drum: 0, hi: 0, str: 0, bra: 0, cho: 0.2, trem: 0.15, anvil: 0, drone: 0.6, lead: 0 }, lesson: { bpm: 84, drum: 0.3, hi: 0, str: 0, bra: 0, cho: 0, trem: 0.15, anvil: 0, drone: 0.6, lead: 0 },
@@ -14,11 +14,16 @@ const MOOD: Record<Mood, M> = {
   weight: { bpm: 96, drum: 0, hi: 0, str: 0.7, bra: 0.3, cho: 0.5, trem: 0.3, anvil: 0, drone: 0.85, lead: 0 }, weight2: { bpm: 104, drum: 0, hi: 0, str: 0.85, bra: 0.5, cho: 0.7, trem: 0.3, anvil: 0, drone: 0.85, lead: 0.3 },
   hours: { bpm: 40, drum: 0, hi: 0, str: 0, bra: 0, cho: 0, trem: 0.15, anvil: 0, drone: 0.8, lead: 0 }, pall: { bpm: 44, drum: 0, hi: 0, str: 0.25, bra: 0, cho: 0.5, trem: 0.25, anvil: 0, drone: 0.85, lead: 0 }, pall2: { bpm: 48, drum: 0, hi: 0, str: 0.55, bra: 0.2, cho: 0.85, trem: 0.4, anvil: 0, drone: 0.9, lead: 0 },
   region: { bpm: 72, drum: 0, hi: 0, str: 0, bra: 0, cho: 0, trem: 0.1, anvil: 0, drone: 0.5, lead: 0 }, hub: { bpm: 66, drum: 0, hi: 0, str: 0, bra: 0, cho: 0, trem: 0.1, anvil: 0, drone: 0.45, lead: 0 },
+  burning: { bpm: 64, drum: 0.15, hi: 0, str: 0.12, bra: 0, cho: 0.1, trem: 0.2, anvil: 0, drone: 0.65, lead: 0 },
+  unburned: { bpm: 92, drum: 0.8, hi: 0.25, str: 0.65, bra: 0.45, cho: 0.3, trem: 0.15, anvil: 0, drone: 0.7, lead: 0 },
+  procession: { bpm: 112, drum: 1, hi: 0.5, str: 0.9, bra: 0.85, cho: 0.85, trem: 0.2, anvil: 0, drone: 0.8, lead: 0 },
   won: { bpm: 60, drum: 0, hi: 0, str: 0, bra: 0, cho: 0.35, trem: 0, anvil: 0, drone: 0.4, lead: 0.8 }, dead: { bpm: 60, drum: 0, hi: 0, str: 0, bra: 0, cho: 0, trem: 0, anvil: 0, drone: 0.3, lead: 0 },
 };
 /** Recorded piece for each mood (the first of a list that has arrived): level, how far its tone is closed (Hz), and the point it must have reached (s). While one plays, the synthesised layers rest, but for the river's oars and the Waiting House's breath, which keep time over it. */
 export const MUSIC: Record<Mood, [TrackName | TrackName[], number, number, number?] | null> = {
   still: ['menu', 1.7, 20000], vigil: ['vigil', 2.0, 20000], lesson: ['king', 1.1, 1500], spar: ['king', 1.7, 9000], r1: ['king', 2.6, 20000, 15.2], crawl: ['crawl', 2.2, 20000], hang: ['hang', 2.4, 20000], scene: null, reveal: ['beneath', 2.5, 20000], r2: ['beneath', 2.5, 20000], eclipse: ['eclipse', 2.6, 20000], finish: ['eclipse', 1.5, 420], row: [['ferry', 'king'], 1.5, 9000], row2: [['ferry', 'king'], 1.9, 20000], row3: [['ferry', 'king'], 1.6, 5000], weight: ['crawl', 2.4, 20000], weight2: ['eclipse', 2.6, 20000], hours: [['hours', 'hang'], 1.8, 20000], pall: [['pall', 'beneath'], 2.3, 20000], pall2: [['pall2', 'pall', 'eclipse'], 2.6, 20000], won: ['morning', 2.2, 20000], dead: null, region: ['region', 1.8, 20000], hub: ['hub', 1.6, 20000],
+  // Files levelled to -18 LUFS; keep the street restrained and leave room for combat tells.
+  burning: ['burning', 1.15, 12000], unburned: ['unburned', 2.0, 20000], procession: ['procession', 2.2, 20000],
 };
 /** The danger layer: near foes the region's or the hub's piece drops away by this much, and a low dread bed rises under it (`setDanger`). */
 const DUCK = 0.45;

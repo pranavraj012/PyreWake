@@ -7,6 +7,9 @@ import { River } from '../src/bosses/river/river.ts';
 import { RiverBrain } from '../src/bosses/river/brain.ts';
 import { Sister } from '../src/bosses/hours/sister.ts';
 import { HoursBrain } from '../src/bosses/hours/brain.ts';
+import { Unburned } from '../src/bosses/unburned/unburned.ts';
+import { UnburnedBrain } from '../src/bosses/unburned/brain.ts';
+import { unburnedTheatre } from '../src/bosses/unburned/theatre.ts';
 import { Motor } from '../src/player/motor.ts';
 import { momentFromQuery, playMoment, type Boss } from '../src/dev/theatre.ts';
 import { kingTheatre } from '../src/bosses/king/theatre.ts';
@@ -21,13 +24,14 @@ function page(boss: Boss) {
   const m = new Motor();
   if (boss === 'king') { const sim = new King(); return { f: new Fight(m, sim, new Brain()), m, sim }; }
   if (boss === 'river') { const sim = new River(); return { f: new Fight(m, sim, new RiverBrain()), m, sim }; }
+  if (boss === 'unburned') { const sim = new Unburned(); return { f: new Fight(m, sim, new UnburnedBrain()), m, sim }; }
   const sim = new Sister(); return { f: new Fight(m, sim, new HoursBrain()), m, sim };
 }
 
 /** Plays the name on a fresh page, and runs the fight for a second of its clock. */
 function start(boss: Boss, name: string) {
   const p = page(boss); let round2 = 0, halfway = 0;
-  const plan = { king: kingTheatre, river: riverTheatre, hours: hoursTheatre }[boss];
+  const plan = { king: kingTheatre, river: riverTheatre, hours: hoursTheatre, unburned: unburnedTheatre }[boss];
   const ok = playMoment(boss, name, { fight: p.f, m: p.m, sim: p.sim, round2: () => { round2++; p.f.beginRound2(); }, halfway: () => { halfway++; } }, plan);
   const after = () => { for (let i = 0; i < SECOND; i++) p.f.step(DT, 0, 0, []); };
   return { ...p, ok, round2: () => round2, halfway: () => halfway, after };
@@ -69,6 +73,18 @@ describe('the moment theatre: each ?moment= name starts its moment within a seco
   it('the Sister: turn is the half-way turn, as ?turn plays it', () => {
     const g = start('hours', 'turn');
     expect(g.halfway()).toBe(1); expect(g.f.passive).toBe(false); expect(g.f.bossHp).toBe(1);
+  });
+  it('the Unburned: borne holds the hero on the burden', () => {
+    const g = start('unburned', 'borne'); expect(g.ok).toBe(true); g.after();
+    expect((g.sim as Unburned).staging).toBe('borne');
+  });
+  it('the Unburned: kindle stages the earned fire opening', () => {
+    const g = start('unburned', 'kindle'); expect(g.ok).toBe(true); g.after();
+    expect((g.sim as Unburned).staging).toBe('kindle');
+  });
+  it('the Unburned: turn invokes the campaign transformation', () => {
+    const g = start('unburned', 'turn'); expect(g.halfway()).toBe(1);
+    expect(g.f.bossHp).toBe(1); expect(g.f.passive).toBe(false);
   });
   it('an unknown name for a page is refused, and the query names only what the page has', () => {
     expect(start('king', 'drag').ok).toBe(false);

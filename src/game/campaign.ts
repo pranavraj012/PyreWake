@@ -11,13 +11,18 @@ export function unlockedReplays(file: SaveFile): Set<string> {
   return new Set(file.slots.flatMap(slot => slot?.burned ?? []));
 }
 
+/** Old builds marked three bosses complete. The journey ends only when all five pyres burn. */
+export function campaignComplete(p: Pick<Progress, 'burned'>): boolean {
+  return ['king', 'river', 'hours', 'unburned', 'ember'].every(id => p.burned.includes(id));
+}
+
 export function recordCampaignVictory(p: Progress, boss: BossId): boolean {
+  if (!campaignComplete(p)) delete p.flags['campaign:complete'];
   if (p.burned.includes(boss)) return false;
   p.burned.push(boss);
   if (boss === 'king') p.at = { region: 'ghats', shrine: '' };
   if (boss === 'river') p.at = { region: 'hill-road', shrine: '' };
-  if (boss === 'hours') {
-    p.flags['campaign:complete'] = true;
+  if (boss === 'hours' || boss === 'unburned') {
     p.at = { region: 'hub', shrine: '' };
   }
   return true;

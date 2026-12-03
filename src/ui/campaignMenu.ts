@@ -1,8 +1,8 @@
 import { BOSSES } from '../bosses/index.ts';
-import { campaignSaves, unlockedReplays } from '../game/campaign.ts';
+import { campaignComplete, campaignSaves, unlockedReplays } from '../game/campaign.ts';
 import { attachSaves, type SaveFile } from '../game/save.ts';
 
-const areas: Record<string, string> = { ashfields: 'The Ashfields', ghats: 'The Ghats', 'hill-road': 'The Hill Road', hub: 'The Last Pyre' };
+const areas: Record<string, string> = { ashfields: 'The Ashfields', ghats: 'The Ghats', 'hill-road': 'The Hill Road', 'burning-street': 'The Burning Street', hub: 'The Last Pyre' };
 const sectionNames = ['continue', 'new', 'replay'] as const;
 type Section = typeof sectionNames[number];
 type Choice = { title: string; detail?: string; choose(): void };
@@ -68,7 +68,7 @@ export function mountCampaignMenu(root: HTMLElement, title: boolean, bossName: s
   });
   const detail = (slot: Slot) => {
     if (!slot) return 'Empty slot';
-    if (slot.flags['campaign:complete'] || BOSSES.every(boss => slot.burned.includes(boss.id))) return 'Campaign complete';
+    if (campaignComplete(slot)) return 'Campaign complete';
     return `${areas[slot.at.region] ?? 'Campaign'} · ${slot.burned.length} defeated`;
   };
   const enter = (slot: number, newGame: boolean) => {

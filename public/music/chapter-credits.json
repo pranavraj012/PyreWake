@@ -1,0 +1,57 @@
+[
+  {
+    "id": "burning",
+    "title": "Evil Approach",
+    "artist": "nene",
+    "source": "https://opengameart.org/content/evil-approach",
+    "download": "https://opengameart.org/sites/default/files/Evil%20Approach.wav",
+    "licence": "CC0-1.0",
+    "licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sourceSha256": "83d7026741ec6a34922acc39d1b1562caff2387bcea5f50cea676c96856ca5b3",
+    "sourceBytes": 19541668,
+    "verified": "2026-12-04",
+    "gainDb": -2.54,
+    "shippedFile": "public/music/burning.mp3",
+    "shippedSha256": "30fd0f49e7e9bd9c4daabb999f94797e60b0d504aefd5399a141d403f8d8ee77",
+    "duration": 67.850476,
+    "modifications": "Constant gain to target -18 LUFS (dynamics preserved); re-encoded 44.1kHz stereo MP3 at 192kbps. Source silence omitted through runtime loop points."
+  },
+  {
+    "id": "unburned",
+    "title": "Battle Theme",
+    "artist": "Wolfgang_",
+    "source": "https://opengameart.org/node/16611",
+    "download": "https://opengameart.org/sites/default/files/Battle.mp3",
+    "licence": "CC0-1.0",
+    "licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sourceSha256": "dde7bd4f10bde031800ba8e22151fad591b7c13e1c9ae51920341b4e4ae37be5",
+    "sourceBytes": 4646747,
+    "verified": "2026-12-04",
+    "gainDb": -5.94,
+    "shippedFile": "public/music/unburned.mp3",
+    "shippedSha256": "e505f862580e89d14de8eee6a9c11493032fb8b53ea33d150c0746c06b9ed078",
+    "duration": 116.114286,
+    "modifications": "Constant gain to target -18 LUFS (dynamics preserved); re-encoded 44.1kHz stereo MP3 at 192kbps. Source silence omitted through runtime loop points."
+  },
+  {
+    "id": "procession",
+    "title": "Fall of Nightmares [Epic, Orchestral]",
+    "artist": "nene",
+    "source": "https://opengameart.org/content/fall-of-nightmares-epic-orchestral",
+    "download": "https://opengameart.org/sites/default/files/Fall%20of%20Nightmares%20%5Borchestral%5D_mastered.wav",
+    "licence": "CC0-1.0",
+    "licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sourceSha256": "08495161ba55bb5ae0bed21ee5205b671373d09ffce3bc19417b8c023856f962",
+    "sourceBytes": 15547474,
+    "verified": "2026-12-04",
+    "gainDb": -3.38,
+    "shippedFile": "public/music/procession.mp3",
+    "shippedSha256": "e4027d4f135b8d1ea84aae6e00441874628853e911d6fbfb7977778ee800ec38",
+    "duration": 88.105057,
+    "modifications": "Constant gain to target -18 LUFS (dynamics preserved); re-encoded 44.1kHz stereo MP3 at 192kbps. Source silence omitted through runtime loop points.",
+    "performers": [
+      "Helena Kesti",
+      "Matias Lindgren"
+    ]
+  }
+]

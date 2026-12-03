@@ -1,5 +1,5 @@
 // Recorded music (all CC0, see LICENSES.md): streamed from a few shared players, crossfaded, looped with an overlap.
-export type TrackName = 'menu' | 'vigil' | 'king' | 'crawl' | 'hang' | 'beneath' | 'eclipse' | 'morning' | 'ferry' | 'hours' | 'pall' | 'pall2' | 'region' | 'hub';
+export type TrackName = 'menu' | 'vigil' | 'king' | 'crawl' | 'hang' | 'beneath' | 'eclipse' | 'morning' | 'ferry' | 'hours' | 'pall' | 'pall2' | 'region' | 'hub' | 'burning' | 'unburned' | 'procession';
 /** `start` is where it comes in, `from` where a loop picks up, `end` where it lets go, `xf` the overlap in seconds (0: plays once). */
 export const LIST: Record<TrackName, { start: number; from: number; end: number; xf: number }> = {
   menu: { start: 0, from: 0, end: 81.0, xf: 0.3 }, vigil: { start: 0, from: 0, end: 53, xf: 0 }, king: { start: 0, from: 15.2, end: 87, xf: 3 }, crawl: { start: 18, from: 0, end: 107.9, xf: 0.25 },
@@ -8,6 +8,10 @@ export const LIST: Record<TrackName, { start: number; from: number; end: number;
   ferry: { start: 0, from: 0, end: 0, xf: 2 }, hours: { start: 0, from: 0, end: 0, xf: 2 }, pall: { start: 0, from: 0, end: 0, xf: 2 }, pall2: { start: 0, from: 0, end: 0, xf: 2 },
   // module K: the Ashfields (Junkala, "Sneaking Around") and the Last Pyre (Junkala, "Home Town"); the whole piece, looped with a 3 s overlap
   region: { start: 0, from: 0, end: 0, xf: 3 }, hub: { start: 0, from: 0, end: 0, xf: 3 },
+  // The city and procession: measured end points omit source silence; overlap the musical tails.
+  burning: { start: 0, from: 0, end: 67.4, xf: 3 },
+  unburned: { start: 0, from: 0, end: 113.4, xf: 2 },
+  procession: { start: 1.25, from: 1.25, end: 84.5, xf: 3 },
 };
 const SILENCE = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
 interface Deck { el: HTMLAudioElement; g: GainNode; lp: BiquadFilterNode; name: TrackName | null; level: number; stopAt: number; /** Being slowed to a halt: since when, over how long. */ tape?: [number, number] }

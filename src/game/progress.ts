@@ -17,7 +17,7 @@ export interface Progress {
 export const WEAPON_KINDS: readonly WeaponKind[] = ['khanda', 'spear', 'chakram', 'whip'];
 
 /** Boss ids, as the codebase names them (the folders under src/bosses/ and the fight modules). `burned` holds these. */
-export const BOSS = { king: 'king', ferryman: 'river', sister: 'hours' } as const satisfies Record<string, BossId>;
+export const BOSS = { king: 'king', ferryman: 'river', sister: 'hours', unburned: 'unburned' } as const satisfies Record<string, BossId>;
 
 /** Tunable numbers, kept in one place for module M (balance). */
 export const RULES = {

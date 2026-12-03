@@ -28,6 +28,13 @@ import { TEST_REGION } from './world/regions/test.ts';
 import { ASHFIELDS } from './world/regions/ashfields.ts';
 import { GHATS, TOLL_TAKERS } from './world/regions/ghats.ts';
 import { HILL_ROAD } from './world/regions/hillRoad.ts';
+import { BURNING_STREET, STREET_HERALD } from './world/regions/burningStreet.ts';
+import { STREET_INSCRIPTIONS, STREET_NOTES } from './world/regions/burningStreetScript.ts';
+import { dressBurningStreet } from './world/burningStreetLook.ts';
+import { Herald, isStreetFoe } from './foes/street/streetFoes.ts';
+import { StreetFoeView } from './foes/street/streetViews.ts';
+import { StreetFx } from './foes/street/streetFx.ts';
+import { streetPassageLock } from './world/streetPassage.ts';
 import { dressTollQuay } from './world/tollQuay.ts';
 import { dressHillRoad } from './world/hillRoadLook.ts';
 import { TollTaker } from './foes/ghats/tollTaker.ts';
@@ -58,7 +65,7 @@ import { AMMAJI } from './story/people/ammaji.ts';
 import { LOHAR } from './story/people/lohar.ts';
 import type { Person } from './story/dialogue.ts';
 
-const REGIONS: Record<string, Region> = { test: TEST_REGION, ashfields: ASHFIELDS, ghats: GHATS, 'hill-road': HILL_ROAD, hub: HUB };
+const REGIONS: Record<string, Region> = { test: TEST_REGION, ashfields: ASHFIELDS, ghats: GHATS, 'hill-road': HILL_ROAD, 'burning-street': BURNING_STREET, hub: HUB };
 /** The baked set-dressing models the regions of module F use (public/baked/ash*.bin). */
 const PIECES = ['ashPyre0', 'ashPyre1', 'ashPyre2', 'ashBanyan', 'ashArch0', 'ashArch1', 'ashGrave0', 'ashGrave1', 'ashEarth', 'ashBowl', 'ashPole', 'ashStrip', 'ashShrine', 'ashGateClosed', 'ashGateOpen',
   // the edge (module F art pass): src/world/rim.ts places them
@@ -117,14 +124,15 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
   const folk: Folk = { geo: new Map(), scene, mat: mkAsh(0.08) };
   if (wantsPieces) await Promise.all(['ammaji', 'lohar'].map(async n => { folk.geo.set(n, [await loadGeo(n, lod), await loadGeo(n, '.xs')]); }));
   const moods = new Moods(c);
-  const regionScore = () => region === GHATS ? 'row' : region === HILL_ROAD ? 'hours' : region.mood === 'hub' ? 'hub' : region.mood ? 'region' : 'still';
+  const regionScore = () => region === BURNING_STREET ? 'burning' : region === GHATS ? 'row' : region === HILL_ROAD ? 'hours' : region.mood === 'hub' ? 'hub' : region.mood ? 'region' : 'still';
   scene.add(makeAsh(tier));
 
   // the reaches in memory: at most two, the one the hero stands in and the one before it
   const views = new Map<string, ReachView>();
   const makeStreamer = () => new Streamer(2, id => {
     const v = buildReach(region.reaches[id], tex, tier, pieces, folk);
-    if (region === HILL_ROAD) dressHillRoad(v, tex, tier, pieces, region.reaches[id]);
+    if (region === BURNING_STREET) dressBurningStreet(v, tex, tier, pieces, region.reaches[id]);
+    else if (region === HILL_ROAD) dressHillRoad(v, tex, tier, pieces, region.reaches[id]);
     else if (region === GHATS && id === 'toll-quay') dressTollQuay(v, tex, tier, pieces);
     else if (region === GHATS && id === 'lamp-banks') dressLampReach(v, tex, tier, pieces);
     else if (region === GHATS) dressLanding(v, tex, tier, pieces, () => {
@@ -179,7 +187,10 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
   const killed = new Set<string>();
   let foes: { sp: Spawns; rows: Row[] } | null = null;
   const wispFire = new WispFire(scene);
+  const streetFx = new StreetFx(scene);
+  streetFx.ground = (x, z) => groundAt(here(), x, z) ?? 0;
   const viewOf = (s: Spawn): Row['v'] => {
+    if (isStreetFoe(s.foe)) return new StreetFoeView(scene, gM, gMs, mkAsh(0.12), s.foe);
     if (s.foe instanceof TollTaker) return new TollTakerView(scene, gM, gMs, mkAsh(0.09), s.foe);
     if (s.foe instanceof Sleeper) return new SleeperView(scene, gM, gMs, mkAsh(0.30), s.foe);
     if (s.foe instanceof LampWisp) return new WispView(scene, s.foe);
@@ -199,10 +210,11 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
   const clearFoes = () => {
     qte.hide();
     wispFire.clear();
+    streetFx.clear();
     stage?.dispose(); stage = null;
     if (!foes) return;
     for (const r of foes.rows) {
-      if (r.v instanceof DrownedView || r.v instanceof WispView || r.v instanceof BoatwrightView || r.v instanceof TollTakerView) r.v.dispose();
+      if (r.v instanceof DrownedView || r.v instanceof WispView || r.v instanceof BoatwrightView || r.v instanceof TollTakerView || r.v instanceof StreetFoeView) r.v.dispose();
       r.v.group.removeFromParent();
       if (r.v instanceof HangingView) { r.v.rope.removeFromParent(); r.v.shade.removeFromParent(); }
       (r.v.mesh.material as THREE.Material).dispose();
@@ -215,6 +227,7 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
     const r = here();
     if (!r.entities.some(e => e.kind === 'foe')) return;
     const p = progress.get();
+    if (p.flags[STREET_HERALD] || p.burned.includes('unburned')) killed.add(STREET_HERALD);
     if (p.flags[BOATWRIGHT] || p.burned.includes('river')) killed.add(BOATWRIGHT);
     for (const id of TOLL_TAKERS) {
       if (p.flags[id]) killed.add(id);
@@ -265,12 +278,13 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
     m.moveYaw = to.yaw;
     m.speed = 0;
     pv.reset();
-    if (region === GHATS || region === HILL_ROAD || lastReach.startsWith('ghats/') || lastReach.startsWith('hill-road/')) {
+    if (region === GHATS || region === HILL_ROAD || region === BURNING_STREET || lastReach.startsWith('burning-street/') || lastReach.startsWith('ghats/') || lastReach.startsWith('hill-road/')) {
       exp.follow.snap(m, { x: m.x + Math.sin(to.yaw), z: m.z + Math.cos(to.yaw) }, place.h);
     }
     exp.follow.yaw = to.yaw + Math.PI;
     if (region === GHATS) exp.follow.pitch = to.reach === 'ferry-steps' ? 0.24 : 0.12;
     if (region === HILL_ROAD) exp.follow.pitch = 0.07;
+    if (region === BURNING_STREET) exp.follow.pitch = 0.10;
     dying = -1;
     gateDenied = null;
     buildFoes();
@@ -299,15 +313,17 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
   moods.apply(region.mood ?? 'night');
   sound.score?.set(regionScore());
 
+  if (region === HUB && arrive === 'unburned' && progress.get().burned.includes('unburned')) panel.say(STREET_NOTES.home, 6);
   if (region === HUB && arrive === 'hours' && progress.get().burned.includes('hours')) panel.say(HOURS_RETURN.home, 5);
 
   /** A passage between reaches, or a fall: a fade out, the switch at the dark, the fade in. */
   const go = (to: Where, line: string | null, boss?: string) => { transit = { to, t: 0, line, switched: false, boss }; };
 
   const text = (id: string): string => {
+    if (id === 'ins:pyresHub' && progress.get().burned.includes('unburned')) return STREET_NOTES.pyres;
     if (id === 'ins:pyresHub' && ['king', 'river', 'hours'].every(boss => progress.get().burned.includes(boss))) return HOURS_RETURN.pyres;
     if (id === 'ins:pyresHub' && progress.get().burned.length === 0) return INSCRIPTIONS['ins:pyresHubDark'];
-    return HILL_INSCRIPTIONS[id] ?? INSCRIPTIONS[id] ?? '';
+    return STREET_INSCRIPTIONS[id] ?? HILL_INSCRIPTIONS[id] ?? INSCRIPTIONS[id] ?? '';
   };
   /** The foes rise again: a rest or a death. */
   const rise = () => { killed.clear(); buildFoes(); };
@@ -366,7 +382,10 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
       } else if (e.k === 'trip') {
         exp.follow.trauma = Math.max(exp.follow.trauma, 0.4); sound.play('hurt', { gain: 0.5 });
       } else if (e.k === 'foeDead') {
-        if (e.foe instanceof Boatwright) {
+        if (e.foe instanceof Herald) {
+          progress.change(p => { p.flags[STREET_HERALD] = true; });
+          panel.say(STREET_NOTES.heraldCleared, 4);
+        } else if (e.foe instanceof Boatwright) {
           progress.change(p => { p.flags[BOATWRIGHT] = true; });
           panel.say('The road to the Toll Quay is open.', 3);
         } else if (e.foe instanceof TollTaker) {
@@ -425,7 +444,7 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
               progress.change(p => { p.at = { region: HILL_ROAD.id, shrine: '' }; });
             }
             placeIn({ ...next.start, region: next.id });
-            if (destination === 'hub') panel.say(HOURS_RETURN.home, 5);
+            if (destination === 'hub') panel.say(progress.get().burned.includes('unburned') ? STREET_NOTES.home : HOURS_RETURN.home, 5);
           } else {
             const boss = BOSSES.find(b => b.id === destination)!;
             saves.write();
@@ -498,7 +517,8 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
     } else if (st.exit && dying < 0) {
       const p = progress.get();
       const riverCleared = p.burned.includes('river') || Q.has('nofoes');
-      let denied: string | null = null;
+      const streetLock = Q.has('nofoes') ? null : streetPassageLock(st.exit, p);
+      let denied: string | null = streetLock === 'hours' ? STREET_NOTES.roadLocked : streetLock === 'herald' ? STREET_NOTES.heraldGate : null;
       if (st.exit.id === 'to-toll-quay' && !riverCleared && !p.flags[BOATWRIGHT]) {
         denied = 'Defeat the Boatwright to reach the Toll Quay.';
       } else if (st.exit.boss === 'river' && !riverCleared && !TOLL_TAKERS.every(id => p.flags[id])) {
@@ -542,6 +562,7 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
     // the foes: pose and place their bodies on the ground
     if (foes) {
       wispFire.update(foes.sp.enc.hazards);
+      streetFx.step(dt, t, foes.sp.enc.hazards, foes.sp.enc.alive);
       const lock = foes.sp.enc.target;
       for (const r of foes.rows) {
         const near = Math.hypot(r.s.foe.x - m.x, r.s.foe.z - m.z) < FAR;

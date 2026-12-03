@@ -13,6 +13,8 @@ import { restAt, freshVitals, respawn } from '../src/world/shrine.ts';
 import type { Reach, Region } from '../src/world/reach.ts';
 import { ASHFIELDS, IDS, ROOT_GATE, ELITE, PIT } from '../src/world/regions/ashfields.ts';
 import { HUB, HUB_PYRES } from '../src/world/regions/hub.ts';
+import { BURNING_STREET } from '../src/world/regions/burningStreet.ts';
+import { STREET_INSCRIPTIONS } from '../src/world/regions/burningStreetScript.ts';
 import { INSCRIPTIONS, PLACES } from '../src/world/regions/ashfieldsScript.ts';
 import { Mourner, Hound, HangingOne } from '../src/foes/ashfields/index.ts';
 import { START_LOHAR_FREE } from '../src/world/lohar.ts';
@@ -65,13 +67,13 @@ describe('the Ashfields: the data', () => {
     expect(Object.keys(A)).toEqual(['pyres', 'road', 'yard']);
     expect(ASHFIELDS.start.reach).toBe('pyres');
     for (const reg of [ASHFIELDS, HUB]) for (const r of Object.values(reg.reaches)) for (const e of r.exits) {
-      const to = e.to.region && e.to.region !== reg.id ? (e.to.region === 'hub' ? HUB : ASHFIELDS) : reg;
+      const to = e.to.region && e.to.region !== reg.id ? ({ hub: HUB, ashfields: ASHFIELDS, 'burning-street': BURNING_STREET }[e.to.region]!) : reg;
       expect(to.reaches[e.to.reach], `${r.id}/${e.id}`).toBeDefined();
     }
   });
   it('names its reaches in its script, and every inscription marker has a line', () => {
     expect(PLACES.pyres).toBe(A.pyres.name); expect(PLACES.road).toBe(A.road.name); expect(PLACES.yard).toBe(A.yard.name); expect(PLACES.hub).toBe(HUB.reaches.pyre.name);
-    for (const reg of [ASHFIELDS, HUB]) for (const r of Object.values(reg.reaches)) for (const e of r.entities) if (e.kind === 'speak' && e.id.startsWith('ins:')) expect(INSCRIPTIONS[e.id], e.id).toBeTruthy();
+    for (const reg of [ASHFIELDS, HUB]) for (const r of Object.values(reg.reaches)) for (const e of r.entities) if (e.kind === 'speak' && e.id.startsWith('ins:')) expect(INSCRIPTIONS[e.id] ?? STREET_INSCRIPTIONS[e.id], e.id).toBeTruthy();
   });
   it('puts the Great Banyan in every reach, far on the axis of travel', () => {
     for (const r of Object.values(A)) {

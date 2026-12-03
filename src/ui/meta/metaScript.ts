@@ -7,6 +7,7 @@ export const REGIONS: Record<string, string> = {
   'hill-road': 'The Hill Road and the Sick-houses',
   hub: 'The Last Pyre',
   street: 'The Burning Street',
+  'burning-street': 'The Burning Street',
   pyre: 'Into the Pyre',
 };
 
@@ -21,20 +22,20 @@ type WeaponName = 'khanda' | 'spear' | 'chakram' | 'whip';
 export interface Entry { name: string; text: string }
 
 export const ITEMS: Record<string, Entry> = {
-  'weapon-level': { name: 'Temper the blade', text: 'Thy blade goes back into the fire and comes out with a finer edge. Its blows bite six in a hundred deeper.' },
+  'weapon-level': { name: 'Temper the blade', text: 'Lohar reforges the edge. Each level adds 6% weapon damage.' },
   'weapon:spear': { name: 'The Spear', text: 'A shaft of ash-wood with a leaf of iron at its end. Thou shalt strike the drowned before they reach thee.' },
   'weapon:chakram': { name: 'Chakrams', text: 'Rings of iron, edged all round. They are thrown, and they come back to thy hand, cutting what they pass.' },
   'weapon:whip': { name: 'The whip-sword', text: 'A blade that bends when it is swung, and so reaches where a straight blade cannot. Thou must learn its curve.' },
   'flask': { name: 'A flask', text: 'A vessel of clay with a cork of linen. Thou mayst carry one more.' },
-  'flask-strength': { name: 'Stronger water', text: 'The Ash-Reader mixes it stronger. Each draught shall mend thee the more.' },
+  'flask-strength': { name: 'Stronger water', text: 'Each flask restores more health.' },
   'spell:ashstep': { name: 'Ashen Step', text: 'Thou shalt become ash where thou standest, and fall upon the foe from behind.' },
   'spell:wheel': { name: 'Funeral Wheel', text: 'The blade catches thee, and thou turnest with it three times, burning all about thee.' },
   'spell:ashfall': { name: 'Ashfall', text: 'Raise the burnt hand, and the sky shall let fall its embers upon whatsoever standeth below.' },
   'charm-slot': { name: 'A third cord', text: 'A third cord of linen for the wearing of charms. Thou hast room for one more.' },
   'charm:ember': { name: 'Ember hem', text: 'Thy dodges leave embers behind them, and the ground where they fall burns a little while.' },
-  'charm:quick': { name: 'Quickened breath', text: 'Thy heals come the sooner, but they mend less.' },
-  'charm:perfect': { name: 'Stillness', text: 'A dodge made true kindleth a little fire within thee.' },
-  'beads.life': { name: 'Three Name-beads', text: 'Bring three beads from the rosary of the unburned unto the Ash-Reader, and she shall give thee a little more of life.' },
+  'charm:quick': { name: 'Quickened breath', text: 'Drink flasks faster, but recover less health from each.' },
+  'charm:perfect': { name: 'Stillness', text: 'Perfect dodges restore a little fire.' },
+  'beads.life': { name: 'Three Name-beads', text: 'Give three Name-beads to Ammaji at the Last Pyre to increase maximum health.' },
 };
 
 /** The vendors: the Smith (weapons) and the Ash-Reader (flasks, fire arts, charms, life). */

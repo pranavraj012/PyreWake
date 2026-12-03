@@ -16,20 +16,20 @@ export const HOURS_NAMES = { r1: 'The Sister of Hours', r2: 'The Pall', won: 'Th
 export const HOURS_INTRO = {
   place: 'The Waiting House',
   lines: [
-    { at: 0.9, until: 4.0, text: 'Above the far bank, the dying were borne up the hill to wait upon the fire.' },
-    { at: 4.3, until: 7.2, text: 'On the first night, the fire did not wait for them.' },
-    { at: 7.5, until: 10.0, text: 'Smoke has stood over the house since. Nothing beneath it has died.' },
+    { at: 0.9, until: 4.0, text: 'Here, the Sister tended the dying until their final breath.' },
+    { at: 4.3, until: 7.2, text: 'When night fell, she barred the doors and burned them alive.' },
+    { at: 7.5, until: 10.0, text: 'Their stolen hours linger in the smoke. Release them.' },
   ] as Line[],
   /** From a bed as you pass. */ bed: { at: 10.3, until: 11.6, text: '"...is it morning yet, sister?"' },
   law: { at: 12.6, until: 15.0, text: '"Breathe out. I will count for thee."' },
-  title: { name: HOURS_NAMES.r1, sub: 'No one in her house died in the dark.' },
+  title: { name: HOURS_NAMES.r1, sub: 'Keeper of the Waiting House' },
 };
 
 export const HOURS_TURN = {
   lines: [
-    { at: 1.8, until: 4.8, text: '"Thou burnest them after. I burned them before."' },
-    { at: 5.0, until: 8.2, text: '"Tell me the difference, keeper. In the dark."' },
-    { at: 11.6, until: 14.0, text: 'They had hours left. She takes them in.' },
+    { at: 1.8, until: 4.8, text: '"I burned them before death could leave them to the night."' },
+    { at: 5.0, until: 8.2, text: '"The fire took them, keeper. Why should it have taken only the dead?"' },
+    { at: 11.6, until: 14.0, text: 'She draws their stolen hours into herself.' },
   ] as Line[],
   title: { name: HOURS_NAMES.r2, sub: 'She keeps the hours they did not live.' },
 };
@@ -38,9 +38,9 @@ export const HOURS_ENDING = {
   lines: [
     { at: 0.6, until: 3.8, text: 'The hours she kept go up into the light.' },
     { at: 12.5, until: 16.5, text: '"Forty-one asked for water."' },
-    { at: 18.0, until: 21.2, text: '"It did not refuse them. Ask the fire why."' },
+    { at: 18.0, until: 21.2, text: '"They were still breathing. I lit the beds anyway."' },
   ] as Line[],
-  title: { name: HOURS_NAMES.won, sub: 'She was burned after.' },
+  title: { name: HOURS_NAMES.won, sub: 'This time, the keeper waited for the last breath.' },
 };
 
 /** In the fight: the count, spoken as breath. */

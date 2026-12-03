@@ -11,6 +11,10 @@ No game engine, no modelling tools, no motion capture. The bodies, the moves and
 
 You are the Pyrekeeper, a human who tends the cremation fires and has died once beside them. Something that hangs in the old banyan has started wearing the dead.
 
+The playable campaign currently runs through the Ashfields and Hanged King, the Ghats and Ferryman, the Hill Road and Sister of Hours, then the Burning Street and Unburned. Shrines save progress, cleared routes stay open, and each victory lights a pyre at the hub. The First Ember and final campaign ending are still to be built.
+
+The visual direction is recorded in [ART-DIRECTION.md](docs/ART-DIRECTION.md): a burnt city waiting for its funeral, with clear objectives, readable danger, and fire connecting every chapter.
+
 ## The fight in four lines
 
 1. Hit the boss and its health goes down. Your normal attack always works on it.
@@ -84,7 +88,7 @@ npm run dev:lan    # then open the printed Network address on a phone, in landsc
 | Motion | a small clip language over named pose channels, solved with two-bone IK, foot locking, inertialised blending, and simulated cloth and hair |
 | Combat | 60 Hz fixed step with no rendering imports, so whole fights run headless in tests |
 | Rendering | three.js (WebGL 2) with one layered surface shader, own HDR chain, height fog, GPU particles |
-| Sound | about 270 designed sounds, each layered from CC0 recordings and synthesis (a snap, a punch, a sub tuned to the score's key, steel or something wet, a tail) and mastered for small speakers by `forge/sound/kitchen.py`; a synthesised set stands in if the pack is missing. Music is eight CC0 recordings that follow the fight. Credits in `LICENSES.md` |
+| Sound | about 270 designed sounds, each layered from CC0 recordings and synthesis (a snap, a punch, a sub tuned to the score's key, steel or something wet, a tail) and mastered for small speakers by `forge/sound/kitchen.py`; a synthesised set stands in if the pack is missing. CC0 recordings follow the region and boss phase. Credits in `LICENSES.md` |
 | Checks | unit tests, bots that play hundreds of headless fights, per-tier performance budgets, scripted screenshots |
 
 ```
@@ -97,7 +101,7 @@ src/boss/     the generic boss interface and view
 src/anim/     rig, IK, clips, cloth, gaits
 src/render/   shaders, post, effects
 src/game/     camera, effects director, cutscenes, each fight's script
-src/bosses/river/page.ts, src/bosses/hours/page.ts   the second and third fights' pages (`?boss=2`, `?boss=3`)
+src/bosses/{river,hours,unburned}/page.ts   the second through fourth fights (`?boss=2`, `?boss=3`, `?boss=4`)
 src/audio/    synthesis, score
 src/ui/ src/input/ src/arena/ src/core/
 ```

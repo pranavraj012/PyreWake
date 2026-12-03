@@ -1,20 +1,21 @@
 import { describe, expect, it } from 'vitest';
-import { recordCampaignVictory, unlockedReplays } from '../src/game/campaign.ts';
+import { campaignComplete, recordCampaignVictory, unlockedReplays } from '../src/game/campaign.ts';
 import { fresh } from '../src/game/progress.ts';
 import { encodeFile, readFile } from '../src/game/save.ts';
 import { REGIONS } from '../src/ui/meta/metaScript.ts';
 import { HILL_ROAD } from '../src/world/regions/hillRoad.ts';
+import { BURNING_STREET } from '../src/world/regions/burningStreet.ts';
 import { HUB } from '../src/world/regions/hub.ts';
 import { gateDestination } from '../src/world/ferryPassage.ts';
 
 describe('campaign victories and replays', () => {
   it('lists the Hill Road and home shrines under their saved region IDs', () => {
-    for (const region of [HILL_ROAD, HUB]) {
+    for (const region of [HILL_ROAD, BURNING_STREET, HUB]) {
       expect(Object.values(region.reaches).some(r => r.entities.some(e => e.kind === 'shrine'))).toBe(true);
       expect(REGIONS[region.id]).toBeTruthy();
     }
   });
-  it('advances each checkpoint once, then records the completed journey', () => {
+  it('advances each checkpoint once without calling four pyres the end of the campaign', () => {
     const slot = fresh();
     expect(recordCampaignVictory(slot, 'king')).toBe(true);
     expect(slot.at).toEqual({ region: 'ghats', shrine: '' });
@@ -24,8 +25,29 @@ describe('campaign victories and replays', () => {
     expect(slot.at.region).toBe('hill-road');
     expect(recordCampaignVictory(slot, 'hours')).toBe(true);
     expect(slot.at.region).toBe('hub');
-    expect(slot.flags['campaign:complete']).toBe(true);
+    expect(slot.flags['campaign:complete']).not.toBe(true);
     expect(slot.burned).toEqual(['king', 'river', 'hours']);
+    expect(recordCampaignVictory(slot, 'unburned')).toBe(true);
+    expect(slot.at.region).toBe('hub');
+    expect(campaignComplete(slot)).toBe(false);
+    expect(gateDestination('unburned', slot.burned)).toBe('hub');
+    expect(recordCampaignVictory(slot, 'unburned')).toBe(false);
+    expect(slot.burned).toEqual(['king', 'river', 'hours', 'unburned']);
+  });
+
+  it('keeps an old three-boss save playable and its inventory intact', () => {
+    const slot = fresh(); slot.burned = ['king', 'river', 'hours'];
+    slot.flags['campaign:complete'] = true; slot.kauri = 83; slot.iron = 4;
+    slot.at = { region: 'hub', shrine: 'hub-pyre' };
+    const { file } = readFile(null); file.slots[0] = slot;
+    const loaded = readFile(encodeFile(file)).file.slots[0]!;
+    expect(campaignComplete(loaded)).toBe(false);
+    expect(loaded.at).toEqual(slot.at); expect(loaded.kauri).toBe(83); expect(loaded.iron).toBe(4);
+    recordCampaignVictory(loaded, 'unburned');
+    expect(loaded.flags['campaign:complete']).toBeUndefined();
+    expect(loaded.kauri).toBe(83); expect(loaded.iron).toBe(4);
+    expect(gateDestination('unburned', [])).toBe('unburned');
+    expect(gateDestination('unknown', [])).toBeNull();
   });
 
   it('unlocks rematches across occupied slots', () => {

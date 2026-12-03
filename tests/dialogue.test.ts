@@ -119,6 +119,25 @@ describe('the runner', () => {
 });
 
 describe('Ammaji', () => {
+  it('welcomes a late first meeting without sending the keeper back to a defeated King', () => {
+    const { p, env } = world(q => { q.burned = ['king', 'river', 'hours']; });
+    const d = startTalk(AMMAJI, env);
+    expect(d.current()!.line).toBe(AW.meetReturned[0]);
+    expect(p.beads).toBe(1);
+    answer(d, AW.replies.road);
+    expect(d.current()!.line).toBe(AW.roads.unburned[0]);
+    startTalk(AMMAJI, env); expect(p.beads).toBe(1);
+  });
+  it('gives one current destination at each campaign milestone', () => {
+    const burns = ['king', 'river', 'hours', 'unburned'];
+    const lines = [AW.roads.king, AW.roads.river, AW.roads.hours, AW.roads.unburned, AW.roads.rest];
+    for (let i = 0; i <= burns.length; i++) {
+      const { env } = world(q => { q.flags['ammaji.met'] = q.flags['ammaji.kingWord'] = true; q.burned = burns.slice(0, i); });
+      const d = startTalk(AMMAJI, env);
+      expect(toReplies(d).replies.filter(r => r.text === AW.replies.road)).toHaveLength(1);
+      answer(d, AW.replies.road); expect(d.current()!.line).toBe(lines[i][0]);
+    }
+  });
   it('meets you once: four lines, a name-bead, the flag', () => {
     const { p, env } = world();
     const d = startTalk(AMMAJI, env);

@@ -17,11 +17,11 @@ export const RIVER_NAMES = { r1: 'The Ferryman', r2: 'The Unburdened', won: 'The
 
 export const RIVER_INTRO = {
   lines: [
-    { at: 1.2, until: 5.0, text: 'After the pyre, the crossing.' },
-    { at: 5.6, until: 10.2, text: 'What the fire leaves is borne over the Slow River, to the far bank, where the mornings begin.' },
-    { at: 10.8, until: 15.0, text: 'One man has rowed it for forty years, and he carries only ash.' },
-    { at: 15.6, until: 20.2, text: 'The drowned, whom no fire reached, cling to his hull and pay him coin. He takes it. He does not carry them.' },
-    { at: 20.8, until: 24.4, text: 'What he keeps beneath the jars, no one has seen.' },
+    { at: 1.2, until: 5.0, text: 'The King rests. The dead at the river do not.' },
+    { at: 5.6, until: 10.2, text: 'After the pyre, their ashes are carried across the Slow River.' },
+    { at: 10.8, until: 15.0, text: 'For forty years, the Ferryman has refused to carry anything but ash.' },
+    { at: 15.6, until: 20.2, text: 'He takes the coins of the drowned, but leaves them clinging to his boat.' },
+    { at: 20.8, until: 24.4, text: 'Make him release the dead he has kept waiting.' },
     { at: 25.0, until: 28.6, text: 'Set a light upon the water. The ferry answers every light.' },
   ] as Line[],
   law: { text: '"Only ash shall cross."', voice: 'fCall' },
@@ -30,10 +30,10 @@ export const RIVER_INTRO = {
 
 export const RIVER_TURN = {
   lines: [
-    { at: 2.4, until: 6.2, text: 'Beaten, he reaches not for his pole. He reaches beneath the jars.' },
-    { at: 6.8, until: 10.4, text: '"Feel her, keeper. She weigheth nothing."' },
-    { at: 13.2, until: 17.0, text: 'The drowned who clung to his boat, he gives back to the deep at last.' },
-    { at: 18.0, until: 21.6, text: 'Their coin, he will not give. It comes up out of the river, upon him.' },
+    { at: 2.4, until: 6.2, text: 'Beneath the ash jars lies his daughter. He never burned her.' },
+    { at: 6.8, until: 10.4, text: '"My daughter, keeper. I could not give her to the fire."' },
+    { at: 13.2, until: 17.0, text: 'He casts the drowned from his boat, but keeps their coins.' },
+    { at: 18.0, until: 21.6, text: 'The stolen fares rise from the river and close around him as armour.' },
   ] as Line[],
   title: { name: RIVER_NAMES.r2, sub: 'Mailed in the Fares of the Drowned' },
 };
@@ -41,12 +41,12 @@ export const RIVER_TURN = {
 export const RIVER_ENDING = {
   lines: [
     { at: 2.4, until: 6.4, text: 'The fares slip from him. The river takes back what was owed.' },
-    { at: 7.2, until: 11.2, text: 'The drowned rise in the shallows. They have paid. They wait.' },
-    { at: 12.6, until: 16.8, text: 'What remains is an old man, and in his arms a bundle that weighs nothing.' },
-    { at: 17.6, until: 21.8, text: '"Forty years I rowed her toward the far bank. Forty years the river turned me back."' },
+    { at: 7.2, until: 11.2, text: 'The drowned rise around the boat, waiting for the fire that will free them.' },
+    { at: 12.6, until: 16.8, text: 'Without the coins, he is an old man holding his dead child.' },
+    { at: 17.6, until: 21.8, text: '"Forty years I tried to take her across. The river would not carry her."' },
     { at: 22.6, until: 26.6, text: '"I gave her my name, that I might hear it called across the water."' },
-    { at: 27.4, until: 31.4, text: 'He holds his lamp out to thee. This is the one blow thou dost not swing.' },
-    { at: 35.0, until: 39.2, text: '"Call it from the far bank. Let aught answer."' },
+    { at: 27.4, until: 31.4, text: 'He offers his lamp. Light the boat, and let them cross as ash.' },
+    { at: 35.0, until: 39.2, text: '"Call her name from the far bank, keeper. I hope she answers."' },
   ] as Line[],
 };
 

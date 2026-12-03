@@ -20,6 +20,11 @@ interface Look {
 }
 
 const LOOKS: Record<string, Look> = {
+  burning: {
+    moonDir: [-0.42, 0.34, -0.84], moon: [0xaec8e0, 2.2], hemi: [0xa4b5c8, 0x442a25, 0.94], kick: [0xff9555, 0.92],
+    fogCol: [0.095, 0.12, 0.15], fogMoon: [0.24, 0.15, 0.11], fogP: [0.0024, 0.007, 0.42], exposure: 1.22, env: 0.58,
+    dome: { zenith: [0.025, 0.043, 0.065], horizon: [0.22, 0.17, 0.16], glow: [0.72, 0.23, 0.055] },
+  },
   ash: {
     moonDir: [0.1, 0.2, -0.97], moon: [0xffcfa8, 2.2], hemi: [0xc4bcb4, 0x3a3430, 1.0], kick: [0x9aa4b8, 0.8],
     fogCol: [0.3, 0.275, 0.26], fogMoon: [0.42, 0.24, 0.11], fogP: [0.00028, 0.0035, 0.5], exposure: 1.45, env: 0.7,

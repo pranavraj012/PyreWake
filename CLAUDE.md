@@ -1,20 +1,21 @@
 # PYREWAKE: agent map
 
-A souls-like in three.js + TypeScript (vite, vitest): one hero, the Pyrekeeper, fights three bosses in a burnt river-city. The hero is a sword-and-fire fighter; the bosses (the Hanged King, the Ferryman, the Sister of Hours) each have two rounds, staged cutscene "moments", and a reward or a price.
+A souls-like in three.js + TypeScript (vite, vitest): one hero, the Pyrekeeper, fights four implemented bosses in a burnt river-city. The hero is a sword-and-fire fighter; the bosses (the Hanged King, the Ferryman, the Sister of Hours, the Unburned) each have two rounds, staged cutscene "moments", and a reward or a price.
 Stack: three.js 0.187, TypeScript, vite 8, vitest 5, playwright-core for the headless tools. Node >= 22.
 
 ## Layout
 
-The boss files are final (refactor P2): each boss lives in its own folder under src/bosses/. The boss registry is src/bosses/index.ts (P3). The shared fight page is src/game/fightPage.ts (P4a; see "The shared fight page" below), and all three bosses boot on it (P4b). Re-check paths with `git ls-files` if in doubt.
+The boss files are final (refactor P2): each boss lives in its own folder under src/bosses/. The boss registry is src/bosses/index.ts (P3). The shared fight page is src/game/fightPage.ts (P4a; see "The shared fight page" below), and all four bosses boot on it (P4b). Re-check paths with `git ls-files` if in doubt.
 
 - `src/main.ts`: the shared boot only: renderer, lights, camera, sky, post, input, touch, and the page switch (`?boss=N` loads that boss's page from the registry; no `?boss=` is the King). It builds one Ctx for every page.
-- `src/bosses/index.ts`: BOSSES, the registry of every boss (id, ?boss= number, menu name, moments, lazy page loader for all three), plus bossHref and fightList. Plain data: it imports no boss module statically.
+- `src/bosses/index.ts`: BOSSES, the registry of every boss (id, ?boss= number, menu name, moments, lazy page loader for all four), plus bossHref and fightList. Plain data: it imports no boss module statically.
 - `src/core/`: boot.ts (what main hands a page), loop.ts (60 Hz fixed step), quality.ts (render scale), settings.ts, viewport.ts, fullscreen.ts.
 - `src/combat/`: fight.ts (the referee for one boss: health, hits, guard, phases), encounter.ts (crowds), difficulty.ts (every tuning number), spells.ts + spellScript.ts (the six fire arts).
 - `src/boss/`: generic only. boss.ts (the interface the referee needs), view.ts (what the director needs of a picture), strike.ts (the strike language: Strike, Zone), words.ts (BossWords: what a boss says and its callouts).
 - `src/bosses/king/`: the Hanged King. page.ts (his page, a FightPageSpec), king.ts (sim), kingView.ts, brain.ts, clips.ts, moves.ts, moves2.ts, scenes.ts (way in/out, the Prologue), cinema.ts (his turn), kingScript.ts, kingRewards.ts (rope and ride), lessons.ts (training), court.ts (arena).
 - `src/bosses/river/`: the Ferryman. river.ts (sim), riverView.ts, brain.ts, clips.ts, moves.ts, riverDirector.ts, riverFx.ts, dragShot.ts, riverScenes.ts, riverScript.ts, rewards.ts (lantern and chain shots), ghats.ts (arena), page.ts (his page).
 - `src/bosses/hours/`: the Sister of Hours. sister.ts (sim), sisterView.ts, pallView.ts, brain.ts, clips.ts, moves.ts, frame.ts, hoursDirector.ts, hoursFx.ts, glow.ts, hoursScenes.ts, hoursScript.ts, house.ts (arena), page.ts (her page).
+- `src/bosses/unburned/`: the Unburned, an original two-form funeral procession; sim, moves, brain, procedural geometry/view, court, scenes/moments, script, theatre and page. Burning Street is `src/world/regions/burningStreet.ts`, with `src/world/burningStreetLook.ts` and `src/foes/street/`.
 - `src/game/`: fightPage.ts (the shared fight page: hero, menu, pause, reset, step, draw, loop; a boss page is a FightPageSpec), director.ts (fight events to look/sound/feel), moment.ts (staged moments: Moment/Offer/Prompt), camera.ts (follow cam), sceneKit.ts (Lens and Cues, shared by the scenes), script.ts (how a scene speaks), rewardShots.ts (generic reward runner and helpers: RewardRun<Props>, beginReward, retime/warp/compose; names no boss), actionCam.ts (the hero's composed shots: last rites, finishers); the bosses' own rewards live in their folders, rewardChain.ts (the chain, shared by the King and the Ferryman), progress.ts + save.ts (progress, localStorage save).
 - `src/arena/`: ruin.ts + props.ts (breakable court, shared). Each boss's own arena is in its folder (court.ts, ghats.ts, house.ts).
 - `src/dev/theatre.ts`: moment theatre (`?moment=`, dev panel with `?dev`). Generic: playMoment, the panel. Each boss plans its moments in src/bosses/<id>/theatre.ts.
@@ -32,6 +33,10 @@ The boss files are final (refactor P2): each boss lives in its own folder under 
 - `tools/`: headless drivers that write to `shots_out/` (gitignored). Key ones: restartCheck.mjs, shots.mjs, peek.mjs, baseline.mjs, verify.mjs, fight.mjs, river.mjs, hours.mjs, scenes.mjs, sfx.mjs, lintText.mjs, analyse*.mjs (headless bots).
 - `tests/`: vitest, `*.test.ts` (plus lintText.test.mjs). Fight, boss, moment, progress, restart, theatre, motion, audio.
 - `public/`: baked models, sfx pak, music, media. `LICENSES.md`: third-party sources.
+
+## Current direction
+
+Read `docs/ART-DIRECTION.md` for the visual/story contract. Build a coherent playable journey before sales work. The current route is Ashfields/King -> Ghats/Ferryman -> Hill Road/Sister -> Last Pyre east gate -> Burning Street/Unburned -> Last Pyre. The First Ember and final campaign ending are not built yet; do not label four bosses campaign-complete.
 
 ## Adding a boss
 
@@ -53,7 +58,7 @@ What a boss page passes besides the hooks (all in its spec or wire):
 - Rewards: the boss builds its props and its clip in its own rewards file, then runs them: `new RewardRun<Props>(kit, { lantern: new LanternGeo(), chainGeo: new ChainGeo() })` and `beginReward(riverClip(kind), m)` (src/bosses/river/rewards.ts; the King's is kingClip in kingRewards.ts). Its kit (RiverRewardKit, KingRewardKit) carries its own view; the kit's `end()` clears that view's flags when a scene ends.
 - The director's moods: the King's brain styles are set in his wire (KING_MOODS); the other bosses set `dir.moods` in their own directors.
 - The referee takes its boss and brain explicitly: `new Fight(motor, boss, brain)`. There is no default boss.
-The King uses the optional hooks, which the others leave out: `play` (the Prologue starts on Play), `sceneBusy` and `noPrompts` (the Prologue and the training hold the pause and the prompts), `spells` and `train` and `hudOverride` (the training's starter spells, the Training button, his next fight and skip), `warm` (the eclipse state in the warm-up), `end` (after the director step), `bench` (`?bench=`), and `Pre.hold` from `before` (the training's held frame). `FightPageSpec.direct` says when a page starts with no menu (the King: not for `?moment=`).
+The King uses the optional hooks, which the others leave out: `play` (the Prologue starts on Play), `sceneBusy` and `noPrompts` (the Prologue and the training hold the pause and the prompts), `spells` and `train` and `hudOverride` (the training's starter spells, the Training button, his next fight and skip), `warm` (the eclipse state in the warm-up), `end` (after the director step), `bench` (`?bench=`), and `Pre.hold` from `before` (the training's held frame). `FightPageSpec.direct` says when a page starts with no menu (including `?moment=`).
 
 ## Per-boss: files to read before changing it
 
@@ -64,6 +69,8 @@ Read only the list for the boss you change, plus the shared engine files below.
 **Ferryman (boss 2).** `src/bosses/river/*` (page.ts, river.ts sim, riverView.ts, brain, clips, moves, riverDirector, riverFx, dragShot, riverScenes, riverScript, rewards.ts for the lantern and chain shots, theatre.ts, ghats.ts arena), plus `src/game/{rewardShots,rewardChain,sceneKit}.ts` (shared helpers). Model: `forge/models/river.ts`. Tests: `tests/river*.test.ts`, `tests/riverMoments.test.ts`.
 
 **Sister of Hours (boss 3).** `src/bosses/hours/*` (page.ts, sister.ts sim, sisterView.ts, pallView.ts, brain, clips, moves, frame.ts, hoursDirector, hoursFx, glow.ts, hoursScenes, hoursScript, house.ts arena, theatre.ts). Models: `forge/models/hours.ts`, `forge/models/house.ts`. Tests: `tests/hours*.test.ts`. Shared with the King and the Ferryman: `src/game/sceneKit.ts`.
+
+**Unburned (boss 4).** `src/bosses/unburned/*`, `tests/unburned*.test.ts`, and `docs/BOSS4.md`. One hittable leader, decorative procession, no independent adds. `tests/burningStreet.test.ts`, `streetFoes.test.ts`, `streetCampaign.test.ts` cover the road and its gates.
 
 **Shared engine (touch with care; every boss runs through them):** `src/combat/fight.ts` (referee), `src/boss/boss.ts` (the Boss interface), `src/game/director.ts`, `src/game/moment.ts`, `src/ui/hud.ts`, `src/dev/theatre.ts`. Left over: the referee's boss field is still named `king` (Fight.king, used by the bosses and the tests). It is a name only: nothing defaults to the King any more.
 
@@ -81,7 +88,7 @@ Read only the list for the boss you change, plus the shared engine files below.
 
 ## URL flags
 
-- `?boss=N` (numbers from BOSSES in src/bosses/index.ts): `?boss=2` river page, `?boss=3` Sister page; no param is the King.
+- `?boss=N` (numbers from BOSSES in src/bosses/index.ts): `?boss=2` river page, `?boss=3` Sister page, `?boss=4` Unburned page; no param is the King.
 - `?turn`: start at the turn (round 1 won, passive). `?round2`: start in round 2. `?nointro`: skip the intro scene.
 - `?moment=<name>`: start one staged moment (names per boss in the registry, src/bosses/index.ts; the plans in each boss's theatre.ts). `?dev`: dev panel (dev builds only).
 - `?shot=<name>`: fixed camera from the SHOTS table in each page, no HUD, passive fight. `?still`: passive fight.

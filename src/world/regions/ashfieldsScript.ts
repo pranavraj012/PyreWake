@@ -11,24 +11,24 @@ export const PLACES = {
 
 /** Inscriptions and notes, by the id of the `speak` marker that holds them (ids begin `ins:`). One line each, read in the middle of the screen. */
 export const INSCRIPTIONS: Record<string, string> = {
-  'ins:pyres': 'Rows of pyres, laid for them that came up the river. No fire was ever put to them, and the rows go on to the roots of the Banyan.',
+  'ins:pyres': 'These pyres were laid for the dead, then abandoned. Follow them to the Banyan Road and the court of the Hanged King.',
   'ins:cloth': 'A shroud tied to a pole, grey with ash. The names upon it are washed out, but the knots hold.',
   'ins:bowl': 'Marigold heads in a clay bowl, and a lamp gone dry. Some hand came here, not long ago, and left the bowl full.',
   'ins:road': 'The roots hang low upon the road. Mark the ground: where a shadow gathers, something hangeth above it.',
   'ins:hounds': 'Bones, picked clean and heaped. The hounds that kept the pyres are fed no more, and they have grown thin and quick.',
   'ins:gate': 'A gate of roots, lashed from the far side. It will not give this way.',
   'ins:gateCut': 'The lashings part, and the roots draw back from the road.',
-  'ins:yard': 'The earth here hath been turned and turned again. Every grave is open, and not one is empty of a name.',
+  'ins:yard': 'The Gravedigger buries those who should have been burned. They rise, and he buries them again.',
   'ins:lamp': 'A lantern on a pole, lit by a hand that is gone. Its light falls upon the court gate and no further.',
-  'ins:court': 'Beyond the gate the unburned keep their court, one after another. Go in only if thou art ready to burn them.',
-  'ins:pyresHub': 'Five pyres, laid and unlit. A pyre is lit for each that is burned, and the first stands blackened already.',
-  'ins:pyresHubDark': 'Five pyres, laid and unlit. Not one hath yet taken the flame.',
+  'ins:court': 'The King waits beyond this gate. Burn him, and the dead of his court can rest.',
+  'ins:pyresHub': 'Five great pyres mark the deaths that hold this land in night. Each freed soul lights one here.',
+  'ins:pyresHubDark': 'Five pyres stand cold. Begin in the Ashfields: the Banyan Road leads to the Hanged King.',
 };
 
 /** What the hero sees said as things happen. */
 export const NOTES = {
-  rest: 'The fire is kept.',
-  rested: 'The foes rise again.',
+  rest: 'Rested. Health and flasks restored.',
+  rested: 'Resting has brought the lesser foes back.',
   fall: 'Into the dark. Thou wakest at the last shrine.',
   dead: 'The ash takes thee. Thou wakest at the last shrine.',
   kauriBack: (n: number) => `Thou takest back what the ash kept: ${n} Kauri.`,

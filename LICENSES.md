@@ -9,6 +9,9 @@
 | `music/beneath`: "Epic Boss Battle" by Juhani Junkala (SubspaceAudio) | https://opengameart.org/content/boss-battle-music | CC0 1.0 |
 | `music/eclipse`: "Army Approaching" (JRPG Pack 5 Action) and `music/menu`: "Whispers From Beyond" (JRPG Pack 3 Evil), by Juhani Junkala | https://archive.org/details/JuhaniJunkala-JRPGpack5action https://archive.org/details/JuhaniJunkala-JRPGpack3Evil (the author's INFO.txt in each pack states CC0) | CC0 1.0 |
 | `music/ferry`: "Catacombs", `music/pall`: "Ancient Evil Awakens", `music/pall2`: "Apocalypse" (JRPG Pack 3 Evil), and `music/hours`: "Where Time Stands Still" (JRPG Pack 2 Towns), by Juhani Junkala | https://archive.org/details/JuhaniJunkala-JRPGpack3Evil https://archive.org/details/JuhaniJunkala-JRPGpack2Town (archive.org lists CC0 1.0; the author's INFO.txt in each pack states CC0) | CC0 1.0 |
+| `music/burning`: "Evil Approach" by nene | https://opengameart.org/content/evil-approach | CC0 1.0 |
+| `music/unburned`: "Battle Theme" by Wolfgang_ | https://opengameart.org/node/16611 | CC0 1.0 |
+| `music/procession`: "Fall of Nightmares [Epic, Orchestral]" by nene; voices by Helena Kesti and Matias Lindgren | https://opengameart.org/content/fall-of-nightmares-epic-orchestral | CC0 1.0 |
 | `music/morning`: "Epic Endgame Cinematic" by cynicmusic | https://opengameart.org/content/epic-endgame-cinematic | CC0 1.0 |
 | `music/region`: "Sneaking Around" (JRPG Pack 1 Exploration) and `music/hub`: "Home Town" (JRPG Pack 2 Town), by Juhani Junkala | https://archive.org/details/JuhaniJunkala-JRPGpack1-Exploration https://archive.org/details/JuhaniJunkala-JRPGpack2Town (the author's INFO.txt in each pack states CC0) | CC0 1.0 |
 | `sfx` ingredients for the world sounds (region beds, the lesser foes): the wind and fire recordings already listed above (`usc/spooky`, `usc/fire`, `usc/firelow`), the wood cracking and cloth recordings and the monster and scream recordings already listed above | as above | CC0 1.0 |
@@ -29,3 +32,9 @@
 Build-only tools (not shipped): Vite, TypeScript, Vitest, Playwright, sharp, meshoptimizer.
 The music was levelled and re-encoded; nothing else was changed. The sound recordings were cut, pitched, layered with synthesis and mixed by `forge/sound/kitchen.py`. Licences as shown on each page on 2026-11-25. CC0 asks for no credit, and the credit is given gladly.
 All other models, animation, shaders and effects, and all other sound, are original code in this repository.
+
+## Burning Street / Unburned music provenance
+
+The three chapter tracks above were downloaded from their composer-uploaded OpenGameArt pages and their CC0 links verified on 2026-12-04. CC0 permits copying, modification and distribution, including commercial use: https://creativecommons.org/publicdomain/zero/1.0/ . No payment or account was required. Credits are retained, including the two named vocal performers on "Fall of Nightmares".
+
+All three were adjusted with constant gain to approximately -18 LUFS, preserving the source dynamics, and encoded as 44.1 kHz stereo MP3 at 192 kbit/s. Runtime loop points skip the silent tails (and the 1.25-second leading silence of "Fall of Nightmares"); the recordings were not rearranged. File lengths, exact gains, original download URLs, and SHA-256 hashes of source and shipped files are in `public/music/chapter-credits.json`. Original source pages and downloads are retained locally under ignored `assets_src/music/unburned/`.
