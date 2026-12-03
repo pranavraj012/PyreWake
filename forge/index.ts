@@ -76,6 +76,10 @@ const JOBS: Record<string, () => Promise<Mesh | Mesh[]>> = {
   ashShrine: async () => (await import('./models/world/ashfields.ts')).ashShrine(),
   ashGateClosed: async () => (await import('./models/world/ashfields.ts')).rootGateClosed(),
   ashGateOpen: async () => (await import('./models/world/ashfields.ts')).rootGateOpen(),
+  // the Gravedigger (region-1 elite): his body bakes [full, lo (about 8k), xs], like the other region-1 foes; the spade and the lantern are separate meshes
+  gravedigger: async () => (await import('./models/foes/gravedigger.ts')).gravedigger(),
+  gdSpade: async () => (await import('./models/foes/gravedigger.ts')).spade(),
+  gdLantern: async () => (await import('./models/foes/gravedigger.ts')).lantern(),
   mourner: async () => (await import('./models/foes/mourner.ts')).mourner(),
   hound: async () => (await import('./models/foes/hound.ts')).hound(),
   hanging: async () => (await import('./models/foes/hanging.ts')).hanging(),

@@ -67,4 +67,13 @@ export const MATS: MatDef[] = [
   m(53, 5, 4.5, [0.11, 0.104, 0.098], { keep: 0.15, rough: 0.97, bump: 1.2, edge: 0.25, grime: 1.2 }),               // the shroud's hem, dragged through ash
   m(54, 4, 2.4, [0.1, 0.088, 0.075], { keep: 0.1, rough: 0.6, bump: 0.9, edge: 0.6, grime: 1.1 }),                    // grey-brown dead skin over bone, dried dark
   m(55, 5, 3.4, [0.2, 0.172, 0.135], { keep: 0.15, rough: 0.95, bump: 1.4, edge: 0.2, grime: 1.3 }),                 // old grave linen, yellowed
+  // --- the Gravedigger
+  // (56, 57 and 62 read the mask channel in the surface shader: over .5 ash dust, under .5 sweat and grime)
+  m(56, 4, 12, [0.088, 0.072, 0.062], { keep: 0.1, rough: 0.8, roughTex: 0.5, bump: 0.3, edge: 0.6, grime: 1.3 }),          // his skin: dark, grey dust on every ridge
+  m(57, 5, 4.2, [0.29, 0.262, 0.215], { keep: 0.12, rough: 0.95, bump: 1.5, edge: 0.4, grime: 1.4 }),                      // the dhoti and the foot wraps: unbleached cotton, off-white gone dirty
+  m(58, 5, 2.6, [0.05, 0.043, 0.036], { keep: 0.2, rough: 0.97, bump: 2.2, edge: 0.45, grime: 0.8 }),                       // the kambal: coarse black-grey wool
+  m(59, 7, 2.6, [0.115, 0.092, 0.07], { keep: 0.25, rough: 0.98, bump: 1.6, edge: 0.15, grime: 1.25 }),                      // earth caked on his feet, cracked
+  m(60, 5, 6, [0.36, 0.17, 0.025], { keep: 0.1, rough: 0.85, bump: 0.8, edge: 0.25, grime: 0.8 }),                          // saffron thread
+  m(61, 2, 3.4, [0.15, 0.115, 0.07], { keep: 0.2, rough: 0.55, roughTex: 0.5, bump: 0.9, edge: 0.6, grime: 1.0 }),          // bamboo, polished by the hands
+  m(62, 5, 4.0, [0.27, 0.215, 0.148], { keep: 0.15, rough: 0.96, bump: 1.6, edge: 0.45, grime: 1.4 }),                        // the head cloth: coarse cotton gone ochre with sweat and earth
 ];
