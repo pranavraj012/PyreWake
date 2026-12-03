@@ -30,7 +30,8 @@ import { HUB } from './world/regions/hub.ts';
 import { INSCRIPTIONS, NOTES } from './world/regions/ashfieldsScript.ts';
 import type { Region, Reach } from './world/reach.ts';
 import { Mourner, Hound, HangingOne, Gravedigger } from './foes/ashfields/index.ts';
-import { standInView } from './world/gravediggerStandIn.ts';
+import { GravediggerView } from './foes/ashfields/views.ts';
+import { DiggerStage } from './foes/ashfields/gravediggerStage.ts';
 import { Prompt } from './game/moment.ts';
 import { HangingView, HoundView, MournerView, type FoeView, type MatFactory } from './foes/ashfields/views.ts';
 import { Talk } from './ui/talk.ts';
@@ -63,6 +64,7 @@ interface Where { region?: string; reach: string; x: number; z: number; yaw: num
 interface Transit { to: Where; t: number; line: string | null; switched: boolean; boss?: string }
 interface Row { s: Spawn; v: FoeView }
 
+const tmpV = new THREE.Vector3();
 /** The world page. `regionId` names a region in REGIONS. */
 export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
   const { Q, tier, renderer, scene, cam, moon, moonDir, post, resize, input, app, focus, status, baseFov } = c;
@@ -83,6 +85,10 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
   const pieces = new Map<string, THREE.BufferGeometry>();
   if (wantsPieces) await Promise.all(PIECES.map(async n => { pieces.set(n, n.endsWith('Far') ? await loadGeo(n.slice(0, -3), '.lo') : await loadGeo(n)); }));
   const [gM, gMs, gH, gHs, gG, gGs] = await Promise.all([loadGeo('mourner', lod), loadGeo('mourner', '.xs'), loadGeo('hound', lod), loadGeo('hound', '.xs'), loadGeo('hanging', lod), loadGeo('hanging', '.xs')]);
+  const hiP = tier.name === 'high' ? '' : '.lo';
+  const [gD, gDs, gSp, gLa] = await Promise.all([loadGeo('gravedigger', lod), loadGeo('gravedigger', '.xs'), loadGeo('gdSpade', hiP), loadGeo('gdLantern', hiP)]);
+  const held = surface(tex, tier, { world: false, ash: 0.05 } as SurfOpt);
+  let stage: DiggerStage | null = null;
   const mkAsh = (ash: number): MatFactory => (dis, flash, at) => surface(tex, tier, { ash, fx: { dis, flash, at } } as SurfOpt);
   // the same ash dusting as the foes' own stage: the hound's charred hide stays dark, the hanging ones a little dusted
   const mkFoe = mkAsh(0.25), mkHound = mkAsh(0.05), mkHanging = mkAsh(0.1);
@@ -135,11 +141,17 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
   const viewOf = (s: Spawn): FoeView => {
     if (s.foe instanceof HangingOne) return new HangingView(scene, gG, gGs, mkHanging, ropeMat, s.foe);
     if (s.foe instanceof Hound) return new HoundView(scene, gH, gHs, mkHound, s.foe);
-    if (s.foe instanceof Gravedigger) return standInView(scene, gM, gMs, mkFoe, s.foe); // TEMP until GravediggerView: replace this one line
+    if (s.foe instanceof Gravedigger) {
+      const v = new GravediggerView(scene, { body: gD, lo: gDs, spade: gSp, lantern: gLa }, mkFoe, held, s.foe, { light: tier.name === 'high' });
+      stage?.dispose();
+      stage = new DiggerStage({ scene, app, d: s.foe, view: v, m, pv, fx, earth: held, ground: (x, z) => groundAt(here(), x, z) ?? 0, device: () => input.lastDevice, prompts: false });
+      return v;
+    }
     return new MournerView(scene, gM, gMs, mkFoe, s.foe as Mourner);
   };
   const clearFoes = () => {
     qte.hide();
+    stage?.dispose(); stage = null;
     if (!foes) return;
     for (const r of foes.rows) {
       r.v.group.removeFromParent();
@@ -345,17 +357,17 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
     const drive = sp ? (d: number, x: number, z: number, p: { a: string; up: boolean }[]) => {
       if (dying >= 0) { m.step(d, 0, 0, []); return; }
       sp.enc.hp = v.hp / v.max * D.hp;
-      sp.step(d, x, z, p);
+      sp.step(d * (stage?.rate() ?? 1), x, z, stage ? stage.press(p) : p);
       v.hp = Math.min(v.hp, Math.max(0, sp.enc.hp / D.hp * v.max));
     } : undefined;
     const st = stepHero(r, place, m, dt, mx, mz, presses, isDoorOpen, drive);
-    pv.offset.y = place.h;
+    if (stage) { stage.step(dt, t); pv.tumble = stage.hero(tmpV); pv.offset.set(tmpV.x, place.h + tmpV.y, tmpV.z); } else { pv.offset.set(0, place.h, 0); pv.tumble = 0; }
     pv.update(dt, m, t);
     if (sp) {
       feel();
       if (sp.enc.iron > 0) { const n = sp.enc.iron; sp.enc.iron = 0; progress.change(p => { p.iron += n; }); panel.say(`Pyre-iron, ${n}.`, 3); }
       const q = sp.prompt();
-      if (q && !qte.on) qte.show(q.action, q.text, q.secs, input.lastDevice === 'pad' ? 'pad' : 'keys'); else if (!q && qte.on) qte.hide();
+      if (q && !qte.on) qte.show(q.action, q.text, q.secs, input.lastDevice); else if (!q && qte.on) qte.hide();
       qte.step(dt);
       if (sp.enc.kauri > 0) { const n = sp.enc.kauri; sp.enc.kauri = 0; progress.change(p => { p.kauri += n; }); }
     } else if (m.dead && dying < 0) dying = 0;
@@ -410,7 +422,7 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
       }
       const em = foes.sp.enc.embers;
       embers.forEach((o, i) => { const e = em[i]; o.visible = !!e; if (e) o.position.set(e.x, 0.25 + Math.min(1.2, e.age * 1.5) * 0.5, e.z); });
-      lockMark.visible = !!lock;
+      lockMark.visible = !!lock && !stage?.staged;
       if (lock) lockMark.position.set(lock.x, 2.15 + Math.sin(t * 5) * 0.05, lock.z);
       sound.score?.setDanger(Math.min(1, foes.sp.fighting.reduce((k, f) => Math.max(k, 1 - Math.hypot(f.x - m.x, f.z - m.z) / 14), 0)));
     } else { embers.forEach(o => { o.visible = false; }); lockMark.visible = false; sound.score?.setDanger(0); }
@@ -422,7 +434,10 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
     // the solids the lens may not pass through
     exp.boxes = solids(here(), isDoorOpen).filter((b): b is Extract<typeof b, { kind: 'box' }> => b.kind === 'box' && (b.h ?? 2.6) > 0.5);
     const lk = foes?.sp.enc.target ?? null;
-    exp.update(cam, dt, m, place.h, input.takeLook(), t, baseFov(), lk ? { x: lk.x, z: lk.z, h: 1.0 } : null);
+    if (!stage?.camera(cam, dt, t)) {
+      exp.update(cam, dt, m, place.h, input.takeLook(), t, baseFov(), lk ? { x: lk.x, z: lk.z, h: 1.0 } : null);
+      stage?.settle(cam, dt);
+    }
     // a fixed lens for stills (tools/ashLook.mjs): [[x, y, z], [look x, y, z], fov?]
     const shot = (window as unknown as { __shotCam?: [number[], number[], number?] }).__shotCam;
     if (shot) { cam.position.set(shot[0][0], shot[0][1], shot[0][2]); cam.lookAt(shot[1][0], shot[1][1], shot[1][2]); if (shot[2]) { cam.fov = shot[2]; cam.updateProjectionMatrix(); } }
@@ -442,7 +457,7 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
     Object.assign(window, {
       __frames: frames, __pos: [m.x, place.h, m.z], __m: m, __pv: pv, __cam: exp, __place: place, __reach: () => place.reach,
       __views: () => streamer.loaded.slice(), __vitals: v, __progress: () => progress.get() as Progress, __transit: () => transit,
-      __panel: panel, __saves: saves, __camera: cam, __region: () => region.id, __foes: () => foes, __killed: killed, __talk: talk, __dying: () => dying,
+      __panel: panel, __saves: saves, __camera: cam, __region: () => region.id, __foes: () => foes, __stage: () => stage, __killed: killed, __talk: talk, __dying: () => dying,
       __go: (reach: string, x: number, z: number, yaw = Math.PI, rg?: string) => placeIn({ region: rg, reach, x, z, yaw }),
       __info: renderer.info.render, __fx: fx, __cpu: cpu,
     });

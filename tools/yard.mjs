@@ -7,7 +7,7 @@ import { createServer } from 'vite';
 import fs from 'node:fs';
 fs.mkdirSync('shots_out/yard', { recursive: true });
 
-const W = +(process.env.W ?? 1280), H = +(process.env.H ?? 720), TIER = process.env.TIER ?? 'high';
+const W = +(process.env.W ?? 1280), H = +(process.env.H ?? 720), TIER = process.env.TIER ?? 'high', TOUCH = process.env.TOUCH ? '&touch' : '';
 const WHICH = process.argv[2] ?? 'both';
 const srv = await createServer({ server: { port: 5217 }, logLevel: 'error' });
 await srv.listen();
@@ -25,6 +25,21 @@ const still = async name => {
   await p.screenshot({ path: `shots_out/yard/${String(shot).padStart(2, '0')}_${name}.jpg`, type: 'jpeg', quality: 86 });
   const s = await state();
   console.log(`shot ${String(shot).padStart(2, '0')}_${name}  hero (${s.x.toFixed(1)}, ${s.z.toFixed(1)}) hp ${s.hp}/${s.max}  digger ${s.g ? `${s.g.mode} life ${s.g.life.toFixed(0)} holes ${s.g.holes} open ${s.g.open.toFixed(2)}` : 'none'}  prompt ${s.qte ?? '-'}`);
+};
+/** After a moment: the letterbox gone, the stage idle, the camera on the follow cam, and the hero answers a move key. Logs PASS/FAIL. */
+const checks = [];
+const after = async (name) => {
+  await releaseAll();
+  let ok = false, info = null;
+  for (let i = 0; i < 60 && !ok; i++) {
+    await p.waitForTimeout(100);
+    info = await p.evaluate(() => { const st = window.__stage(), m = window.__m, c = window.__camera; return { letter: document.body.classList.contains('letter'), staged: st?.staged ?? null, camD: Math.hypot(c.position.x - m.x, c.position.z - m.z), hid: window.__pv.group.visible, dirt: !!document.querySelector('.dirt.on') }; });
+    ok = !info.letter && !info.staged && info.camD < 9 && info.hid;
+  }
+  const s0 = await state(); await setKeys(new Set(['KeyW'])); await p.waitForTimeout(500); const s1 = await state(); await releaseAll();
+  const moved = Math.hypot(s1.x - s0.x, s1.z - s0.z) > 0.3 || s1.dead || s1.dying >= 0;
+  checks.push({ name, ok: ok && moved });
+  console.log(`CHECK ${name}: ${ok && moved ? 'PASS' : 'FAIL'} letter=${info.letter} staged=${info.staged} camDist=${info.camD.toFixed(1)} heroVisible=${info.hid} moved=${moved}`);
 };
 const state = () => p.evaluate(() => {
   const m = window.__m, v = window.__vitals, f = window.__foes();
@@ -52,7 +67,7 @@ const toward = (s, x, z) => {
 };
 
 const boot = async (at = '24,-160,3.14159') => {
-  await p.goto(`http://localhost:5217/?region=ashfields&at=yard,${at}&quiet&tier=${TIER}`);
+  await p.goto(`http://localhost:5217/?region=ashfields&at=yard,${at}&quiet&tier=${TIER}${TOUCH}`);
   await p.waitForFunction(() => document.body.classList.contains('ready') && window.__frames > 5, null, { timeout: 240000 });
   await p.waitForTimeout(800);
 };
@@ -80,14 +95,19 @@ const tick = async (mode) => {
     if (!wasHeld) { pits++; wasHeld = true; heldFrom = { x: s.x, z: s.z }; await still('pit_' + pits); }
     await releaseAll();
     if (g.stage >= 1.1 && now - lastMash > 130) { lastMash = now; await tap('KeyJ', 30); }
+    if (g.stage >= 1.4 && !seen.has('mash1')) { seen.add('mash1'); await still('pit_mash_a'); }
+    if (g.stage >= 2.3 && !seen.has('mash2')) { seen.add('mash2'); await still('pit_mash_b_spadeful'); }
+    if (g.stage >= 3.5 && !seen.has('burst')) { seen.add('burst'); await still('pit_burst'); }
     if (!seen.has('pitq') && s.qte) { seen.add('pitq'); await still('pit_prompt'); }
     return true;
   }
-  if (wasHeld) { wasHeld = false; freed++; await still('pit_freed'); }
+  if (wasHeld) { wasHeld = false; freed++; await still('pit_freed'); await after('bury'); }
   const d = Math.hypot(g.x - s.x, g.z - s.z);
+  // the bot is never grabbed in a short fight, so once in his reach it makes him owe the Bury now (linger and fight time are the sim's own gates)
+  if (mode === 'win' && pits === 0 && d < 4 && g.mode !== 'bury') await p.evaluate(() => { const g = window.__foes().rows.find(x => x.s.kind === 'elite').s.foe; g.linger = 99; g.fightT = 99; g.buryCd = 0; });
   if (g.mode === 'stuck') {
-    if (!seen.has('stuck')) { seen.add('stuck'); await still('spade_stuck'); }
-    if (mode === 'win' && g.open > 0.3 && !ridden) { ridden = true; await releaseAll(); await tap('KeyC', 50); await p.waitForTimeout(200); await still('ride_pressed'); return true; }
+    if (!seen.has('stuck')) { seen.add('stuck'); await still('spade_stuck_offer'); }
+    if (mode === 'win' && g.open > 0.3 && !ridden) { ridden = true; await releaseAll(); await tap('KeyC', 50); await p.waitForTimeout(150); await still('ride_pressed'); for (const [n, ms] of [['ride_a', 500], ['ride_b', 600], ['ride_hit', 500], ['ride_end', 700]]) { await p.waitForTimeout(ms); await still(n); } await after('ride'); return true; }
   }
   if (g.mode === 'ridden') { await releaseAll(); if (!seen.has('ride')) { seen.add('ride'); await still('riding'); } return true; }
   if (g.mode !== 'stuck') ridden = false;
@@ -126,15 +146,30 @@ const run = async (mode, at, label = mode) => {
   }
 };
 
+/** The hero's death in the middle of the pit: the stage must let go (no letterbox, no dirt, the follow cam) when he wakes at the shrine. */
+const dieInPit = async () => {
+  console.log('== die in the pit');
+  await boot(); await approach();
+  await p.evaluate(() => { const g = window.__foes().rows.find(x => x.s.kind === 'elite').s.foe; g.linger = 99; g.fightT = 99; g.buryCd = 0; });
+  for (let i = 0; i < 300 && !(await state()).g?.holding; i++) { const s = await state(); if (Math.hypot(s.g.x - s.x, s.g.z - s.z) > 2.6) await setKeys(toward(s, s.g.x, s.g.z)); else await releaseAll(); await p.waitForTimeout(50); }
+  await releaseAll(); await p.waitForTimeout(1500); await still('die_in_pit');
+  await p.evaluate(() => { window.__vitals.hp = 0; });
+  for (let i = 0; i < 200; i++) { const q = await state(); if (q.transit || q.reach !== 'yard') break; await p.waitForTimeout(80); }
+  await p.waitForTimeout(2500); await still('die_woke');
+  await after('death');
+};
+
 try {
+  if (WHICH === 'die') await dieInPit();
   if (WHICH === 'south') await run('win', '24,-196,0', 'south');
-  if (WHICH !== 'loss' && WHICH !== 'south') await run('win');
-  if (WHICH !== 'win' && WHICH !== 'south') await run('loss');
+  if (WHICH !== 'loss' && WHICH !== 'south' && WHICH !== 'die') await run('win');
+  if (WHICH !== 'win' && WHICH !== 'south' && WHICH !== 'die') await run('loss');
 } catch (e) {
   console.log('ERROR', e.message);
   await still('error').catch(() => { });
 }
 await releaseAll().catch(() => { });
+console.log(`checks: ${checks.filter(c => c.ok).length}/${checks.length} passed`);
 console.log(errs.length ? 'PAGE ERRORS ' + [...new Set(errs)].slice(0, 8).join(' | ') : 'no page errors');
 await b.close(); await srv.close();
 process.exit(0);
