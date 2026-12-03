@@ -5,16 +5,20 @@ const cobble = (b: Masonry) => b.random() < 0.24 ? SLATE : b.random() < 0.52 ? B
 
 // Broken processional paving, sunk into compact ash. A staggered joint never runs the length of the road.
 export function roadPaving(b: Masonry, reach: Reach) {
+  const market = reach.id === 'cloth-market', rise = reach.id === 'procession-rise';
   for (const slab of reach.ground) {
     if (slab.kind !== 'box') continue;
     const { x0, x1, z0, z1, top } = slab;
     b.block((x0 + x1) / 2, top - 0.73, (z0 + z1) / 2, x1 - x0, 0.73, z1 - z0, CINDER);
     const gutter = 0.58;
     for (let z = z0; z < z1 - 0.02;) {
-      const step = Math.min(z1 - z, 0.72 + b.random() * 0.61), midZ = z + step / 2;
+      const step = Math.min(z1 - z, (b.simple ? 1.03 : 0.72) + b.random() * 0.61), midZ = z + step / 2;
       for (let x = x0 + gutter; x < x1 - gutter - 0.02;) {
-        const width = Math.min(x1 - gutter - x, 1.02 + b.random() * 1.78);
-        if (b.random() > 0.032) b.slab(x + width / 2, top + 0.013 + b.random() * 0.011, midZ, width - 0.018, step - 0.019, cobble(b));
+        const width = Math.min(x1 - gutter - x, (b.simple ? 1.34 : 1.02) + b.random() * 1.78), midX = x + width / 2;
+        const joint = Math.abs(midX - 7.3 * Math.sin(midZ * .064));
+        const wear = market ? midX > 5.7 : rise ? Math.abs(midX) > 8.4 : joint < 2.5;
+        const material = wear && b.random() < .7 ? (market ? SANDSTONE : rise ? PAVER : BASALT) : cobble(b);
+        if (b.random() > 0.032) b.slab(midX, top + 0.013 + b.random() * 0.011, midZ, width - 0.018, step - 0.019, material);
         x += width;
       }
       for (const sign of [-1, 1]) {

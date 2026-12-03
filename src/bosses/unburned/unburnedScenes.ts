@@ -61,8 +61,11 @@ export class UnburnedTurn{
   camera(cam:THREE.PerspectiveCamera,time:number){const t=this.t,L=this.lens;
     if(t<3)L.aim(cam,1,V(3,1,1),V(0,1.3,-4),43,time);
     else if(t<5)L.aim(cam,2,V(3.5,2,-7.5),V(0,2,-7),44,time);
-    else if(t<10){const u=E(5,10,t);L.aim(cam,3,V(9,1.2+u,5),V(0,2+u*1.5,-5),56,time);}
-    else if(t<13.5)L.aim(cam,4,V(-8,.8,8),V(0,3.3,-4.5),58,time);
+    else if(t<13.5){
+      // Hold the horizon and screen direction through the lift so the same load can be followed upright.
+      const lift=E(5,10,t),rise=E(10,13.5,t);
+      L.aim(cam,3,V(7.85+1.1*lift-.6*rise,1.02+.54*lift+.14*rise,5.2+1.65*lift),V(-.15,1.85+1.18*lift+.46*rise,-4.7),50+5*lift,time);
+    }
     else L.aim(cam,5,V(1.5,1.5,1.2),V(0,2.6,-4.3),54,time);
   }
 }
@@ -90,7 +93,10 @@ export class UnburnedEnding{
   camera(cam:THREE.PerspectiveCamera,time:number){const t=this.t,L=this.lens;
     if(t<5){const u=E(0,5,t);L.aim(cam,1,V(9,2.2,7),V(0,3.5-u*2,-6),54,time);}
     else if(t<9)L.aim(cam,2,V(3,1.3,.5),V(-.8,1,-4),44,time);
-    else if(t<11)L.aim(cam,3,V(-3.4,1.2,-1.5),V(0,.7,-4.3),46,time);
-    else{const u=E(11,18,t);L.aim(cam,4,V(8+u*4,3+u*4,9+u*4),V(0,1.5,-6),54,time);}
+    else if(t<13.1){
+      const u=E(9,13.1,t);
+      L.aim(cam,3,V(4.9+.85*u,1.5+.77*u,1.4+.7*u),V(-.72+.46*u,.95+.22*u,-4.6),48,time);
+    }
+    else{const u=E(13.1,END_LEN,t);L.aim(cam,4,V(7.3+u*3.2,2.75+u*3.75,6.6+u*4.8),V(0,1.4+.65*u,-6.6),53,time);}
   }
 }

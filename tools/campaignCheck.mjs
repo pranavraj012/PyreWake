@@ -191,8 +191,13 @@ async function checkContinue(page, completed) {
 }
 
 async function checkReplay(page, completed) {
-  await page.goto(`${BASE_URL}/?boss=5&replay&nointro`, NAVIGATION);
+  await page.goto(`${BASE_URL}/`, NAVIGATION);
   await waitForGame(page);
+  await page.locator('#menu [data-b=replay]').click();
+  await page.getByRole('button', { name: 'The First Ember', exact: true }).click();
+  await page.waitForURL(url => url.searchParams.get('boss') === '5' && url.searchParams.has('replay'));
+  await waitForGame(page);
+  await skipOpening(page);
   assert.deepEqual(await readSave(page), completed);
   await defeatFirstForm(page);
   await landFinisher(page);

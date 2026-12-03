@@ -304,14 +304,19 @@ export class EmberEnding extends Film {
       const u = ease(0, 4.24, t);
       L.aim(cam, 1, V(5.42 - .95 * u, 1.85, 3.16 - .6 * u), V(-.53, 2.14, -3.38), 53, time);
     } else if (t < 8.37) {
+      // The keeper crosses into the two-shot while Mira speaks her name.
       const u = ease(4.24, 8.37, t);
-      L.aim(cam, 2, V(-4.54 + .55 * u, 2.10 + .23 * u, 2.38 - .92 * u), V(-.44, 2.33 - .23 * u, -3.44), 47, time);
-    } else if (t < 12.95) {
-      const u = ease(8.37, 12.95, t);
-      L.aim(cam, 3, V(2.55 - 1.37 * u, 1.31 - .42 * u, -.35 - .52 * u), V(-.42, 1.21 - .91 * u, -3.29), 47, time);
+      L.aim(cam, 2, V(5.7 - .85 * u, 1.81 - .17 * u, 1.05 - .26 * u), V(-1.27 + .48 * u, 1.72, -2.35 - .59 * u), 42, time);
+    } else if (t < 11.45) {
+      const u = ease(8.37, 11.45, t);
+      L.aim(cam, 3, V(4.1 - .84 * u, 1.43 - .19 * u, .12 - .25 * u), V(-.72 + .32 * u, 1.16 - .55 * u, -3.19 - .3 * u), 39, time);
+    } else if (t < 13.30) {
+      // Stay with what is left of the fire before lifting to the sky.
+      const u = ease(11.45, 13.30, t);
+      L.aim(cam, 4, V(1.83 + .22 * u, .61 + .24 * u, -1.58 + .31 * u), V(0, .55 - .33 * u, PYRE_Z), 37, time);
     } else {
-      const u = ease(12.95, ENDING_LENGTH, t);
-      L.aim(cam, 4, V(-2.22 - 1.54 * u, 1.83 + 2.46 * u, 2.93 + 3.32 * u), V(.16, 1.6 + .26 * u, -11.7), 50, time);
+      const u = ease(13.30, 18.65, t);
+      L.aim(cam, 5, V(1.05 - .57 * u, 2.04 + 1.09 * u, 3.15 + 6.7 * u), V(.17 - .12 * u, 3.93 + .54 * u, -10.7 - 1.9 * u), 56 + 4 * u, time);
     }
   }
 }

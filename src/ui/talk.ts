@@ -1,6 +1,6 @@
 // The dialogue box: the speaker's name, the line, a press to go on, and replies when there are some.
 // Keyboard: Enter or the attack/jump keys go on; W/S or arrows (or the stick) pick a reply, the same keys answer.
-// Pad: the stick picks, A (attack or jump) answers. Touch: tap the box. It never opens while foes are near.
+// Pad: the stick picks, X or A answers. Mouse/touch: Continue or a reply button.
 import { sound } from '../audio/sound.ts';
 import { label } from '../input/bindings.ts';
 import type { Action, Input } from '../input/input.ts';
@@ -11,6 +11,7 @@ export class Talk {
   open = false;
   /** Called after a conversation that ran a shop effect has closed; the caller opens that shop. */
   onShop: (id: string) => void = () => { };
+  onClose: () => void = () => { };
   /** Answers true while foes are near; a talk does not open then. */
   foesNear: () => boolean = () => false;
 
@@ -31,20 +32,18 @@ export class Talk {
     this.root.hidden = true;
     this.root.setAttribute('role', 'dialog');
     this.root.setAttribute('aria-live', 'polite');
-    this.root.innerHTML = '<h2 class="who"></h2><p class="line"></p><div class="replies"></div><p class="more"></p>';
+    this.root.innerHTML = '<h2 class="who"></h2><p class="line"></p><div class="replies"></div><div class="talk-footer"><p class="more"></p><button type="button" class="talk-next">Continue</button></div>';
     this.who = this.root.querySelector<HTMLElement>('.who')!;
     this.line = this.root.querySelector<HTMLElement>('.line')!;
     this.replies = this.root.querySelector<HTMLElement>('.replies')!;
     this.more = this.root.querySelector<HTMLElement>('.more')!;
     app.append(this.root);
-    // touch and mouse: a tap on the box goes on (a reply button takes its own tap)
-    this.root.addEventListener('pointerdown', e => {
-      if (!this.open || (e.target as HTMLElement).closest('button')) return;
-      this.confirm();
-    });
+    // A dialogue click belongs to the dialogue. Letting it reach Input queues a second advance.
+    this.root.addEventListener('pointerdown', e => e.stopPropagation());
+    this.root.querySelector('.talk-next')!.addEventListener('click', () => this.confirm());
     addEventListener('keydown', e => {
       if (!this.open) return;
-      if (e.code === 'Enter' || e.code === 'NumpadEnter') { e.preventDefault(); this.confirm(); }
+      if ((e.code === 'Enter' || e.code === 'NumpadEnter') && !(e.target instanceof HTMLButtonElement)) { e.preventDefault(); this.confirm(); }
       else if (this.cur?.replies.length && /^(Digit|Numpad)[1-9]$/.test(e.code)) {
         const i = +e.code.slice(-1) - 1; if (i < this.cur.replies.length) { e.preventDefault(); this.pick(i); }
       }
@@ -52,8 +51,9 @@ export class Talk {
   }
 
   /** Opens a talk with the person. False when one is already open, or foes are near. */
-  start(person: Person): boolean {
+  start(person: Person, input: Input): boolean {
     if (this.open || this.foesNear()) return false;
+    this.input = input;
     this.dlg = startTalk(person);
     this.open = true;
     this.sel = 0;
@@ -73,6 +73,7 @@ export class Talk {
     this.open = false; this.dlg = null; this.cur = null;
     this.root.hidden = true;
     document.body.classList.remove('talking');
+    this.onClose();
     if (shop) this.onShop(shop);
   }
 
@@ -120,14 +121,16 @@ export class Talk {
     this.line.textContent = cur.line;
     this.replies.replaceChildren(...cur.replies.map((r, i) => {
       const b = document.createElement('button');
+      b.type = 'button';
       b.className = 'reply' + (i === this.sel ? ' on' : '');
       b.textContent = r.text;
       b.addEventListener('click', () => this.pick(i));
       return b;
     }));
-    const dev = this.input?.lastDevice === 'pad' ? 'pad' : 'keys';
-    this.more.textContent = cur.replies.length
+    this.root.querySelector<HTMLButtonElement>('.talk-next')!.hidden = cur.replies.length > 0;
+    const dev = this.input?.lastDevice ?? 'keys';
+    this.more.textContent = dev === 'touch' ? '' : cur.replies.length
       ? `${dev === 'pad' ? 'Stick' : 'W S'} to choose, ${label('attack', dev)} to answer`
-      : `${label('attack', dev)} to go on`;
+      : dev === 'pad' ? `${label('attack', dev)} to continue` : 'Enter to continue';
   }
 }

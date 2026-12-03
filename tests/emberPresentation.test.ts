@@ -108,6 +108,32 @@ describe('the First Ember scenes', () => {
     };
     expect(summary(true)).toEqual(summary(false));
   });
+
+  it.each([16 / 9, 844 / 390])('frames both faces and the full dawn arch at aspect %f', aspect => {
+    const s = make(), ending = new EmberEnding(s.kit), cam = new THREE.PerspectiveCamera(50, aspect);
+    const blade = tag(new THREE.BoxGeometry(.1, 2.8, .08), 42);
+    const mira = new EmberView(s.boss, 2, new THREE.Scene(), forgeEmber(true, blade), () => new THREE.MeshStandardMaterial(), true);
+    s.kit.views[1] = mira;
+    const frame = () => { ending.camera(cam, ending.t); cam.updateMatrixWorld(true); };
+    ending.start(); play(ending, 4.55);
+    for (let i = 0; i < 3; i++) {
+      ending.compose(ending.t);
+      frame();
+      const keeper = new THREE.Vector3(s.fight.m.x, 1.55, s.fight.m.z).project(cam);
+      const speaker = mira.mark('head', new THREE.Vector3()).project(cam);
+      expect(Math.abs(keeper.y)).toBeLessThan(.55);
+      expect(Math.abs(speaker.y)).toBeLessThan(.68);
+      expect(Math.abs(keeper.x)).toBeLessThan(.7);
+      expect(Math.abs(speaker.x)).toBeLessThan(.7);
+      expect(speaker.x - keeper.x).toBeGreaterThan(.29);
+      play(ending, 1.4);
+    }
+    play(ending, ENDING_LENGTH - ending.t); frame();
+    const crown = new THREE.Vector3(0, 17.7, -23.44).project(cam);
+    const coal = new THREE.Vector3(0, .15, -4).project(cam);
+    expect(crown.y).toBeLessThan(.75);
+    expect(coal.y).toBeGreaterThan(-.65);
+  });
 });
 
 describe('the forged First Ember', () => {

@@ -5,12 +5,55 @@ import { tagMat } from '../foes/ashfields/foeView.ts';
 import { makeEmbers, makeFires, makeSmoke } from '../render/ambient.ts';
 import type { TexSet } from '../render/assets.ts';
 import { DEPTH, surface } from '../render/surface.ts';
+import { BASALT, CHAR, Masonry, PAVER, SANDSTONE, SLATE } from './masonry.ts';
 import type { Reach } from './reach.ts';
 import type { ReachView } from './reachView.ts';
 import { rng } from './regions/build.ts';
 import { EMBER_SHORTCUT } from './regions/intoPyre.ts';
 
 const STONE = 16, DARK = 59, ASH = 21, BRASS = 37, IRON = 45, COAL = 22;
+
+function kilnArchitecture(vault: boolean, phone: boolean, end: number): THREE.BufferGeometry {
+  const b = new Masonry(phone, rng(vault ? 9721 : 4713));
+  if (vault) {
+    // Vault coffers lie above the ribs and block the open sky between them.
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < 4; i++) {
+        const z = 2.83 - i * 11.6;
+        b.block(side * 10.96, 3.9, z, 2.52, 5.5, 11.51, BASALT);
+        b.block(side * 9.92, 6.62, z, 1.23, .35, 11.52, PAVER);
+        b.block(side * 7.55, 8.18, z, 4.15, .38, 11.46, SLATE);
+        b.block(side * 4.03, 9.66, z, 3.8, .44, 11.51, BASALT);
+      }
+    }
+    b.block(0, 10.26, -14.4, 6.4, .41, 47.4, BASALT);
+    // A larger arch behind the live opening reads as the face of the vault.
+    b.at(0, 0, end - 1.63, 0, 1, () => {
+      b.arch(0, 4.71, 0, 7.58, 6.27, 1.1, BASALT);
+      b.arch(0, 4.57, .71, 6.42, 5.65, .27, SANDSTONE, false);
+      for (const side of [-1, 1]) {
+        b.block(side * 6.91, -.54, 0, 2.59, 5.27, 1.47, BASALT);
+        b.block(side * 7.03, 3.96, .81, 2.8, .31, .52, PAVER);
+      }
+    });
+  } else {
+    for (const [side, z, h, r] of [[-1, end - 2.2, 11.6, 2.19], [1, end -.55, 9.4, 2.17], [-1, -19.1, 7.0, 1.49]]) {
+      const x = side * (z > -30 ? 10.04 : 7.33);
+      b.turned(x, -.34, z, [[r * 1.16, 0], [r * 1.16, .57], [r, .78], [r, h * .37], [r * .7, h * .48], [r * .57, h - .57], [r * .68, h - .43], [r * .68, h]], phone ? 8 : 13, BASALT);
+      b.turned(x, h * .37 - .48, z, [[r * 1.035, 0], [r * 1.035, .25]], 12, CHAR);
+      b.arch(x, 1.39, z + r * .93, r * .48, r * .51, .43, SANDSTONE, false);
+      b.block(x, -.17, z + r * 1.01, r * .87, 1.9, .17, CHAR);
+    }
+    // The throat is still open, with timber stoking galleries asymmetrically overhead.
+    for (let i = 0; i < 4; i++) {
+      const z = -5.2 - 2.65 * i;
+      b.beam([-8.97, 5.64, z], [-4.53 - .29 * (i % 2), 5.64, z], .19, CHAR, 4);
+      b.beam([-8.83, 4.18, z], [-5.87, 5.54, z], .123, CHAR, 4);
+    }
+    for (let i = 0; i < 5; i++) b.block(-8.4 + i * .65, 5.68, -9.1, .57, .18, 9.6 - (i % 3) * .68, CHAR);
+  }
+  return b.geometry();
+}
 
 function extrude(points: [number, number][], depth: number, bevel: number) {
   const shape = new THREE.Shape(points.map(([x, y]) => new THREE.Vector2(x, y)));
@@ -146,6 +189,10 @@ export function dressIntoPyre(view: ReachView, tex: TexSet, tier: Tier, _pieces:
 
   // The last two arches frame the great oven. Height and light increase as the player nears it.
   const end = vault ? -31.75 : -35.1, spring = vault ? 4.1 : 2.9;
+  const architecture = new THREE.Mesh(own(kilnArchitecture(vault, phone, end)), material);
+  architecture.name = vault ? 'heart vault coffers' : 'kiln stacks and gallery';
+  architecture.receiveShadow = true;
+  view.group.add(architecture);
   put(doorRib, 0, spring, end, 1);
   put(doorTrim, 0, spring, end + 0.93, 1);
   for (const side of [-1, 1]) {

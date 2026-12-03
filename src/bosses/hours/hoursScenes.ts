@@ -99,7 +99,11 @@ export class HoursTurn {
     if (t < 1.8) { const u = E(0, 1.8, t); L.aim(cam, 1, V(m.x + 2.6 - u * 0.6, 0.7, m.z - 0.4), V(k.x, 1.4 - u * 0.3, k.z), 40, time); }
     else if (t < 5) { const h = k1.mark('head', V()), u = E(1.8, 5, t), fs = Math.sin(k.yaw), fc = Math.cos(k.yaw); L.aim(cam, 2, V(h.x + fs * (1.6 - u * 0.2) + fc * 0.35, h.y - 0.15, h.z + fc * (1.6 - u * 0.2) - fs * 0.35), V(h.x, h.y - 0.02, h.z), 36 - u * 3, time); }
     else if (t < 8.6) { const h = k1.mark('head', V()), u = E(5, 8.6, t), dx = m.x - k.x, dz = m.z - k.z, d = Math.hypot(dx, dz) || 1; L.aim(cam, 6, V(k.x + dz / d * (4.8 - u * 0.5) + dx / d * 1.5, 1.2, k.z - dx / d * (4.8 - u * 0.5) + dz / d * 1.5), V(k.x + dx * 0.24, h.y + 0.1, k.z + dz * 0.24), 46, time); }
-    else if (t < 11.6) { const h = k1.mark('head', V()), u = E(8.6, 11.6, t); L.aim(cam, 3, V(h.x + 2.0, 0.7, h.z + 3.0), V(h.x, h.y + 1 + u * 4, h.z - u), 52 + u * 10, time, 0.02); }
+    else if (t < 11.6) {
+      // Widen with the current of smoke, with the Sister still visible at its base.
+      const h = k1.mark('head', V()), u = E(8.6, 11.6, t);
+      L.aim(cam, 3, V(h.x + 2.25 + u * 1.45, h.y - .32 + u * 1.05, h.z + 3.3 + u * 1.45), V(h.x, h.y + .32 + u * 1.11, h.z), 48 + u * 7, time);
+    }
     else if (t < 14.2) { const u = E(11.6, 14.2, t); L.aim(cam, 4, V(5.0 + u * 2.0, 0.55 + u * 0.6, 6.0 + u * 2), V(0, 2.1 + u * 1.4, -4), 58, time); }
     else { const h = k2.mark('head', V()), u = E(14.2, TURN_LEN, t); L.aim(cam, 5, V(8.4 - u * 0.8, 0.55 + u * 0.4, 9.2), V(h.x * 0.5, 3.1, -5.3), 55, time); }
   }

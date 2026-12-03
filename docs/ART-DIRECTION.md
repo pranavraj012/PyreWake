@@ -42,4 +42,10 @@ The ordinary play camera must carry the composition. Districts use recessed arch
 
 Keep detail at three scales: a distinct skyline, legible architecture and terrain, then close surface wear. Soot, mortar and ash deposits break up repeated scans; sparse brass, linen and fire provide contrast. Architecture stays outside collision corridors; trim and paving must agree with the playable surface. Reduce distant geometry and shadows on phone tier without removing the destination silhouette.
 
+Give adjoining reaches different landmarks. The Cloth Market is a canopy of linen and timber poles, while the Procession Rise opens onto a stone memorial under red standards. The Gravedigger’s Yard frames the Banyan beyond a worn path. Into the Pyre moves from a low, smoky kiln to an open vault framed by ribs and reflected furnace light.
+
+Match foot contact to travel. The keeper bears weight on the planted foot through a turn, rolls off the toe to push away, and settles the hips and blade when braking. A Mourner’s long step and dragging foot should be visible before its attack wind-up.
+
+Keep the King’s transformation legible in sequence: the knot, the hanging body, the breaking husk, then the full reach of the creature. In the finale, give the keeper and Mira room in the same shot through the name reveal. Hold the coal in the foreground and the sunrise beyond the arch so the player can see the consequence of the rites.
+
 The finale uses stillness and a two-person view for Mira’s name, followed by the contraction of the burning frame and sunrise. The epilogue changes the ordinary regions to dawn while preserving movement, shops, checkpoints and replay access.

@@ -59,4 +59,15 @@ describe('the Sister scenes leave a complete, quiet ending', () => {
     expect(s.f.round).toBe(2); expect(s.f.phase).toBe('r2'); expect(s.k1.visible).toBe(false); expect(s.k2.visible).toBe(true);
     expect(s.hd.cine).toBeNull(); expect(classes.has('cine')).toBe(false);
   });
+  it('keeps the Sister and the air above her in frame until her form changes', () => {
+    const s = setup(), turn = new HoursTurn(s.kit);
+    s.f.boss.x = 3; s.f.boss.z = -2;
+    turn.start(); run(turn, 11.4);
+    const cam = new THREE.PerspectiveCamera(50, 844 / 390);
+    turn.camera(cam, 11.4); cam.updateMatrixWorld(true);
+    const mouth = s.k1.mark('head', new THREE.Vector3());
+    const smoke = mouth.clone().add(new THREE.Vector3(0, 2.8, 0)).project(cam);
+    expect(mouth.project(cam).y).toBeGreaterThan(-.6);
+    expect(smoke.y).toBeLessThan(.78);
+  });
 });

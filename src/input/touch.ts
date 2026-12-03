@@ -24,8 +24,10 @@ const LABEL: Partial<Record<Action, string>> = { attack: 'Attack', dodge: 'Dodge
 export function spellButtons(a: Spell, b: Spell) { for (const [k, s] of [['skill1', a], ['skill2', b]] as const) { ICON[k] = s.icon; LABEL[k] = s.short; const e = document.querySelector(`.tb-${k}`); if (e) { e.querySelector('svg')!.innerHTML = s.icon; const i = e.querySelector('i'); if (i) i.textContent = s.short; } } }
 export function mountTouch(root: HTMLElement, input: Input, exploring = false) {
   const ui = document.createElement('div'); ui.id = 'touch';
+  const arts: Action[] = exploring ? ['interact'] : ['skill1', 'skill2', 'ultimate'];
+  const buttons: Action[] = ['attack', 'dodge', 'jump', 'guard', ...arts, 'heal', 'pause'];
   ui.innerHTML = `<div class="pad-l"><div class="base"><div class="knob"></div></div></div><div class="pad-r"></div>` +
-    (['attack', 'dodge', 'jump', 'guard', 'skill1', 'skill2', exploring ? 'interact' : 'ultimate', 'heal', 'pause'] as Action[]).map(a =>
+    buttons.map(a =>
       `<button class="tb tb-${a}" data-a="${a}" aria-label="${a}"><b></b><svg viewBox="0 0 24 24">${ICON[a]}</svg>${LABEL[a] ? `<i>${LABEL[a]}</i>` : ''}</button>`).join('');
   root.append(ui); input.lastDevice = 'touch';
   const L = ui.querySelector<HTMLElement>('.pad-l')!, R = ui.querySelector<HTMLElement>('.pad-r')!, base = ui.querySelector<HTMLElement>('.base')!, knob = ui.querySelector<HTMLElement>('.knob')!;

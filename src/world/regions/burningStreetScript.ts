@@ -6,8 +6,8 @@ export const STREET_INSCRIPTIONS: Record<string, string> = {
 };
 
 export const STREET_NOTES = {
-  home: 'The procession rests. When four pyres are lit, seek the south gate of the Last Pyre.',
-  pyres: 'The bearers have laid down their dead. When four pyres are lit, take the south road to the First Ember.',
+  home: 'The procession rests and the fourth pyre burns. Take the south gate into the first kiln.',
+  pyres: 'The bearers have laid down their dead. Take the south road to the First Ember.',
   heraldGate: 'Defeat the Herald to reach the Unburned.',
   heraldCleared: 'The Herald is silent. The procession gate is open.',
   roadLocked: 'Burn the Sister of Hours to open the Burning Street.',

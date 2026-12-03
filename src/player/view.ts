@@ -1,6 +1,6 @@
 // Drives the Pyrekeeper's body from the motor: locomotion, clip playback, cloth, trails and embers.
 import * as THREE from 'three';
-import { Body, Footing, Gait, HUMAN_SPEC, dirOf } from '../anim/body.ts';
+import { Body, Footing, HUMAN_SPEC, dirOf } from '../anim/body.ts';
 import { Chains, type ChainSpec } from '../anim/chains.ts';
 import { CLOTHS, colU } from '../anim/cloth.ts';
 import { CH, IX, Inertial, N, makePose, sampleClip, type Ch, type Pose } from '../anim/pose.ts';
@@ -21,15 +21,30 @@ const WALKP = makePose({ hy: -0.02, hp: 5, sp: 6, np: -8, ra: -96, re: -66, rl: 
 const RUNP = makePose({ hy: -0.06, hp: 12, sp: 11, np: -18, ra: -128, re: -60, rl: 0.84, ba: -170, be: -12, la: 30, le: -46, ll: 0.66, xl: 14, flz: 0.04, frz: 0.04, frw: -3, flw: 3 });
 
 const FEET = CH.map(c => /^f[lr]/.test(c)), LOWER = CH.map(c => /^h/.test(c));
+const damp = (a: number, b: number, rate: number, dt: number) => mix(a, b, 1 - Math.exp(-rate * dt));
+const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
 export class PlayerView {
   /** World height of the surface under the hero. */
   groundY = 0;
   /** Drawn this far from where the hero stands, and rolled head over heels (a staged moment); the motor never sees it. */ offset = new THREE.Vector3(); tumble = 0;
-  group = new THREE.Group(); rig = new Rig(HUMAN); body = new Body(this.rig, HUMAN_SPEC); footing = new Footing(); gait = new Gait([0, 0.5]); stride = new Stride(); /** Lean from speeding up (+) or pulling up (-), degrees. */ private push = 0; private spPrev = 0; chains: Chains;
+  group = new THREE.Group(); rig = new Rig(HUMAN); body = new Body(this.rig, HUMAN_SPEC); footing = new Footing(); stride = new Stride(); chains: Chains;
+  private push = 0;
+  private spPrev = 0;
+  private yawPrev: number | null = null;
+  private lean = 0;
+  private pivot = 0;
+  private drop = 0;
+  private velocity = V();
+  private lastX = 0;
+  private lastZ = 0;
+  private hasFeet = false;
+  private settle = 1;
+  private settleFrom = [0, 0, 0, 0];
+  private footYaw = 0;
   /** What casts the body's shadow: the mesh itself, or a stand-in. */ shadow!: THREE.Object3D; mesh: THREE.SkinnedMesh; weapon: THREE.Mesh; blade: Ribbon; eye: Ribbon; ghosts: Ghosts; fx: Fx; arm: Weapon;
   pose: Pose = new Float32Array(N); private src = new Float32Array(N); private tmp = new Float32Array(N); private inert = new Inertial(); private source = ''; private wasGait = false;
-  private yawPrev = 0; private lean = 0; private drop = 0; ember = 0.35; /** 0-1, from the fire meter: the arms answer. */ fireK = 0; /** Aura step 0-4, eased. */ aura = { value: 0 }; auraStep = 0; /** Length of the fire beyond the steel (Last Rites; a lick of it at full aura). */ private long = 0; blaze = new Blaze(); shake = 0; private ghostT = 0; steps = 0; private time = 0; private stepped = false;
+  ember = 0.35; /** 0-1, from the fire meter: the arms answer. */ fireK = 0; /** Aura step 0-4, eased. */ aura = { value: 0 }; auraStep = 0; /** Length of the fire beyond the steel (Last Rites; a lick of it at full aura). */ private long = 0; blaze = new Blaze(); shake = 0; private ghostT = 0; steps = 0; private time = 0; private stepped = false;
   /** Dissolve 0-1 and flash, shared with the body and weapon materials. */ dis = { value: 0 }; flash = { value: new THREE.Vector4(1, 0.3, 0.1, 0) }; flashAt = { value: new THREE.Vector4(0, 0, 0, 1) }; private guardK = 0; boomAt = V(); boomK = 0;
   glow: THREE.PointLight | null = null; private weaponQ = new THREE.Quaternion(); tip = V(); private tipPrev = V(); base = V(); tipVel = V(1, 0, 0); tipSpeed = 0; eyeW = V();
 
@@ -50,22 +65,36 @@ export class PlayerView {
   /** The body was turned in the world by this much: the pose must not swing back through it. */
   about(deg: number) { this.inert.turned(deg); }
   /** After a teleport. */
-  reset() { this.footing.reset(); this.blade.clear(); this.eye.clear(); this.dis.value = 0; this.guardK = 0; this.chains.reset(); this.wasGait = false; this.tipPrev.set(0, -99, 0); }
-  private locomotion(m: Motor, out: Pose, dt: number) {
-    const s = m.speed, run = sst(2.2, 4.6, s), mv = sst(0.1, 1.0, s), spr = sst(5.4, 6.8, s);
+  reset() {
+    this.footing.reset(); this.blade.clear(); this.eye.clear(); this.dis.value = 0; this.guardK = 0; this.chains.reset(); this.tipPrev.set(0, -99, 0);
+    this.yawPrev = null;
+    this.push = this.lean = this.pivot = this.drop = this.spPrev = 0;
+    this.hasFeet = this.wasGait = false;
+    this.settle = 1;
+  }
+  private locomotion(m: Motor, out: Pose, dt: number, speed: number) {
+    const run = sst(2.2, 4.6, speed), mv = sst(0.04, 1.35, speed), spr = sst(5.4, 6.8, speed);
     const calm = sst(1.2, 3.2, m.calm), br = Math.sin(this.time * 1.7);
     for (let i = 0; i < N; i++) { const idle = this.arm.ready[i] + (this.arm.rest[i] - this.arm.ready[i]) * calm, mo = WALKP[i] + (RUNP[i] - WALKP[i]) * run; out[i] = idle + (mo - idle) * mv; }
     const add = (c: Ch, v: number) => { out[IX[c]] += v; }, set = (c: Ch, v: number, k: number) => { out[IX[c]] += (v - out[IX[c]]) * k; };
-    // breath and weight shift at rest
-    add('sp', br * 1.1 * (1 - mv)); add('hy', br * 0.004 * (1 - mv)); add('re', br * 0.8 * (1 - mv)); add('nw', Math.sin(this.time * 0.43) * 4 * (1 - mv) * calm); add('hx', Math.sin(this.time * 0.6) * 0.008 * (1 - mv));
+    // Weight settles onto one leg in rest. The chest leads the breath and the sword wrist follows.
+    const rest = 1 - mv, shift = Math.sin(this.time * 0.58 - 0.8);
+    add('sp', br * 1.8 * rest); add('np', -br * 0.9 * rest); add('hy', br * 0.006 * rest);
+    add('re', Math.sin(this.time * 1.7 - 0.45) * 1.1 * rest); add('be', br * 0.9 * rest * calm);
+    add('nw', Math.sin(this.time * 0.43) * 4 * rest * calm);
+    add('hx', (0.013 + shift * 0.017) * rest * calm); add('hr', shift * 1.8 * rest * calm); add('sr', -shift * 2.7 * rest * calm);
     // phase 0 = left heel down. Left leg forward means left hip forward, right shoulder forward, left arm back.
     const T = Math.PI * 2, ph = this.stride.phase, D = this.stride.duty, c = Math.cos(T * ph), mid = Math.cos(T * (ph - D / 2)), bob = Math.cos(2 * T * (ph - D / 2)), w = mv;
     const hipA = 6 + 5 * run, chA = 5 + 6 * run;
     add('hw', -c * hipA * w); add('sw', c * (hipA + chA) * w); add('nw', -c * chA * 0.85 * w);
-    add('hr', mid * (3.5 - 1.5 * run) * w); add('sr', -mid * 2 * w); add('hx', mid * (0.018 - 0.01 * run) * w);
-    add('hy', bob * (0.012 * (1 - run) - 0.032 * run) * w); add('sp', -bob * 2.2 * run * w);
-    add('hp', 5 * spr + this.push * w); add('sp', 6 * spr + this.push * 0.6 * w); add('np', -(5 * spr + this.push * 1.4) * w);
-    add('hr', this.lean * mv); add('sr', this.lean * 0.6 * mv);
+    add('hr', mid * (4 - 1.8 * run) * w); add('sr', -mid * 3 * w); add('hx', mid * (0.024 - 0.013 * run) * w);
+    add('hy', bob * mix(0.016, -0.042, run) * w); add('sp', -bob * 2.8 * run * w);
+    const brake = Math.max(0, -this.push);
+    add('hz', this.push * 0.005); add('hy', -brake * 0.006);
+    add('hp', 5 * spr + this.push * 0.66); add('sp', 6 * spr + this.push * 0.78);
+    add('np', -(5 * spr + this.push * 1.05));
+    add('hr', this.lean); add('sr', this.lean * 0.44); add('hx', this.lean * 0.003);
+    add('hw', -this.pivot * 0.45); add('sw', this.pivot * 0.72); add('nw', this.pivot * 0.55);
     // arms swing fore and aft from the shoulder, elbows bending more as the pace rises
     const arm = (th: number, out_: number) => { const d = V(out_, -Math.cos(th * DEG), Math.sin(th * DEG)).normalize(); return [Math.atan2(d.x, d.z) / DEG, Math.asin(d.y) / DEG]; };
     // turning: the body banks into the turn and the outside arm swings wide for balance
@@ -78,8 +107,17 @@ export class PlayerView {
     set('ra', raz + chest * 0.6, w); set('re', rel + 6 * run + 10 * outR, w); set('rl', 0.9 - 0.08 * run, w); set('xr', -8, w); set('ba', -148 + c * 2 * w, w); set('be', -22 + 4 * run + Math.sin(2 * T * ph) * 1.5 * w - 3 * spr, w);
     add('sr', bank * 6); add('nr', -bank * 5);
     // guard: the upper body belongs to the weapon, the hips keep walking
-    this.guardK += ((m.guarding ? 1 : 0) - this.guardK) * Math.min(1, dt * (m.guarding ? 26 : 12)); const g = this.guardK;
-    if (g > 0.005) { const G = this.arm.guard; for (let i = 0; i < N; i++) { if (FEET[i] && mv > 0.3) continue; const k = LOWER[i] ? g * (1 - 0.55 * mv) : g; out[i] += (G[i] - out[i]) * k; } add('sp', br * 0.8 * g); }
+    this.guardK = damp(this.guardK, m.guarding ? 1 : 0, m.guarding ? 32 : 13, dt);
+    const g = this.guardK;
+    if (g > 0.005) {
+      const G = this.arm.guard;
+      for (let i = 0; i < N; i++) {
+        const k = g * (LOWER[i] ? 1 - 0.62 * mv : FEET[i] ? 1 - mv : 1);
+        out[i] += (G[i] - out[i]) * k;
+      }
+      const lateral = this.velocity.x * Math.cos(m.yaw) - this.velocity.z * Math.sin(m.yaw);
+      add('sp', br * 1.2 * g); add('hy', -0.025 * g * mv); add('sr', lateral * -2.5 * g); add('nr', lateral * 1.5 * g);
+    }
   }
   /** What an unbroken streak looks like: arms, eye, hem, then the blade and the ground under each step. */
   private auraFx(m: Motor, t: number, dt: number, sp: number) {
@@ -90,11 +128,27 @@ export class PlayerView {
   }
   update(dt: number, m: Motor, t: number) {
     this.time = t; const p = this.pose;
-    let dy = m.yaw - this.yawPrev; dy -= Math.round(dy / 6.2832) * 6.2832; this.yawPrev = m.yaw; this.lean += ((-dy / Math.max(dt, 1e-3)) * Math.min(1, m.speed / 5) * 3.2 - this.lean) * Math.min(1, dt * 8); this.lean = Math.max(-16, Math.min(16, this.lean));
-    if (m.events.includes('about')) this.about(180);
-    { const a = (m.speed - this.spPrev) / Math.max(dt, 1e-3); this.spPrev = m.speed; this.push += (Math.max(-9, Math.min(8, a * 0.7)) - this.push) * Math.min(1, dt * 6); }
+    const hadFeet = this.hasFeet;
+    const previousYawL = p[IX.flw], previousYawR = p[IX.frw];
+    const previousPitchL = p[IX.flp], previousPitchR = p[IX.frp];
     const inClip = m.state === 'clip' && m.clip, key = inClip ? 'c' + m.started : 'loco';
-    this.locomotion(m, this.tmp, dt);
+    const frame = Math.max(dt, 1e-3), clamp = THREE.MathUtils.clamp;
+    const about = m.events.includes('about'), free = !inClip && m.y === 0;
+    const dx = m.x - this.lastX, dz = m.z - this.lastZ;
+    this.lastX = m.x; this.lastZ = m.z;
+    // The world may stop or deflect the motor against a wall. Animate the travel that actually happened.
+    const continuous = this.hasFeet && !about && Math.hypot(dx, dz) < Math.max(0.4, m.speed * frame * 2.4);
+    if (free && continuous) this.velocity.set(dx / frame, 0, dz / frame).clampLength(0, m.speed * 1.3);
+    else this.velocity.set(m.vx, 0, m.vz);
+    const speed = free ? this.velocity.length() : m.speed;
+    const turnRate = this.yawPrev === null || about || !free ? 0 : clamp(wrap(m.yaw - this.yawPrev) / frame, -11, 11);
+    const accel = this.yawPrev === null || !free ? 0 : (speed - this.spPrev) / frame;
+    this.yawPrev = m.yaw; this.spPrev = speed;
+    this.lean = damp(this.lean, clamp(-turnRate * speed * 0.47, -13, 13), 11, dt);
+    this.pivot = damp(this.pivot, turnRate * 1.05, 16, dt);
+    this.push = damp(this.push, clamp(accel * 0.48, -10, 8), accel < -2 ? 17 : 10, dt);
+    if (about) this.about(180);
+    this.locomotion(m, this.tmp, dt, speed);
     if (inClip) sampleClip(m.clip!, m.t, this.tmp, this.src); else this.src.set(this.tmp);
     if (key !== this.source) { const far = Math.abs(p[IX.hy] - this.src[IX.hy]); // a mid-air cancel needs longer to come down
       const turn = Math.abs(p[IX.hw] + p[IX.sw] - this.src[IX.hw] - this.src[IX.sw]);
@@ -103,16 +157,47 @@ export class PlayerView {
 
     this.group.position.set(m.x + this.offset.x, m.y + this.offset.y, m.z + this.offset.z); this.group.rotation.set(this.tumble, m.yaw + p[IX.tw] * Math.PI / 180, 0); this.group.updateMatrixWorld(true);
     const root = this.group.matrixWorld, L = this.body.limbs.footL, R = this.body.limbs.footR;
-    const gaiting = !inClip && m.speed > 0.35 && m.y === 0;
+    const gaiting = free && speed > (this.wasGait ? 0.08 : 0.22);
+    if (!this.hasFeet) {
+      this.body.footTargets(p, L, R);
+      this.footing.adopt(L.clone().applyMatrix4(root), R.clone().applyMatrix4(root));
+      this.hasFeet = true;
+    }
     if (gaiting) {
-      if (!this.wasGait) { this.stride.reset(this.footing.world, this.stepped ? 0.12 : 0.62); this.stepped = !this.stepped; }
-      const run = sst(2.2, 4.6, m.speed); this.stride.update(dt, V(m.vx, 0, m.vz), root, run, sst(5.4, 6.8, m.speed), L, R, this.groundY);
-      p[IX.flp] = this.stride.pitch[0]; p[IX.frp] = this.stride.pitch[1]; p[IX.flw] = 0; p[IX.frw] = 0;
-      this.steps += this.stride.landed.length; for (const i of this.stride.landed) this.fx.puffs.emit(this.stride.pos[i], run > 0.6 ? 2 : 1, 0.3 + 0.3 * run, 0.6, t);
+      const run = sst(2.2, 4.6, speed), yaw = this.group.rotation.y;
+      if (!this.wasGait) {
+        const fromYaw = hadFeet ? this.footYaw : yaw;
+        const footYaw: [number, number] = [(hadFeet ? previousYawL : p[IX.flw]) * DEG + fromYaw, (hadFeet ? previousYawR : p[IX.frw]) * DEG + fromYaw];
+        const footPitch: [number, number] = hadFeet ? [previousPitchL, previousPitchR] : [p[IX.flp], p[IX.frp]];
+        this.stride.reset(this.footing.world, this.stepped ? 0.13 : 0.63, footYaw, footPitch, run);
+        this.stepped = !this.stepped;
+      }
+      this.stride.update(dt, this.velocity, root, run, sst(5.4, 6.8, speed), L, R, this.groundY, this.guardK);
+      p[IX.flp] = this.stride.pitch[0]; p[IX.frp] = this.stride.pitch[1];
+      p[IX.flw] = this.stride.yaw[0]; p[IX.frw] = this.stride.yaw[1];
+      this.steps += this.stride.landed.length;
+      for (const i of this.stride.landed) this.fx.puffs.emit(this.stride.contact[i], run > 0.6 ? 2 : 1, 0.3 + 0.3 * run, 0.6, t);
       this.footing.adopt(this.stride.pos[0], this.stride.pos[1]);
     } else {
-      this.body.footTargets(p, L, R); this.footing.update(L, R, root, dt, p[IX.air], this.groundY + 0.09); this.steps += this.footing.events.length;
+      this.body.footTargets(p, L, R);
+      this.footing.update(L, R, root, dt, p[IX.air], this.groundY + HUMAN_SPEC.ankle);
+      if (this.wasGait) {
+        const yawShift = clamp(wrap(this.footYaw - this.group.rotation.y) / DEG, -60, 60);
+        this.settleFrom[0] = this.stride.pitch[0];
+        this.settleFrom[1] = this.stride.pitch[1];
+        this.settleFrom[2] = this.stride.yaw[0] + yawShift;
+        this.settleFrom[3] = this.stride.yaw[1] + yawShift;
+        this.settle = 0;
+      }
+      this.settle = Math.min(1, this.settle + dt / (free ? 0.15 : 0.065));
+      const settle = sst(0, 1, this.settle);
+      p[IX.flp] = mix(this.settleFrom[0], p[IX.flp], settle);
+      p[IX.frp] = mix(this.settleFrom[1], p[IX.frp], settle);
+      p[IX.flw] = mix(this.settleFrom[2], p[IX.flw], settle);
+      p[IX.frw] = mix(this.settleFrom[3], p[IX.frw], settle);
+      this.steps += this.footing.events.length;
     }
+    this.footYaw = this.group.rotation.y;
     this.wasGait = gaiting;
     // never let the hips outrun the planted feet
     // a foot in the air that the leg cannot reach is drawn in toward the hip (the knee folds); only a foot bearing weight may pull the hips down

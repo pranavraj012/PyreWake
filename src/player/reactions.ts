@@ -3,13 +3,17 @@ import type { ClipDef } from '../anim/pose.ts';
 
 export function addReactions(def: (n: string, d: ClipDef) => void) {
 def('hurt', { dur: 0.56, chain: 0.36, free: 0.42, blend: 0.05, move: [[0, 0], [0.1, -0.5], [0.3, -0.85], [0.56, -0.9]], keys: [
-  { t: 0, air: 0, tw: 0, hx: 0, hy: -0.1, hp: -14, hw: 12, hr: 4, sp: -22, sw: 18, sr: -6, np: 10, nw: -18, nr: 10, ra: -80, re: -10, rl: 0.8, ba: -70, be: -20, la: 84, le: -4, ll: 0.8, lg: 0, flx: 0.06, flz: 0.3, flw: 0, frx: -0.1, frz: -0.3, frw: -44, fly: 0, fry: 0, flp: 0, frp: 0 },
-  { t: 0.1, hy: -0.2, hp: -4, sp: -8, sw: 24, np: -14, nr: 14, ra: -96, ba: -96, la: 96 }, { t: 0.3, hy: -0.24, hp: 14, hw: -10, hr: 0, sp: 22, sw: 4, sr: 0, np: -22, nw: 10, nr: 0, ra: -66, re: -46, ba: -130, be: -24, la: 40, le: -30 },
-  { t: 0.56, hy: -0.15, hp: 8, hw: -34, sp: 12, sw: 2, np: -14, nw: 32, ra: -58, re: -52, rl: 0.82, ba: -156, be: -24, la: 12, le: -38, ll: 0.62, frw: -60 } ] });
+  { t: 0, air: 0, tw: 0, hx: 0, hy: -0.1, hz: -0.015, hp: -14, hw: 12, hr: 4, sp: -22, sw: 18, sr: -6, np: 12, nw: -18, nr: 10, ra: -80, re: -10, rl: 0.8, ba: -70, be: -20, la: 84, le: -4, ll: 0.8, lg: 0, flx: 0.06, flz: 0.3, flw: 0, frx: -0.1, frz: -0.3, frw: -44, fly: 0, fry: 0, flp: 0, frp: 0 },
+  // The blow opens the body. The rear leg catches the weight as the sword hand follows through.
+  { t: 0.07, hx: -0.03, hy: -0.16, hz: -0.07, hp: -8, sp: -19, sw: 26, sr: -9, ra: -91, re: -3, rl: 0.9, ba: -104, be: -9, la: 98, le: 3 },
+  { t: 0.15, hx: -0.065, hy: -0.245, hz: -0.086, hp: 4, hw: 6, hr: 8, sp: 7, sw: 18, np: -15, nr: 14, ra: -102, re: -17, ba: -122, la: 76, le: -12, flp: 14, frz: -0.34, frw: -48 },
+  { t: 0.3, hx: -0.026, hy: -0.23, hz: -0.018, hp: 16, hw: -13, hr: 0, sp: 22, sw: 4, sr: 0, np: -22, nw: 10, nr: 0, ra: -66, re: -46, ba: -137, be: -24, la: 40, le: -30, flp: 0, frz: -0.29 },
+  { t: 0.56, hx: 0, hy: -0.125, hz: 0, hp: 8, hw: -34, sp: 12, sw: 2, np: -14, nw: 32, ra: -58, re: -52, rl: 0.82, ba: -156, be: -24, la: 12, le: -38, ll: 0.62, frw: -60 } ] });
 def('down', { dur: 1.5, chain: 1.05, free: 1.15, blend: 0.06, move: [[0, 0], [0.1, -1.1], [0.36, -2.9], [0.62, -3.4], [1.5, -3.4]], fx: [{ t: 0.3, kind: 'scrape' }, { t: 0.36, kind: 'scrapeFeet' }, { t: 0.42, kind: 'scrape' }, { t: 0.5, kind: 'scrape' }], keys: [
   { t: 0, air: 1, tw: 0, hx: 0, hy: 0.06, hp: -24, hw: 10, hr: 6, sp: -30, sw: 16, sr: -6, np: 22, nw: 0, nr: 8, ra: -60, re: 12, rl: 0.9, ba: -30, be: 0, la: 70, le: 10, ll: 0.9, lg: 0, flx: 0.06, fly: 0.2, flz: 0.5, flw: 0, flp: 0, frx: -0.08, fry: 0.12, frz: 0.34, frw: -30, frp: 0 },
   { t: 0.22, air: 1, hy: -0.2, hp: 0, sp: 6, np: -16, fly: 0, fry: 0, flz: 0.4, frz: -0.1 }, { t: 0.26, air: 0 },
-  { t: 0.4, hy: -0.46, hp: 30, hw: -8, hr: 0, sp: 32, sw: -14, sr: 0, np: -46, nw: 16, nr: 0, ra: -84, re: -24, rl: 0.9, ba: -118, be: -10, la: 14, le: -64, ll: 0.95, flz: 0.34, frz: -0.42, frp: 52, frw: -10 },
+  { t: 0.36, hy: -0.47, hp: 33, sp: 34, np: -48, la: 24, le: -65, ba: -108, be: -14 },
+  { t: 0.48, hy: -0.44, hp: 30, hw: -8, hr: 0, sp: 31, sw: -14, sr: 0, np: -42, nw: 16, nr: 0, ra: -84, re: -24, rl: 0.9, ba: -118, be: -10, la: 14, le: -64, ll: 0.95, flz: 0.34, frz: -0.42, frp: 52, frw: -10 },
   { t: 0.62, hy: -0.47, sp: 34 }, { t: 1.0, hy: -0.46, hp: 26, sp: 28, np: -42, la: 14, le: -60 },
   { t: 1.5, hy: -0.13, hp: 8, hw: -38, sp: 12, sw: 2, np: -14, nw: 34, ra: -58, re: -52, rl: 0.82, ba: -158, be: -24, la: 12, le: -38, ll: 0.62, flz: 0.27, frz: -0.27, frp: 0, frw: -62 } ] });
 // falls to the knees on the planted blade, bows, and goes to ash

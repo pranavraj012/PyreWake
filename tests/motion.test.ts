@@ -6,8 +6,11 @@ import { KHANDA } from '../src/weapons/khanda.ts';
 import { KING_MODES, type KingMode } from '../src/bosses/king/king.ts';
 import { Bursts } from '../src/render/impact.ts';
 import { PlayerView } from '../src/player/view.ts';
+import { IX } from '../src/anim/pose.ts';
 import { HUMAN_SPEC } from '../src/anim/body.ts';
 import { KingView } from '../src/bosses/king/kingView.ts';
+import { Mourner } from '../src/foes/ashfields/mourner.ts';
+import { MournerView } from '../src/foes/ashfields/mournerView.ts';
 import { Puffs, Sparks } from '../src/render/fx.ts';
 
 const FX = () => ({ sparks: new Sparks(50, 1), gore: new Sparks(50, 1, true), puffs: new Puffs(), bursts: new Bursts() });
@@ -17,6 +20,94 @@ const make = () => { const scene = new THREE.Scene(), fx = FX(); const m = new M
 const ankle = (v: PlayerView, S: string) => v.rig.bones[v.rig.i('foot.' + S)].getWorldPosition(new THREE.Vector3());
 
 describe('player motion', () => {
+  it('seeds the first stride at the hero after a relocation into motion', () => {
+    const { m, v } = make();
+    v.update(DT, m, 0);
+    m.revive(31, -25, 0);
+    v.reset();
+    m.speed = 4;
+    m.step(DT, 0, 1, []);
+    v.update(DT, m, DT);
+    for (const p of v.footing.world) expect(Math.hypot(p.x - m.x, p.z - m.z)).toBeLessThan(0.35);
+  });
+  it('keeps the outgoing idle foot angle on the first step', () => {
+    const { m, v } = make();
+    v.update(DT, m, 0);
+    const yaw = v.pose[IX.frw];
+    m.step(DT, 0, -1, []);
+    v.update(DT, m, DT);
+    expect(Math.abs(v.pose[IX.frw] - yaw)).toBeLessThan(20);
+  });
+  it('rolls the soles through contact without sinking the heel or popping the ankle', () => {
+    const { m, v } = make();
+    const prev = ['L', 'R'].map(() => new THREE.Vector3());
+    let lowestSole = Infinity, worstLift = 0;
+    for (let i = 0; i < 180; i++) {
+      m.step(DT, 0, -0.4, []);
+      v.update(DT, m, i * DT);
+      for (const [k, side] of ['L', 'R'].entries()) {
+        const boot = v.rig.bones[v.rig.i('foot.' + side)];
+        const p = ankle(v, side);
+        if (i > 30) {
+          const heel = boot.localToWorld(new THREE.Vector3(0, -0.086, -0.064)).y;
+          const toe = boot.localToWorld(new THREE.Vector3(0, -0.086, 0.205)).y;
+          lowestSole = Math.min(lowestSole, heel, toe);
+          worstLift = Math.max(worstLift, Math.abs(p.y - prev[k].y));
+        }
+        prev[k].copy(p);
+      }
+    }
+    expect(lowestSole).toBeGreaterThan(-0.007);
+    expect(worstLift).toBeLessThan(0.042);
+  });
+  it('settles both feet after braking out of a running turn', () => {
+    const { m, v } = make();
+    const prev = ['L', 'R'].map(() => new THREE.Vector3());
+    let worstStep = 0;
+    for (let i = 0; i < 145; i++) {
+      m.step(DT, i >= 76 && i < 94 ? 1 : 0, i < 76 ? -1 : 0, []);
+      v.update(DT, m, i * DT);
+      for (const [j, side] of ['L', 'R'].entries()) {
+        const p = ankle(v, side);
+        if (i >= 76) worstStep = Math.max(worstStep, p.distanceTo(prev[j]));
+        prev[j].copy(p);
+      }
+    }
+    expect(worstStep).toBeLessThan(0.21);
+    const stance = [new THREE.Vector3(), new THREE.Vector3()];
+    v.body.footTargets(v.pose, stance[0], stance[1]);
+    for (const [j, p] of prev.entries()) {
+      expect(p.y).toBeCloseTo(HUMAN_SPEC.ankle, 2);
+      expect(p.distanceTo(stance[j].applyMatrix4(v.group.matrixWorld))).toBeLessThan(0.13);
+    }
+  });
+  it('stops cycling steps when a wall cancels the requested travel', () => {
+    const { m, v } = make();
+    const stop = m.z - 2;
+    for (let i = 0; i < 120; i++) {
+      m.step(DT, 0, -1, []);
+      m.z = Math.max(stop, m.z);
+      v.update(DT, m, i * DT);
+      if (i === 80) v.steps = 0;
+    }
+    expect(m.speed).toBeGreaterThan(4);
+    expect(v.steps).toBe(0);
+  });
+  it('carries a raised foot into the first frames of a running hit reaction', () => {
+    const { m, v } = make();
+    let frame = 0;
+    do {
+      m.step(DT, 0, -1, []);
+      v.update(DT, m, frame++ * DT);
+    } while ((m.speed < 6.5 || v.stride.pitch[0] < 62) && frame < 180);
+    expect(frame).toBeLessThan(180);
+    const pitch = v.pose[IX.flp];
+    m.hurt(m.yaw, false);
+    m.step(DT, 0, 0, []);
+    v.update(DT, m, frame * DT);
+    expect(m.clip?.name).toBe('hurt');
+    expect(pitch - v.pose[IX.flp]).toBeLessThan(40);
+  });
   for (const [name, stick] of [['walk', 0.4], ['run', 0.9], ['sprint', 1]] as const) it(`${name}: planted feet do not slide`, () => {
     const { m, v } = make(); let t = 0, worst = 0, sum = 0, n = 0; const prev = [new THREE.Vector3(), new THREE.Vector3()], was = [false, false];
     for (let i = 0; i < 420; i++) {
@@ -79,6 +170,30 @@ describe('player motion', () => {
       for (let i = 0; i < 60; i++) { m.step(DT, 0, 0, []); v.update(DT, m, t += DT); if (m.clip?.name === n && m.clip.hit && m.t >= m.clip.hit[0] && m.t <= m.clip.hit[1]) best = Math.max(best, Math.hypot(v.tip.x - m.x, v.tip.z - m.z)); }
       expect(best, n).toBeGreaterThan(1.35); void x0; void z0;
     }
+  });
+});
+
+describe('mourner motion', () => {
+  it('plants a foot through the shamble while the other leg drags forward', () => {
+    const m = new Mourner(0, 0);
+    const v = new MournerView(new THREE.Scene(), geo(), geo(), () => mat, m);
+    const prev = [new THREE.Vector3(), new THREE.Vector3()];
+    let grounded = 0, slips = 0;
+    for (let i = 0; i < 180; i++) {
+      m.step(DT, { hx: 0, hz: 100, token: () => false });
+      v.update(DT, i * DT, null);
+      const feet = ['L', 'R'].map(side => v.bonePos('foot.' + side));
+      if (i > 30) {
+        for (const [j, p] of feet.entries()) {
+          if (Math.max(p.y, prev[j].y) > 0.102) continue;
+          grounded++;
+          if (Math.hypot(p.x - prev[j].x, p.z - prev[j].z) > 0.003) slips++;
+        }
+      }
+      feet.forEach((p, j) => prev[j].copy(p));
+    }
+    expect(grounded).toBeGreaterThan(90);
+    expect(slips / grounded).toBeLessThan(0.23);
   });
 });
 

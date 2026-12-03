@@ -32,3 +32,9 @@ Only implemented upgrades are sold. Alternative weapons and charm effects are no
 This is a connected playable development build, not a claim of finished AA production quality. It still needs sustained unaided playthroughs for difficulty, pacing and clarity, physical-phone and target-desktop performance measurements, and continued animation/environment art refinement. No store, publishing or sales work was performed.
 
 Local evidence is in `shots_out/campaign-validation.json`, `loadout-validation.json`, `world-review.json`, the QA logs and gameplay captures. The complete campaign check is retained in `tools/campaignCheck.mjs` for repetition after future changes.
+
+## Presentation pass
+
+The later presentation pass passed the production build and all 683 tests. The production campaign check cleared all five fights from a fresh save and verified credits, Continue, and an unchanged save after replay launched through the title menu. Desktop and emulated touch checks covered dialogue advancement, Lohar's move to the hub, shrine interaction, Pause guidance, and Inventory focus.
+
+The gameplay camera was reviewed in the newly dressed reaches, and a Cold Pyres recording shows the keeper running, turning, settling and guarding as a Mourner approaches. Browser captures cover the King transformation, the Sister's inhale, the Unburned's cremation, and the First Ember's name reveal and dawn. Selected landscape phone environment frames reached 171,268 triangles and 73 draws. Physical-device frame rates remain unmeasured.

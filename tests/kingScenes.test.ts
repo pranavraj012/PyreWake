@@ -32,6 +32,17 @@ describe('King cinematic handoffs', () => {
     expect(s.f.sceneMove.z).not.toBe(0); turn.stop();
     expect(s.f.sceneMove).toEqual({ x: 0, z: 0 }); expect(s.verse()).toBe('');
   });
+  it('stages the fall when a finishing hit leaves the keeper at the same position as the King', () => {
+    const s = setup(), turn = new Turn(s.kit, { value: 0 });
+    const { boss, m } = s.f;
+    boss.x = 4; boss.z = -2;
+    m.revive(boss.x, boss.z, 0);
+    turn.start();
+    expect(Math.hypot(m.x - boss.x, m.z - boss.z)).toBeCloseTo(3);
+    const cam = new THREE.PerspectiveCamera();
+    turn.camera(cam, 0);
+    expect(Math.hypot(cam.position.x - boss.x, cam.position.z - boss.z)).toBeGreaterThan(4);
+  });
   it('holds a quiet final frame after the ending and only awards the win once', () => {
     const s = setup(), ending = new Ending(s.kit); ending.start(); run(ending, END_LEN + 1);
     const emissions = s.emissions(); run(ending, 30);

@@ -19,7 +19,7 @@ export function dressTollQuay(view: ReachView, tex: TexSet, tier: Tier, pieces: 
   const random = rng(4093);
   const masonry = surface(tex, tier, { world: true, wet: 0.38, ash: 0.03 });
   const gilt = surface(tex, tier, { world: true, wet: 0.25 });
-  gilt.emissive.setRGB(0.032, 0.013, 0.003);
+  gilt.emissive.setRGB(0.013, 0.006, 0.002);
   const sail = surface(tex, tier, { world: true, side: THREE.DoubleSide });
   sail.emissive.setRGB(0.056, 0.012, 0.002);
   const owned: THREE.BufferGeometry[] = [];
@@ -39,7 +39,7 @@ export function dressTollQuay(view: ReachView, tex: TexSet, tier: Tier, pieces: 
   eye.moveTo(-2.22, -2.95); eye.lineTo(-2.22, 0.98); eye.lineTo(2.22, 0.98);
   eye.lineTo(2.22, -2.95); eye.closePath();
   disc.holes.push(eye);
-  const coin = geometry(new THREE.ExtrudeGeometry(disc, { depth: 0.16, bevelSize: 0.075, bevelThickness: 0.065, bevelSegments: 1, curveSegments: 20 }), 29);
+  const coin = geometry(new THREE.ExtrudeGeometry(disc, { depth: 0.16, bevelSize: 0.12, bevelThickness: 0.10, bevelSegments: 1, curveSegments: 20 }), 29);
   const border = geometry(new THREE.TorusGeometry(3.94, 0.062, 5, 56), 38);
   const roof = geometry(new THREE.PlaneGeometry(8, 4, 12, 9).rotateX(-Math.PI / 2), 6);
   const roofPoints = roof.getAttribute('position');
@@ -99,11 +99,22 @@ export function dressTollQuay(view: ReachView, tex: TexSet, tier: Tier, pieces: 
     for (const z of [-19.4, -24.1, -28.6]) lamp(side * 8.3, 0.56, z, 0.64);
   }
   place(coin, 0, 3.28, -13.72, 1);
-  place(border, 0, 3.28, -13.50, 1);
-  for (let i = 0; i < 22; i++) {
-    const a = 0.14 + i / 21 * (Math.PI - 0.28);
-    place(brass, Math.cos(a) * 3.49, 3.28 + Math.sin(a) * 3.49, -13.48,
-      i % 3 === 0 ? 0.27 : 0.16, i % 3 === 0 ? 0.38 : 0.23, 0.07, 0, a - Math.PI / 2);
+  place(border, 0, 3.28, -13.44, 1);
+  const ticks = tier.name === 'phone' ? 27 : 39;
+  for (let i = 0; i < ticks; i++) {
+    const a = -.69 + i / (ticks - 1) * (Math.PI + 1.38), major = i % 3 === 0;
+    place(brass, Math.cos(a) * 3.46, 3.28 + Math.sin(a) * 3.46, -13.42,
+      major ? .29 : .13, major ? .45 : .22, .13, 0, a - Math.PI / 2);
+  }
+  // Raised rails and a riveted lintel mark the square aperture even when the bronze is backlit.
+  for (const side of [-1, 1]) {
+    place(timber, side * 2.33, 2.4, -13.42, .19, 3.94, .17);
+    for (let i = 0; i < 4; i++) place(brass, side * 2.53, 2.03 + i * .58, -13.37, .20, .2, .13);
+  }
+  place(timber, 0, 4.39, -13.43, 4.85, .28, .19);
+  for (let i = 0; i < 7; i++) {
+    const x = (i - 3) * .41, y = 4.99 + .39 * Math.sin(i * Math.PI / 6);
+    place(brass, x, y, -13.39, .12, .67 - Math.abs(i - 3) * .12, .19, 0, x * -.16);
   }
   place(trim, 0, 0.34, -13.45, 4.42, 0.13, 0.78);
   for (const x of [-6.8, 7.6]) {

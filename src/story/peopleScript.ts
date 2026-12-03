@@ -58,7 +58,7 @@ export const LOHAR = {
     'A keeper. Good. I feared the Gravedigger would find me first.',
     'I am Lohar. I forge the pyre-iron left among the ashes.',
     'Thy blade is chipped. Bring me Kauri and I will sharpen it. The greater work needs pyre-iron too.',
-    'There is more road ahead. Mend thy blade before setting out.',
+    'I can reach the Last Pyre from here. Find me there when your blade needs work.',
   ],
   pit: ['Back again. Show me thy blade, if it needs work.'],
   atHub: ['I have set up my forge here at the Last Pyre. Bring thy blade whenever it needs work.'],
@@ -67,7 +67,7 @@ export const LOHAR = {
     farewell: 'Farewell.',
   },
   kingWord: [
-    'The King is burned. I can leave this yard at last.',
-    'I am moving my forge to the Last Pyre. Find me there whenever thy blade needs work.',
+    'The King is burned. I heard the court fall quiet.',
+    'My forge is at the Last Pyre. Bring me any iron you find on the road.',
   ],
 };

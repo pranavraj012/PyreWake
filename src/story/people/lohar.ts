@@ -1,4 +1,4 @@
-// Lohar, the Smith: found in the Gravedigger's pit in the Ashfields, and moves to the Last Pyre once the King is burned.
+// Lohar, the Smith: found in the Gravedigger's pit and moves to the Last Pyre after being freed.
 import type { Person } from '../dialogue.ts';
 import { LOHAR as W } from '../peopleScript.ts';
 import { BOSS } from '../../game/progress.ts';

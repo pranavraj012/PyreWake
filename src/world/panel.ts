@@ -46,10 +46,10 @@ export class Panel {
     app.append(this.prompt, status, this.msg, this.fadeEl);
   }
 
-  /** The prompt for the thing in reach: its verb, and the key for it (`dev` picks the keyboard or pad name). */
-  setPrompt(verb: string | null, dev: 'keys' | 'pad' = 'keys') {
+  /** The prompt shows the actual interaction control for the current input device. */
+  setPrompt(verb: string | null, dev: 'keys' | 'pad' | 'touch' = 'keys') {
     if (!verb) { this.prompt.classList.remove('on'); return; }
-    this.kbd.textContent = label('interact', dev);
+    this.kbd.textContent = dev === 'touch' ? 'Interact' : label('interact', dev);
     this.text.textContent = verb;
     this.prompt.classList.add('on');
   }

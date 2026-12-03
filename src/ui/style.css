@@ -192,6 +192,10 @@ kbd { font: 600 12px/1 "Segoe UI", system-ui, sans-serif; color: #efe6d6; backgr
 .talk .reply { display: block; width: 100%; padding: 8px 12px; text-align: left; font: inherit; color: #e8dfd0; background: #1a1512e8; border: 1px solid #6d625466; border-radius: 0; cursor: pointer; }
 .talk .reply.on, .talk .reply:focus-visible { border-color: #ffb468; color: #fff; outline: none; }
 .talk .more { margin: 8px 0 0; font: 12px/1.2 "Segoe UI", system-ui, sans-serif; color: #a1968a; text-align: right; }
+.talk-footer { display: flex; justify-content: flex-end; align-items: center; gap: 14px; margin-top: 8px; }
+.talk-footer .more { margin: 0; }
+.talk-next { min-height: 44px; padding: 7px 15px; color: #f1dfc7; background: #2a2118; border: 1px solid #a48763; cursor: pointer; }
+.talk-next:focus-visible, .talk-next:hover { outline: 1px solid #ffb468; }
 body.talking #touch { opacity: .25; }
 @media (max-width: 600px) { .talk { font-size: 15px; padding: 12px 16px 10px; max-height: 60%; } }
 /* Module I: the meta screens (shop, Smith, inventory, map) and the kauri on the HUD. */
@@ -257,6 +261,7 @@ body.talking #touch { opacity: .25; }
   pointer-events: none;
 }
 .world-place { margin: 0 0 7px; font: 500 clamp(15px, 2.6vw, 18px)/1.13 "Palatino Linotype", Georgia, serif; overflow-wrap: anywhere; }
+.journey-direction { max-width: min(38rem, 84vw); margin: 0; text-align: center; font: 400 clamp(15px, 2.6vw, 19px)/1.4 Georgia, serif; color: #ead8c0; }
 .world-vitals { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: center; font: 600 11px/1.12 system-ui, sans-serif; font-variant-numeric: tabular-nums; }
 .world-health-label { display: flex; justify-content: space-between; gap: 4px; margin-bottom: 4px; color: #ccbca7; }
 .world-health-label strong { color: #f0e2cd; font-weight: 600; white-space: nowrap; }

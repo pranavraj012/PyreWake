@@ -1,6 +1,7 @@
 // The Mourner's view: a shamble with weight (the right foot drags, the body lurches and sways over it), a swipe with a long, high wind-up (the whole body
 // twisted back, the clawed arm raised over the head and held: the cue) and then a wide raking arc, and a grab: both arms flung wide, a lurch forward, the clutch.
-import type * as THREE from 'three';
+import * as THREE from 'three';
+import { Gait } from '../../anim/body.ts';
 import { MOURNER_FRAME } from '../../anim/skeletons.ts';
 import type { Mourner } from './mourner.ts';
 import { FoeView, type Bones, type Clip, type MatFactory } from './foeView.ts';
@@ -78,18 +79,76 @@ const MOURNER_CLIPS: Record<string, Clip> = {
 export class MournerView extends FoeView {
   protected clips = MOURNER_CLIPS;
   readonly m: Mourner;
-  private walkT = 0;
+  protected override limbs = {
+    L: { root: 'thigh.L', mid: 'shin.L', end: 'foot.L', pole: [0.18, 0, 1] as [number, number, number] },
+    R: { root: 'thigh.R', mid: 'shin.R', end: 'foot.R', pole: [-0.18, 0, 1] as [number, number, number] },
+  };
+  private readonly gait = new Gait([0, 0.47]);
+  private readonly rest = [new THREE.Vector3(), new THREE.Vector3()];
+  private readonly prev: THREE.Vector3;
+  private readonly vel = new THREE.Vector3();
+  private readonly sole = new THREE.Quaternion();
+  private readonly footAxis = new THREE.Vector3(1, 0, 0);
+  private walking = false;
+
   constructor(scene: THREE.Scene, geo: THREE.BufferGeometry, lo: THREE.BufferGeometry, mat: MatFactory, m: Mourner) {
     super(scene, MOURNER_FRAME, geo, mat, lo, m);
     this.m = m;
+    this.prev = new THREE.Vector3(m.x, 0, m.z);
     this.fade = 0.22;
   }
+
   protected choose(dt: number): [string, number] {
     const m = this.m;
+    this.vel.set(m.x - this.prev.x, 0, m.z - this.prev.z);
+    const travel = this.vel.length();
+    this.prev.set(m.x, 0, m.z);
+    const wasWalking = this.walking;
+    this.walking = m.mode === 'approach' && m.stunT <= 0;
     if (m.stunT > 0 || m.mode === 'reel') return ['reel', Math.max(0, 0.6 - m.stunT)];
     if (m.mode === 'swipe' || m.mode === 'grab') return [m.mode, m.mt];
-    if (m.mode === 'approach') { this.walkT += dt; return ['walk', this.walkT]; }
+    if (this.walking) {
+      const sin = S(m.yaw), cos = Math.cos(m.yaw);
+      for (let i = 0; i < 2; i++) {
+        const x = i === 0 ? 0.14 : -0.14;
+        this.rest[i].set(m.x + x * cos - 0.08 * sin, 0.09, m.z - x * sin - 0.08 * cos);
+      }
+      const relocated = travel > Math.max(0.2, dt * m.spec.speed * 3);
+      if (!wasWalking || relocated) {
+        this.gait.phase = 0.14;
+        this.gait.stance.fill(true);
+        this.gait.reset(this.rest);
+      }
+      // Advance by distance so the same shamble plays at both a 30 Hz and a 144 Hz render rate.
+      if (travel > 0.0001 && !relocated) this.gait.update(travel / m.spec.speed, this.vel.setLength(m.spec.speed), 1.12, 0.62, 0.12, this.rest);
+      return ['walk', this.gait.phase * MOURNER_CLIPS.walk.dur];
+    }
     return ['idle', this.clock];
+  }
+
+  protected override adjust(p: Bones, clip: string): Bones {
+    if (this.force || clip !== 'walk') return p;
+    const { x, z, yaw } = this.m, sin = S(yaw), cos = Math.cos(yaw);
+    const ankle = (i: number): [number, number, number] => {
+      const w = this.gait.pos[i], dx = w.x - x, dz = w.z - z;
+      return [dx * cos - dz * sin, 0.09 + (w.y - 0.09) * (i === 0 ? 1 : 0.51), dx * sin + dz * cos];
+    };
+    const at = p.at;
+    p.at = [at[0] * 0.62, at[1] - 0.07, at[2] * 0.7];
+    p['ik:L'] = ankle(0);
+    p['ik:R'] = ankle(1);
+    return p;
+  }
+
+  protected override applyPose(p: Bones) {
+    super.applyPose(p);
+    if (!p['ik:L']) return;
+    for (const [i, side] of ['L', 'R'].entries()) {
+      const pitch = this.gait.stance[i] ? 0 : 8 * this.gait.swing[i] * (i === 0 ? 1 : 0.55);
+      this.sole.setFromAxisAngle(this.footAxis, pitch * Math.PI / 180);
+      this.rig.setRot(this.rig.i('foot.' + side), this.sole);
+    }
+    this.rig.fk();
   }
 }
 

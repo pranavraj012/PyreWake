@@ -45,11 +45,11 @@ export function watchTower(b: Masonry, height: number, r: number, roof: 'dome' |
 }
 
 // Front faces +Z. Floors sit behind actual openings and leave a deep shadow below a cantilevered balcony.
-export function houseFront(b: Masonry, width: number, depth: number, variant: number, style: 'market' | 'ward' | 'river') {
+export function houseFront(b: Masonry, width: number, depth: number, variant: number, style: 'market' | 'ward' | 'river', lowRoof = false) {
   const stone = style === 'river' ? SLATE : variant % 3 === 0 ? SANDSTONE : BASALT;
   const stucco = style === 'ward' ? LIME : variant % 3 === 1 ? SANDSTONE : PAVER;
   const spring = 2.03 + (variant % 3) * 0.17, bay = width / 2 - 0.59, top = spring + bay * 0.52 + 0.78;
-  const up = 3.06 + (variant % 4) * 0.34, h = top + up, rz = -depth / 2;
+  const up = 3.06 + (variant % 4) * 0.34, h = lowRoof ? top + .23 : top + up, rz = -depth / 2;
   b.block(0, -0.62, rz, width, 0.8, depth + 0.1, BASALT);
   b.block(0, 0.18, -depth + 0.25, width, h - 0.18, 0.50, stone);
   for (const sign of [-1, 1]) {
@@ -59,6 +59,17 @@ export function houseFront(b: Masonry, width: number, depth: number, variant: nu
   b.arch(0, spring, 0, bay, bay * 0.52, 0.76, stone);
   b.block(0, top - 0.18, rz, width + 0.24, 0.33, depth + 0.74, stone);
   b.block(0, top + 0.05, rz, width + 0.46, 0.15, depth + 1.05, PAVER);
+
+  if (lowRoof) {
+    // The upper rooms burnt away here, leaving the back wall and the broken roof beam exposed.
+    b.block(-width * .24, h, -depth + .25, width * .51, .74, .5, stone);
+    b.beam([-width * .42, h + .31, -depth + .66], [width * .38, h - .04, -.22], .14, CHAR, 4);
+    for (const x of [-width * .31, width * .13]) {
+      b.beam([x, top - .67, -.2], [x, top - .28, .84], .105, CHAR, 4);
+      b.cloth(x, top - .32, .79, width * .19, .52, .12, style === 'ward' ? LINEN : MADDER);
+    }
+    return h;
+  }
 
   const windows = width > 8.2 ? 3 : 2, span = (width - 0.58) / windows, base = top + 0.28, mid = base + up * 0.53;
   for (let i = 0; i < windows; i++) {

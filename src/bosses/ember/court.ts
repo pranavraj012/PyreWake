@@ -266,7 +266,7 @@ export async function buildEmberCourt(k: BuildKit) {
     ECLIPSE.value = LINE.value = 0;
     DAWN.value = dawn;
     SUN.value = dawn * .92;
-    MOONK.value = 1 - dawn;
+    MOONK.value = Math.max(0, 1 - dawn * 1.65);
     RIM.value.copy(blueRim).lerp(dayRim, dawn);
     fire.material.uniforms.uGain.value = (.62 + amount * .45) * (1 - .76 * dawn);
     sparks.visible = dawn < .96;
@@ -276,7 +276,12 @@ export async function buildEmberCourt(k: BuildKit) {
   warmth(0);
 
   return { group, ruin, warmth, coal,
-    setCoal(amount: number) { coal.visible = amount > 0; coal.scale.setScalar(amount); wake.intensity = 3.5 * amount; },
+    setCoal(amount: number) {
+      coal.visible = amount > 0;
+      coal.scale.setScalar(amount);
+      coal.position.y = .15 * amount;
+      wake.intensity = 3.5 * amount;
+    },
     setEmberPosition(x: number, z: number, y: number, glow: number) { emberLight.set(x, y, z); coreLight.intensity = glow * (1 - sunlight); },
     breach(_x: number, _z: number, _r: number, _n: number) {}, tear(_x: number, _z: number, _r: number, _n: number) {},
     update(t: number, focus: THREE.Vector3) {

@@ -69,10 +69,19 @@ export function dressBurningStreet(view: ReachView, tex: TexSet, tier: Tier, _pi
     for (const z of [-4, -20, -43]) brazier(x, 0, z);
   }
   const gateZ = rise ? -58 : market ? -57 : -54;
-  for (const side of [-1, 1]) {
-    smokeAt.push(new THREE.Vector3(side * 8.5, 9.9, gateZ - 1.4));
-    standard(side * 5.5, 0, gateZ + 1.9, 6.7, true);
-    flame(side * 4.8, 9.88, gateZ, true);
+  if (rise) {
+    for (const side of [-1, 1]) {
+      flame(side * 7.65, 6.94, gateZ + 2.39);
+      smokeAt.push(new THREE.Vector3(side * 7.24, 7.48, gateZ + 1.8));
+    }
+  } else if (market) {
+    smokeAt.push(new THREE.Vector3(-13.1, 7.05, gateZ + 1.4));
+  } else {
+    for (const [x, y] of [[-5, 9.59], [4.9, 9.59]]) {
+      flame(x, y, gateZ + .72);
+      smokeAt.push(new THREE.Vector3(x, y + .53, gateZ + .55));
+    }
+    smokeAt.push(new THREE.Vector3(-7.82, 13.42, gateZ - 1.25));
   }
   for (const [x, z] of [[-9.1, -19.3], [11.1, -35.1]]) {
     smokeAt.push(new THREE.Vector3(x * (market ? 1.55 : rise ? 1.5 : 1.13), 6.8, z));

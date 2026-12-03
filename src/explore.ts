@@ -27,6 +27,7 @@ import { Streamer } from './world/travel.ts';
 import { freshVitals, restAt, drink, respawn, fall, type Vitals } from './world/shrine.ts';
 import { ExploreCam } from './world/exploreCam.ts';
 import { Panel } from './world/panel.ts';
+import { journeyDirection } from './world/journeyDirection.ts';
 import { Moods } from './world/mood.ts';
 import { Spawns, type Spawn } from './world/spawns.ts';
 import { freeLohar, loharFreed, sendLoharToHub } from './world/lohar.ts';
@@ -165,7 +166,7 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
   const pause = document.createElement('section');
   pause.className = 'pause';
   pause.setAttribute('aria-label', 'Paused');
-  pause.innerHTML = `<h2>Paused</h2><div class="btns">
+  pause.innerHTML = `<h2>Paused</h2><p class="journey-direction" hidden></p><div class="btns">
     <button data-b="go" type="button">Resume</button>
     <button data-b="inventory" type="button" aria-haspopup="dialog">Inventory</button>
     <button data-b="title" type="button">Return to Title</button>
@@ -173,9 +174,16 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
   app.append(pause);
   const resumeButton = pause.querySelector<HTMLButtonElement>('[data-b=go]')!;
   const inventoryButton = pause.querySelector<HTMLButtonElement>('[data-b=inventory]')!;
+  const direction = pause.querySelector<HTMLParagraphElement>('.journey-direction')!;
   const setPaused = (on: boolean, focusButton = resumeButton) => {
     document.body.classList.toggle('paused', on);
-    if (on) focusButton.focus({ preventScroll: true });
+    if (on) {
+      const hint = journeyDirection(region.id, place.reach, progress.get());
+      direction.textContent = hint;
+      direction.hidden = !hint;
+      input.takeNav();
+      focusButton.focus({ preventScroll: true });
+    }
   };
   const inventory = new Inventory(app);
   inventory.onClose = () => setPaused(true, inventoryButton);
@@ -200,6 +208,10 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
   new Kauri(app);
   let talkWith = '';
   talk.onShop = id => (id === 'lohar' ? smith : ash).open();
+  talk.onClose = () => {
+    if (talkWith === 'lohar') sendLoharToHub();
+    talkWith = '';
+  };
   let credits: HTMLDialogElement | null = null;
   const showCredits = () => {
     creditsPending = false;
@@ -306,9 +318,7 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
     m.moveYaw = to.yaw;
     m.speed = 0;
     pv.reset();
-    if (region === GHATS || region === HILL_ROAD || region === BURNING_STREET || region === INTO_PYRE || lastReach.startsWith('into-pyre/') || lastReach.startsWith('burning-street/') || lastReach.startsWith('ghats/') || lastReach.startsWith('hill-road/')) {
-      exp.follow.snap(m, { x: m.x + Math.sin(to.yaw), z: m.z + Math.cos(to.yaw) }, place.h);
-    }
+    exp.follow.snap(m, { x: m.x + Math.sin(to.yaw), z: m.z + Math.cos(to.yaw) }, place.h);
     exp.follow.yaw = to.yaw + Math.PI;
     if (region === GHATS) exp.follow.pitch = to.reach === 'ferry-steps' ? 0.24 : 0.12;
     if (region === HILL_ROAD) exp.follow.pitch = 0.07;
@@ -342,6 +352,9 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
   sound.score?.set(regionScore());
 
   let creditsPending = region === HUB && arrive === 'ember' && campaignComplete(progress.get());
+  if (region === ASHFIELDS && !Q.has('resume') && !at && !arrive && !checkpoint.shrine && !progress.get().burned.length) {
+    panel.say('Rest at the shrine to your left, then follow the pyres to the court of the Hanged King.', 7);
+  }
   if (creditsPending) panel.say(FINAL_NOTES.dawn, 6);
   if (region === HUB && arrive === 'unburned' && progress.get().burned.includes('unburned')) panel.say(STREET_NOTES.home, 6);
   if (region === HUB && arrive === 'hours' && progress.get().burned.includes('hours')) panel.say(HOURS_RETURN.home, 5);
@@ -378,9 +391,9 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
         if (id.startsWith('ins:')) { panel.say(text(id), 5.5); return; }
         const person = PEOPLE[id];
         if (!person) return;
-        if (id === 'lohar' && !loharFreed() && freeLohar()) panel.say(NOTES.freed, 3);
-        if (!talk.start(person)) { panel.say('Not while foes are near.', 1.8); return; }
+        if (!talk.start(person, input)) { panel.say('Not while foes are near.', 1.8); return; }
         talkWith = id;
+        if (id === 'lohar' && !loharFreed() && freeLohar()) panel.say(NOTES.freed, 3);
       });
     if (t.e.kind === 'door') panel.say(t.e.id === EMBER_SHORTCUT ? FINAL_NOTES.shortcutOpened : INSCRIPTIONS['ins:gateCut'], 3.5);
     else if (t.e.kind === 'pickup') {
@@ -395,7 +408,10 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
 
   // a lock-on switch: T or Tab (a boss's page has no lock key; the crowd referee reads a 'lock' press)
   const extra: { a: string; up: boolean }[] = [];
-  addEventListener('keydown', e => { if (e.code === 'KeyT' || e.code === 'Tab') { e.preventDefault(); extra.push({ a: 'lock', up: false }); } });
+  addEventListener('keydown', e => {
+    if (e.repeat || busy() || document.body.classList.contains('paused')) return;
+    if (e.code === 'KeyT' || e.code === 'Tab') { e.preventDefault(); extra.push({ a: 'lock', up: false }); }
+  });
   if (!Q.has('quiet')) sound.load();
   for (const e of ['pointerdown', 'keydown', 'touchend']) addEventListener(e, () => { sound.unlock(); sound.startScore(); sound.score?.set(regionScore()); });
 
@@ -505,15 +521,12 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
     t += dt;
     FOG.uFogP.value.w = SHARED.uTime.value = t;
     // a talk or a shop holds the world; its own keys go to it
-    const wasTalking = talk.open;
     if (busy()) {
       if (talk.open) talk.update(ev, input);
       else padNav(input);
       pv.update(dt, m, t);
-      if (wasTalking && !talk.open) afterTalk();
       return;
     }
-    if (wasTalking) afterTalk();
     for (const e of ev) {
       if (e.up) continue;
       if (e.a === 'interact') act();
@@ -579,13 +592,15 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
     }
   };
 
-  /** A talk has ended: Lohar, once freed, goes up to the Last Pyre. */
-  const afterTalk = () => { if (talkWith === 'lohar') sendLoharToHub(); talkWith = ''; };
-
   const draw = (_: number, ms: number) => {
     const dt = Math.min(ms / 1000, 0.05);
     const tgt = transit || busy() || document.body.classList.contains('paused') ? null : targetAt(here(), m.x, m.z, isDoorOpen, undefined, place.h);
-    panel.setPrompt(tgt?.e.id === 'ins:campaign-credits' ? 'View credits' : riverRoad(tgt?.e.id) ? 'Take the river road' : tgt?.verb ?? null, input.lastDevice === 'pad' ? 'pad' : 'keys');
+    let prompt: string | null = tgt?.verb ?? null;
+    if (tgt?.e.id === 'ins:campaign-credits') prompt = 'View credits';
+    else if (riverRoad(tgt?.e.id)) prompt = 'Take the river road';
+    else if (tgt?.e.kind === 'shrine') prompt = 'Rest at shrine';
+    else if (tgt?.e.kind === 'speak') prompt = tgt.e.id.startsWith('ins:') ? 'Read' : `Speak to ${tgt.e.name}`;
+    panel.setPrompt(prompt, input.lastDevice);
     panel.setStatus(here().name, v.hp, v.max, progress.get().flasks.count);
     panel.tick(dt);
     // the people and the things in the reach follow their flags

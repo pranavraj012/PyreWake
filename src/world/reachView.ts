@@ -204,8 +204,11 @@ export function buildReach(reach: Reach, tex: TexSet, tier: Tier, pieces: Map<st
     const far = model.endsWith('Far');
     // on the phone the models are the lo already: the "full" copies are then the ones near the hero (the only ones that cast a shadow)
     const phone = tier.name === 'phone', lo = pieces.get(model + '.lo') ?? (phone && !far ? g : undefined);
+    // The Great Banyan fills the upper frame from the yard entrance even at this distance.
+    const yardCanopy = model === 'ashBanyan' && reach.id === 'yard' && tier.name === 'high';
     scatters.push(new Scatter(group, model, g, lo, matFor(model), list.map(o => ({ ...o })), {
-      hiDist: phone ? 22 : HI_DIST, hiK: phone ? 3 : 5, hiMin: phone ? 8 : 12, cullDist: SMALL.has(model) ? (phone ? SMALL_CULL / 2 : SMALL_CULL) : Infinity, depth: DEPTH.inst,
+      hiDist: yardCanopy ? 160 : phone ? 22 : HI_DIST, hiK: phone ? 3 : 5, hiMin: phone ? 8 : 12,
+      cullDist: SMALL.has(model) ? (phone ? SMALL_CULL / 2 : SMALL_CULL) : Infinity, depth: DEPTH.inst,
       cullK: phone && !far ? 18 : undefined, cullMin: 45,
       cast: model !== 'ashStrip' && model !== 'ashBanyan' && !far && model !== 'ashBones',
     }));

@@ -18,7 +18,7 @@ export function mountBench(b: B) {
     if (king) { b.king.drive(d, Math.sin(time * 0.2), cur === 'stalk' ? 40 : 9, t); b.pv.update(d, b.m, t); return; }
     const c = b.clips[cur]; const sp: Record<string, number> = { walk: 0.4, run: 0.9, sprint: 1 };
     if (c) { if (time > c.dur + 0.7) pick(cur); b.m.moveYaw = b.m.yaw; b.m.step(d, 0, 0, []); }
-    else { b.m.guardHeld = cur.startsWith('guard'); if (cur === 'guardwalk') { b.m.step(d, 0.9, 0, []); b.pv.update(d, b.m, t); return; } if (cur === 'sprint') (b.m as { sprintT: number }).sprintT = 9; b.m.step(d, 0, sp[cur] ? -sp[cur] : 0, []); if (cur === 'ready') b.m.calm = 0; if (b.m.z < -14) { const k = b.m.z; b.m.z += 22; void k; b.pv.footing.adopt(b.pv.footing.world[0].add(new THREE.Vector3(0, 0, 22)), b.pv.footing.world[1].add(new THREE.Vector3(0, 0, 22))); b.pv.gait.plant.forEach(v => { v.z += 22; }); b.pv.gait.lift.forEach(v => { v.z += 22; }); b.pv.gait.pos.forEach(v => { v.z += 22; }); b.pv.chains.reset(); } }
+    else { b.m.guardHeld = cur.startsWith('guard'); if (cur === 'guardwalk') { b.m.step(d, 0.9, 0, []); b.pv.update(d, b.m, t); return; } if (cur === 'sprint') (b.m as { sprintT: number }).sprintT = 9; b.m.step(d, 0, sp[cur] ? -sp[cur] : 0, []); if (cur === 'ready') b.m.calm = 0; if (b.m.z < -14) { const k = b.m.z; b.m.z += 22; void k; b.pv.footing.adopt(b.pv.footing.world[0].add(new THREE.Vector3(0, 0, 22)), b.pv.footing.world[1].add(new THREE.Vector3(0, 0, 22))); b.pv.stride.translate(0, 22); b.pv.chains.reset(); } }
     b.pv.update(d, b.m, t);
   };
   const ui = document.createElement('div'); ui.id = 'bench';
