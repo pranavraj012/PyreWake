@@ -50,6 +50,26 @@ describe('campaign victories and replays', () => {
     expect(gateDestination('unknown', [])).toBeNull();
   });
 
+  it('finishes only at the fifth release and preserves the completed save across reloads', () => {
+    const slot = fresh(); slot.kauri = 277; slot.weapon.level = 6; slot.equipped = ['ashstep','sunder'];
+    for (const boss of ['king','river','hours','unburned'] as const) recordCampaignVictory(slot,boss);
+    expect(campaignComplete(slot)).toBe(false);
+    recordCampaignVictory(slot,'ember');
+    expect(campaignComplete(slot)).toBe(true); expect(slot.flags['campaign:complete']).toBe(true);
+    expect(slot.at).toEqual({region:'hub',shrine:''});
+    const {file} = readFile(null); file.slots[0] = slot;
+    const restored = readFile(encodeFile(file)).file.slots[0]!;
+    expect(restored).toEqual(slot); expect(recordCampaignVictory(restored,'ember')).toBe(false);
+    expect(restored.kauri).toBe(277); expect(restored.equipped).toEqual(['ashstep','sunder']);
+    expect(gateDestination('ember',restored.burned)).toBe('hub');
+  });
+  it('never calls an isolated final-boss practice victory a completed campaign', () => {
+    const slot = fresh(); recordCampaignVictory(slot,'ember');
+    expect(campaignComplete(slot)).toBe(false); expect(slot.flags['campaign:complete']).toBeUndefined();
+    slot.flags['campaign:complete'] = true; recordCampaignVictory(slot,'ember');
+    expect(slot.flags['campaign:complete']).toBeUndefined();
+  });
+
   it('unlocks rematches across occupied slots', () => {
     const { file } = readFile(null);
     const first = fresh(), second = fresh();

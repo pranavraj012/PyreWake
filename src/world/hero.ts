@@ -1,5 +1,5 @@
 // The hero for the world: the same skin, sword, effects and view a fight uses, without a referee. Mirrors the hero part of
-// src/game/fightPage.ts (which is left as it is).
+// src/game/fightPage.ts. Saved blade upgrades and fire arts update as the inventory changes.
 import * as THREE from 'three';
 import type { Tier } from '../core/quality.ts';
 import type { TexSet } from '../render/assets.ts';
@@ -11,6 +11,9 @@ import { skinnedShadow } from '../render/shadowProxy.ts';
 import { Motor } from '../player/motor.ts';
 import { PlayerView } from '../player/view.ts';
 import { KHANDA } from '../weapons/khanda.ts';
+import { watchCampaignMotor } from '../game/campaignLoadout.ts';
+import { SPELLS } from '../combat/spells.ts';
+import { spellButtons } from '../input/touch.ts';
 
 export interface Hero {
   m: Motor;
@@ -52,5 +55,8 @@ export async function makeHero(scene: THREE.Scene, tex: TexSet, tier: Tier, lod:
   if (tier.name === 'phone') {
     pv.weapon.castShadow = false;
   }
-  return { m: new Motor(KHANDA), pv, fx, dust };
+  const m = new Motor(KHANDA);
+  const stop = watchCampaignMotor(m, () => spellButtons(SPELLS[m.spells[0]], SPELLS[m.spells[1]]));
+  addEventListener('pagehide', event => { if (!event.persisted) stop(); });
+  return { m, pv, fx, dust };
 }

@@ -43,6 +43,8 @@ import type { Ruin } from '../arena/ruin.ts';
 import { mountTheatre, type MomentPlan } from '../dev/theatre.ts';
 import { BOSSES, type BossId } from '../bosses/index.ts';
 import { campaignBattle } from '../world/bossReturn.ts';
+import { campaignLoadout } from './campaignLoadout.ts';
+import { progress } from './progress.ts';
 
 type Tex = Awaited<ReturnType<typeof loadTextures>>;
 type Mat = THREE.MeshStandardMaterial;
@@ -96,6 +98,8 @@ export interface WireKit<P extends Parts> {
   begin: () => void;
   arm: () => void;
   bars: (on: boolean) => void;
+  /** Commit a settled victory; idempotent, never persists developer theatre or replays. */
+  finishVictory: () => void;
 }
 
 /** What bench() gets back: the workbench's camera and its clock (the tools/bench.ts mount). */
@@ -190,7 +194,7 @@ export interface Wired {
   /** Prompts are hidden while this holds (a boss's opening scene and training). */
   noPrompts?(): boolean;
   /** The spell pair the hero is armed with, when it is not the player's (a boss's training uses the starter pair). */
-  spells?(): [SpellId, SpellId];
+  spells?(): [SpellId, SpellId] | undefined;
   /** The menu's Training button, for a page that has one in place (default: the ?train page). */
   train?(): void;
   /** The HUD's callbacks, after the shell's own defaults: the page's next fight, its restart and its skip. */
@@ -221,6 +225,8 @@ export interface FightPageSpec<P extends Parts> {
   score: { r1: Mood; r2: Mood };
   /** The bit this boss sets in settings.beaten when won. */
   beaten: number;
+  /** The ending owns the terminal persistence beat through WireKit.finishVictory. */
+  settledVictory?: boolean;
   /** The fixed cameras for ?shot=. */
   shots: Record<string, Shot>;
   /** Whether the page starts with no menu (the hero already in the fight). Default: the shot, the skip, the turn, round 2, a moment. */
@@ -242,6 +248,9 @@ export async function fightPage<P extends Parts>(c: Ctx, spec: FightPageSpec<P>)
   const { Q, tier, renderer, scene, cam, moon, moonDir, post, dyn, resize, input, app, focus, status, SHOT, BENCH } = c;
   // a still frame (a shot, the workbench) draws with no HUD, no sound, no quality drift and no page-hide pause
   const quiet = !!(SHOT || BENCH);
+  const replay = Q.has('replay');
+  const campaign = campaignBattle(Q, spec.bossId);
+  const loadout = campaignLoadout(campaign && !quiet && !Q.has('moment') && !Q.has('train') ? progress.get() : null);
   status(spec.status);
   if (!quiet) sound.load();
   const tex = await loadTextures(tier, Math.min(8, renderer.capabilities.getMaxAnisotropy()));
@@ -264,7 +273,7 @@ export async function fightPage<P extends Parts>(c: Ctx, spec: FightPageSpec<P>)
   const fx = makeFx(tier);
   const dust = new Dust(tier.name === 'phone' ? 40 : 110);
   scene.add(fx.sparks.mesh, fx.puffs.mesh, fx.gore.mesh, fx.bursts.mesh, dust.mesh);
-  const pv = new PlayerView(scene, gPlayer, gPlayerLo, gKhanda, pMat, pHeld, DEPTH, fx, tier.name === 'phone' ? 2 : 4, KHANDA);
+  const pv = new PlayerView(scene, gPlayer, gPlayerLo, gKhanda, pMat, pHeld, DEPTH, fx, tier.name === 'phone' ? 2 : 4, loadout.weapon);
   pv.dis = dis;
   pv.flash = pFlash;
   pv.flashAt = pAt;
@@ -273,11 +282,11 @@ export async function fightPage<P extends Parts>(c: Ctx, spec: FightPageSpec<P>)
     pv.glow = new THREE.PointLight(0xff9450, 1, 6, 1.6);
     scene.add(pv.glow);
   }
-  const m = new Motor(KHANDA);
+  const m = new Motor(loadout.weapon);
   const parts = await spec.build({ c, tex, lod, fx, dust, held, skin, surf });
   const { arena, sim, brain } = parts;
   const [v1, v2] = parts.views;
-  const fight = new Fight(m, sim, brain);
+  const fight = new Fight(m, sim, brain, loadout.vitals);
   const prompts = new Prompts();
   const hud = new Hud(app, input, spec);
   fight.furnish(arena.ruin.props);
@@ -300,15 +309,23 @@ export async function fightPage<P extends Parts>(c: Ctx, spec: FightPageSpec<P>)
   scene.add(dir.cue.mesh, dir.marks.mesh, dir.crescents.group);
   /** The spell pair the hero is armed with: the page's own while it has one (a boss's training), else the player's. */
   const arm = () => {
-    const sp = wired.spells?.() ?? settings.spells;
+    const sp = wired.spells?.() ?? loadout.spells ?? settings.spells;
     m.spells = [...sp];
     hud.spells(SPELLS[sp[0]], SPELLS[sp[1]]);
     prompts.spells(SPELLS[sp[0]], SPELLS[sp[1]]);
+  };
+  let victorySaved = false;
+  const finishVictory = () => {
+    if (victorySaved || fight.phase !== 'won' || replay || Q.has('moment') || quiet) return;
+    victorySaved = true;
+    campaign?.won();
+    saveSettings({ beaten: settings.beaten | spec.beaten });
   };
   let menu: Menu;
   const wired: Wired = spec.wire({
     c, parts, m, fight, pv, fx, hud, prompts, follow, dir, moment, qte, surf,
     menuOpen: () => menu.open,
+    finishVictory,
     begin: () => begin(),
     arm,
     bars: on => bars(on),
@@ -326,12 +343,9 @@ export async function fightPage<P extends Parts>(c: Ctx, spec: FightPageSpec<P>)
     turnWait = 0.9;
     if (Q.has('turn')) fight.passive = false;
   };
-  const replay = Q.has('replay');
-  const campaign = campaignBattle(Q, spec.bossId);
   const title = !campaign && !replay && !Q.has('boss') && !Q.has('train');
   dir.onWon = () => {
-    campaign?.won();
-    if (!replay) saveSettings({ beaten: settings.beaten | spec.beaten });
+    if (!spec.settledVictory) finishVictory();
     ending.start();
   };
   turn.onEnd = () => {
@@ -342,6 +356,7 @@ export async function fightPage<P extends Parts>(c: Ctx, spec: FightPageSpec<P>)
   m.z = direct ? 5.2 : 15.5;
   /** The one reset: every death, the retry, the menu and a fresh start run it (Fight resets the fight, this clears the page). */
   fight.onReset = () => {
+    victorySaved = false;
     moment.reset();
     qte.hide();
     ending.stop();

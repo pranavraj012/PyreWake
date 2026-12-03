@@ -1,10 +1,9 @@
 // Module I: the rules the meta screens follow (buying, equipping, wearing, travelling). No DOM here, so the tests can run them.
-// Prices, the buying itself, the life gift from beads and charm cords are module B's (priceOf, buy, turnInBeads, charmSlots);
-// this file adds the refusal reasons the screens show, and the rules B does not own (equipping spells, wearing charms, travel).
+// Prices, purchases and the gift from Name-beads come from progress.ts. These rules supply the screens' refusal reasons.
 // Every mutation takes a draft Progress, so the screens call these inside progress.change(...).
-import { type Progress, RULES, buy, charmSlots, priceOf, turnInBeads } from '../../game/progress.ts';
+import { type Progress, RULES, buy, priceOf, turnInBeads } from '../../game/progress.ts';
 
-export type Refusal = 'unknown' | 'kauri' | 'iron' | 'owned' | 'notowned' | 'slots' | 'nowhere' | 'same' | 'beads';
+export type Refusal = 'unknown' | 'kauri' | 'iron' | 'owned' | 'notowned' | 'unavailable' | 'nowhere' | 'same' | 'beads';
 export type Verdict = { ok: true } | { ok: false; why: Refusal };
 const OK: Verdict = { ok: true };
 const no = (why: Refusal): Verdict => ({ ok: false, why });
@@ -12,13 +11,9 @@ const no = (why: Refusal): Verdict => ({ ok: false, why });
 /** Name-beads given for one life gift at the Ash-Reader (module B: three beads make one tenth more life). */
 export const BEADS_PER_LIFE = RULES.beadsPerLifeTenth;
 
-/** Already owned? Read from progress. Stacking upgrades (weapon levels, flasks, strength) are never owned. */
+/** Fire arts are bought once. Blade and flask upgrades stack. */
 export function isOwned(p: Readonly<Progress>, id: string): boolean {
-  if (id.startsWith('weapon:')) return p.weapons.includes(id.slice('weapon:'.length));
-  if (id.startsWith('spell:')) return p.spells.includes(id.slice('spell:'.length));
-  if (id.startsWith('charm:')) return p.charms.includes(id.slice('charm:'.length));
-  if (id === 'charm-slot') return charmSlots(p) >= RULES.maxCharmSlots;
-  return false;
+  return id.startsWith('spell:') && p.spells.includes(id.slice('spell:'.length));
 }
 
 /** Can this buy go through? Checked in the order a player reads them: owned, sold at all, then the purse. */
@@ -47,18 +42,13 @@ export function equipSpell(p: Progress, slot: 0 | 1, id: string): Verdict {
   return OK;
 }
 
-/** Can this charm be worn? Owned charms only; no more than the cords allow. Wearing one already worn is fine (nothing to do). */
+/** Saved charms remain in the inventory until the game supports their effects. */
 export function checkWear(p: Readonly<Progress>, id: string): Verdict {
-  if (!p.charms.includes(id)) return no('notowned');
-  if (p.worn.includes(id)) return OK;
-  if (p.worn.length >= charmSlots(p)) return no('slots');
-  return OK;
+  return no(p.charms.includes(id) ? 'unavailable' : 'notowned');
 }
 
 export function wear(p: Progress, id: string): Verdict {
-  const v = checkWear(p, id);
-  if (v.ok && !p.worn.includes(id)) p.worn = [...p.worn, id];
-  return v;
+  return checkWear(p, id);
 }
 
 export function takeOff(p: Progress, id: string): Verdict {

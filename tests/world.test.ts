@@ -6,7 +6,7 @@ import { targetAt, INTERACT_RANGE } from '../src/world/interact.ts';
 import { Streamer, exitAt, doorFlag } from '../src/world/travel.ts';
 import { stepHero } from '../src/world/walk.ts';
 import { restAt, drink, freshVitals, fall, respawn, FLASK_SHARE } from '../src/world/shrine.ts';
-import { progress, fresh, replaceProgress, RULES, type Progress } from '../src/game/progress.ts';
+import { progress, fresh, replaceProgress, purchase, type Progress } from '../src/game/progress.ts';
 import { TEST_REGION } from '../src/world/regions/test.ts';
 import type { Reach } from '../src/world/reach.ts';
 
@@ -130,9 +130,20 @@ describe('shrines', () => {
     progress.change(p => { p.flasks.count = 0; });
     restAt(TEST_REGION, 'a', v);
     expect(v.hp).toBe(v.max);
-    expect(progress.get().flasks.count).toBe(RULES.maxFlasks);
+    expect(progress.get().flasks.count).toBe(3);
     expect(progress.get().at).toEqual({ region: 'test', shrine: 'a' });
     expect(progress.get().shrines).toContain('a');
+  });
+
+  it('refills only the upgraded capacity after a flask is used', () => {
+    progress.change(p => { p.kauri = 1000; });
+    expect(purchase('flask').ok).toBe(true);
+    const v = freshVitals(progress.get());
+    v.hp = 1;
+    expect(drink(v)).toBe(true);
+    expect(progress.get().flasks.count).toBe(3);
+    restAt(TEST_REGION, 'a', v);
+    expect(progress.get().flasks.count).toBe(4);
   });
 
   it('a flask heals part of the life and uses one', () => {

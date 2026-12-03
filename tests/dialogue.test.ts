@@ -129,14 +129,21 @@ describe('Ammaji', () => {
     startTalk(AMMAJI, env); expect(p.beads).toBe(1);
   });
   it('gives one current destination at each campaign milestone', () => {
-    const burns = ['king', 'river', 'hours', 'unburned'];
-    const lines = [AW.roads.king, AW.roads.river, AW.roads.hours, AW.roads.unburned, AW.roads.rest];
+    const burns = ['king', 'river', 'hours', 'unburned', 'ember'];
+    const lines = [AW.roads.king, AW.roads.river, AW.roads.hours, AW.roads.unburned, AW.roads.ember, AW.roads.rest];
     for (let i = 0; i <= burns.length; i++) {
       const { env } = world(q => { q.flags['ammaji.met'] = q.flags['ammaji.kingWord'] = true; q.burned = burns.slice(0, i); });
       const d = startTalk(AMMAJI, env);
       expect(toReplies(d).replies.filter(r => r.text === AW.replies.road)).toHaveLength(1);
       answer(d, AW.replies.road); expect(d.current()!.line).toBe(lines[i][0]);
     }
+  });
+  it('offers the still-unfinished road if an earlier save burned the Sister before the Ferryman', () => {
+    const { env } = world(p => { p.flags['ammaji.met'] = p.flags['ammaji.kingWord'] = true; p.burned = ['king', 'hours', 'unburned']; });
+    const d = startTalk(AMMAJI, env);
+    expect(toReplies(d).replies.filter(r => r.text === AW.replies.road)).toHaveLength(1);
+    answer(d, AW.replies.road);
+    expect(d.current()?.line).toBe(AW.roads.river[0]);
   });
   it('meets you once: four lines, a name-bead, the flag', () => {
     const { p, env } = world();

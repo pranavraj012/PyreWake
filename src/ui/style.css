@@ -240,15 +240,40 @@ body.talking #touch { opacity: .25; }
 }
 @media (max-height: 480px) { .meta-body h3 { margin-top: 10px; } .meta-row { padding: 6px 0; } .meta-row p { font-size: 13px; } }
 @media (prefers-reduced-motion: reduce) { .meta-kauri.bump i { text-shadow: none; } }
-/* the world (src/world/panel.ts): the status line, the message, the fade between reaches */
-#world-status { position: absolute; left: 16px; top: 14px; color: #e8dfd0; font: 600 13px/1.2 system-ui, sans-serif; text-shadow: 0 1px 4px #000; pointer-events: none; }
+/* the world (src/world/panel.ts): location and vitals, messages, and the fade between reaches */
+#world-status {
+  position: absolute;
+  left: max(12px, env(safe-area-inset-left));
+  top: max(12px, env(safe-area-inset-top));
+  width: clamp(192px, 29vw, 248px);
+  max-width: calc(100% - 32px);
+  padding: 9px 11px 10px;
+  border: 1px solid #ad885957;
+  border-left: 2px solid #c2915c;
+  border-radius: 0 3px 3px 0;
+  background: linear-gradient(105deg, #16120ff5, #221a15de);
+  box-shadow: 0 3px 14px #05040366;
+  color: #f0e2cd;
+  pointer-events: none;
+}
+.world-place { margin: 0 0 7px; font: 500 clamp(15px, 2.6vw, 18px)/1.13 "Palatino Linotype", Georgia, serif; overflow-wrap: anywhere; }
+.world-vitals { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: center; font: 600 11px/1.12 system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+.world-health-label { display: flex; justify-content: space-between; gap: 4px; margin-bottom: 4px; color: #ccbca7; }
+.world-health-label strong { color: #f0e2cd; font-weight: 600; white-space: nowrap; }
+.world-flasks { display: grid; gap: 2px; min-width: 43px; padding-left: 9px; border-left: 1px solid #ad885966; color: #ccbca7; text-align: center; }
+.world-flasks strong { color: #f0c48d; font-size: 14px; line-height: 1; }
+#world-hp { height: 7px; overflow: hidden; border: 1px solid #d2a57a63; background: #0b0908; }
+#world-hp i { display: block; height: 100%; background: linear-gradient(#e08964, #a33b25); transform-origin: left; transition: transform .12s linear; }
+#world-hp.low i { background: linear-gradient(#edbd62, #b67621); }
+@media (max-height: 420px) {
+  #world-status { padding: 7px 9px 8px; }
+  .world-place { margin-bottom: 5px; }
+}
+@media (prefers-reduced-motion: reduce) { #world-hp i { transition: none; } }
 #world-msg { position: absolute; left: 50%; top: 38%; transform: translate(-50%, -50%); color: #f0e8da; font: 600 20px/1.3 Georgia, serif; text-shadow: 0 2px 8px #000; opacity: 0; transition: opacity .3s; pointer-events: none; white-space: normal; text-align: center; width: max-content; max-width: min(82vw, 44em); }
 #world-msg.on { opacity: 1; }
 #world-fade { position: absolute; inset: 0; background: #000; opacity: 0; transition: opacity .25s linear; pointer-events: none; }
-/* a health bar under the status line; the way back from a boss's fight page */
-#world-hp { position: absolute; left: 16px; top: 36px; width: min(34vw, 260px); height: 9px; background: rgba(0, 0, 0, .55); border: 1px solid rgba(232, 223, 208, .35); pointer-events: none; }
-#world-hp i { display: block; height: 100%; width: 100%; background: linear-gradient(#c8401c, #8a2410); transition: width .12s linear; }
-#world-hp.low i { background: linear-gradient(#e0a02a, #a8661a); }
+/* the way back from a boss's fight page */
 .from-return { position: absolute; left: 16px; top: 14px; z-index: 30; padding: 8px 14px; background: rgba(10, 8, 6, .72); color: #e8dfd0; border: 1px solid rgba(232, 223, 208, .4); font: 600 13px/1.2 Georgia, serif; cursor: pointer; }
 .from-return.won { border-color: #e0a02a; color: #f4d58a; box-shadow: 0 0 18px rgba(224, 160, 42, .45); }
 body.cine .from-return, body.menu .from-return { display: none; }

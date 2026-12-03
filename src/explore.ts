@@ -3,6 +3,13 @@
 // and fight him through the crowd referee (src/combat/encounter.ts); a boss gate hands over to that boss's page and the page brings him back.
 import * as THREE from 'three';
 import type { Ctx } from './core/boot.ts';
+import { campaignComplete } from './game/campaign.ts';
+import { INTO_PYRE, EMBER_SHORTCUT } from './world/regions/intoPyre.ts';
+import { dressIntoPyre } from './world/intoPyreLook.ts';
+import { dressWorldArt } from './world/worldArt.ts';
+import { emberPassageLock } from './world/emberPassage.ts';
+import { FINAL_INSCRIPTIONS, FINAL_NOTES } from './world/finalScript.ts';
+import { openCampaignCredits } from './ui/campaignCredits.ts';
 import { attachSaves, type Saves } from './game/save.ts';
 import { progress, die, recoverKauri, type Progress } from './game/progress.ts';
 import { loadGeo, loadTextures, type TexSet } from './render/assets.ts';
@@ -10,7 +17,6 @@ import { FOG, SHARED, surface, type SurfOpt } from './render/surface.ts';
 import { makeAsh } from './render/ambient.ts';
 import { startLoop } from './core/loop.ts';
 import { sound } from './audio/sound.ts';
-import { D } from './combat/difficulty.ts';
 import { BOSSES } from './bosses/index.ts';
 import { makeHero, type Hero } from './world/hero.ts';
 import { buildReach, type Folk, type ReachView } from './world/reachView.ts';
@@ -57,6 +63,7 @@ import { GravediggerView } from './foes/ashfields/views.ts';
 import { DiggerStage, lowPrompt } from './foes/ashfields/gravediggerStage.ts';
 import { HangingView, HoundView, MournerView, type FoeView, type MatFactory } from './foes/ashfields/views.ts';
 import { Talk } from './ui/talk.ts';
+import { Inventory } from './ui/meta/inventory.ts';
 import { Shop } from './ui/meta/shop.ts';
 import { Smith } from './ui/meta/upgrade.ts';
 import { Kauri } from './ui/meta/kauri.ts';
@@ -65,7 +72,7 @@ import { AMMAJI } from './story/people/ammaji.ts';
 import { LOHAR } from './story/people/lohar.ts';
 import type { Person } from './story/dialogue.ts';
 
-const REGIONS: Record<string, Region> = { test: TEST_REGION, ashfields: ASHFIELDS, ghats: GHATS, 'hill-road': HILL_ROAD, 'burning-street': BURNING_STREET, hub: HUB };
+const REGIONS: Record<string, Region> = { test: TEST_REGION, ashfields: ASHFIELDS, ghats: GHATS, 'hill-road': HILL_ROAD, 'burning-street': BURNING_STREET, 'into-pyre': INTO_PYRE, hub: HUB };
 /** The baked set-dressing models the regions of module F use (public/baked/ash*.bin). */
 const PIECES = ['ashPyre0', 'ashPyre1', 'ashPyre2', 'ashBanyan', 'ashArch0', 'ashArch1', 'ashGrave0', 'ashGrave1', 'ashEarth', 'ashBowl', 'ashPole', 'ashStrip', 'ashShrine', 'ashGateClosed', 'ashGateOpen',
   // the edge (module F art pass): src/world/rim.ts places them
@@ -99,6 +106,7 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
 
   // the save: the slot in play is loaded into progress, and every change is written
   const saves: Saves = attachSaves();
+  if (progress.get().flags['campaign:complete'] && !campaignComplete(progress.get())) progress.change(p => { delete p.flags['campaign:complete']; });
   const checkpoint = progress.get().at;
   if (Q.has('resume') && REGIONS[checkpoint.region]) region = REGIONS[checkpoint.region];
   const tex: TexSet = await loadTextures(tier, Math.min(8, renderer.capabilities.getMaxAnisotropy()));
@@ -124,14 +132,16 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
   const folk: Folk = { geo: new Map(), scene, mat: mkAsh(0.08) };
   if (wantsPieces) await Promise.all(['ammaji', 'lohar'].map(async n => { folk.geo.set(n, [await loadGeo(n, lod), await loadGeo(n, '.xs')]); }));
   const moods = new Moods(c);
-  const regionScore = () => region === BURNING_STREET ? 'burning' : region === GHATS ? 'row' : region === HILL_ROAD ? 'hours' : region.mood === 'hub' ? 'hub' : region.mood ? 'region' : 'still';
+  const worldMood = () => campaignComplete(progress.get()) && region !== INTO_PYRE ? 'dawn' : region.mood ?? 'night';
+  const regionScore = () => campaignComplete(progress.get()) && region !== INTO_PYRE ? 'won' : region === INTO_PYRE ? 'pall' : region === BURNING_STREET ? 'burning' : region === GHATS ? 'row' : region === HILL_ROAD ? 'hours' : region.mood === 'hub' ? 'hub' : region.mood ? 'region' : 'still';
   scene.add(makeAsh(tier));
 
   // the reaches in memory: at most two, the one the hero stands in and the one before it
   const views = new Map<string, ReachView>();
   const makeStreamer = () => new Streamer(2, id => {
     const v = buildReach(region.reaches[id], tex, tier, pieces, folk);
-    if (region === BURNING_STREET) dressBurningStreet(v, tex, tier, pieces, region.reaches[id]);
+    if (region === INTO_PYRE) dressIntoPyre(v, tex, tier, pieces, region.reaches[id]);
+    else if (region === BURNING_STREET) dressBurningStreet(v, tex, tier, pieces, region.reaches[id]);
     else if (region === HILL_ROAD) dressHillRoad(v, tex, tier, pieces, region.reaches[id]);
     else if (region === GHATS && id === 'toll-quay') dressTollQuay(v, tex, tier, pieces);
     else if (region === GHATS && id === 'lamp-banks') dressLampReach(v, tex, tier, pieces);
@@ -139,6 +149,7 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
       const enemy = foes?.sp.list[0]?.foe;
       return enemy instanceof Drowned ? enemy : null;
     });
+    dressWorldArt(v, tex, tier, region.reaches[id], region.id);
     views.set(id, v);
     scene.add(v.group);
   }, id => {
@@ -154,12 +165,23 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
   const pause = document.createElement('section');
   pause.className = 'pause';
   pause.setAttribute('aria-label', 'Paused');
-  pause.innerHTML = '<h2>Paused</h2><div><button data-b="go" type="button">Resume</button><button data-b="title" type="button">Return to Title</button></div>';
+  pause.innerHTML = `<h2>Paused</h2><div class="btns">
+    <button data-b="go" type="button">Resume</button>
+    <button data-b="inventory" type="button" aria-haspopup="dialog">Inventory</button>
+    <button data-b="title" type="button">Return to Title</button>
+  </div>`;
   app.append(pause);
   const resumeButton = pause.querySelector<HTMLButtonElement>('[data-b=go]')!;
-  const setPaused = (on: boolean) => {
+  const inventoryButton = pause.querySelector<HTMLButtonElement>('[data-b=inventory]')!;
+  const setPaused = (on: boolean, focusButton = resumeButton) => {
     document.body.classList.toggle('paused', on);
-    if (on) resumeButton.focus();
+    if (on) focusButton.focus({ preventScroll: true });
+  };
+  const inventory = new Inventory(app);
+  inventory.onClose = () => setPaused(true, inventoryButton);
+  inventoryButton.onclick = () => {
+    setPaused(false);
+    inventory.open();
   };
   resumeButton.onclick = () => setPaused(false);
   pause.querySelector<HTMLButtonElement>('[data-b=title]')!.onclick = () => { saves.write(); location.search = ''; };
@@ -178,7 +200,13 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
   new Kauri(app);
   let talkWith = '';
   talk.onShop = id => (id === 'lohar' ? smith : ash).open();
-  const busy = () => talk.open || document.body.classList.contains('meta');
+  let credits: HTMLDialogElement | null = null;
+  const showCredits = () => {
+    creditsPending = false;
+    input.drain(); input.takeNav();
+    credits = openCampaignCredits(() => { input.drain(); input.takeNav(); });
+  };
+  const busy = () => talk.open || !!credits?.open || document.body.classList.contains('meta');
 
   /** The reach the hero is in (read from the place, so a passage moves it). */
   const here = (): Reach => region.reaches[place.reach];
@@ -260,7 +288,7 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
     views.clear(); clearFoes();
     streamer = makeStreamer();
     region = rg;
-    moods.apply(rg.mood ?? 'night');
+    moods.apply(worldMood());
     sound.score?.set(regionScore());
   };
 
@@ -278,13 +306,13 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
     m.moveYaw = to.yaw;
     m.speed = 0;
     pv.reset();
-    if (region === GHATS || region === HILL_ROAD || region === BURNING_STREET || lastReach.startsWith('burning-street/') || lastReach.startsWith('ghats/') || lastReach.startsWith('hill-road/')) {
+    if (region === GHATS || region === HILL_ROAD || region === BURNING_STREET || region === INTO_PYRE || lastReach.startsWith('into-pyre/') || lastReach.startsWith('burning-street/') || lastReach.startsWith('ghats/') || lastReach.startsWith('hill-road/')) {
       exp.follow.snap(m, { x: m.x + Math.sin(to.yaw), z: m.z + Math.cos(to.yaw) }, place.h);
     }
     exp.follow.yaw = to.yaw + Math.PI;
     if (region === GHATS) exp.follow.pitch = to.reach === 'ferry-steps' ? 0.24 : 0.12;
     if (region === HILL_ROAD) exp.follow.pitch = 0.07;
-    if (region === BURNING_STREET) exp.follow.pitch = 0.10;
+    if (region === BURNING_STREET || region === INTO_PYRE) exp.follow.pitch = 0.10;
     dying = -1;
     gateDenied = null;
     buildFoes();
@@ -310,9 +338,11 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
       panel.say('Board the ferry for the Hill Road.', 5);
     }
   } else placeIn({ ...respawn(region, v), region: region.id });
-  moods.apply(region.mood ?? 'night');
+  moods.apply(worldMood());
   sound.score?.set(regionScore());
 
+  let creditsPending = region === HUB && arrive === 'ember' && campaignComplete(progress.get());
+  if (creditsPending) panel.say(FINAL_NOTES.dawn, 6);
   if (region === HUB && arrive === 'unburned' && progress.get().burned.includes('unburned')) panel.say(STREET_NOTES.home, 6);
   if (region === HUB && arrive === 'hours' && progress.get().burned.includes('hours')) panel.say(HOURS_RETURN.home, 5);
 
@@ -320,10 +350,11 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
   const go = (to: Where, line: string | null, boss?: string) => { transit = { to, t: 0, line, switched: false, boss }; };
 
   const text = (id: string): string => {
+    if (id === 'ins:pyresHub' && campaignComplete(progress.get())) return FINAL_NOTES.dawnPyres;
     if (id === 'ins:pyresHub' && progress.get().burned.includes('unburned')) return STREET_NOTES.pyres;
     if (id === 'ins:pyresHub' && ['king', 'river', 'hours'].every(boss => progress.get().burned.includes(boss))) return HOURS_RETURN.pyres;
     if (id === 'ins:pyresHub' && progress.get().burned.length === 0) return INSCRIPTIONS['ins:pyresHubDark'];
-    return STREET_INSCRIPTIONS[id] ?? HILL_INSCRIPTIONS[id] ?? INSCRIPTIONS[id] ?? '';
+    return FINAL_INSCRIPTIONS[id] ?? STREET_INSCRIPTIONS[id] ?? HILL_INSCRIPTIONS[id] ?? INSCRIPTIONS[id] ?? '';
   };
   /** The foes rise again: a rest or a death. */
   const rise = () => { killed.clear(); buildFoes(); };
@@ -343,6 +374,7 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
         sound.play('heal', { gain: 0.9 });
       },
       id => {
+        if (id === 'ins:campaign-credits' && campaignComplete(progress.get())) { showCredits(); return; }
         if (id.startsWith('ins:')) { panel.say(text(id), 5.5); return; }
         const person = PEOPLE[id];
         if (!person) return;
@@ -350,7 +382,7 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
         if (!talk.start(person)) { panel.say('Not while foes are near.', 1.8); return; }
         talkWith = id;
       });
-    if (t.e.kind === 'door') panel.say(INSCRIPTIONS['ins:gateCut'], 3.5);
+    if (t.e.kind === 'door') panel.say(t.e.id === EMBER_SHORTCUT ? FINAL_NOTES.shortcutOpened : INSCRIPTIONS['ins:gateCut'], 3.5);
     else if (t.e.kind === 'pickup') {
       const g = t.e.give;
       panel.say(g.kauri ? NOTES.took.kauri(g.kauri) : g.beads ? NOTES.took.bead : NOTES.took.iron, 3.5);
@@ -432,6 +464,11 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
   const step = (dt: number) => {
     input.poll();
     const ev = input.drain();
+    if (credits?.open) { if (input.takeNav().some(n => n === 'ok' || n === 'back')) credits.close(); return; }
+    if (creditsPending && region !== HUB) creditsPending = false;
+    if (creditsPending && t > 6 && !transit && !busy() && !document.body.classList.contains('paused')) {
+      creditsPending = false; showCredits(); return;
+    }
     if (transit) {
       transit.t += dt;
       if (!transit.switched && transit.t >= FADE) {
@@ -444,7 +481,7 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
               progress.change(p => { p.at = { region: HILL_ROAD.id, shrine: '' }; });
             }
             placeIn({ ...next.start, region: next.id });
-            if (destination === 'hub') panel.say(progress.get().burned.includes('unburned') ? STREET_NOTES.home : HOURS_RETURN.home, 5);
+            if (destination === 'hub') panel.say(campaignComplete(progress.get()) ? FINAL_NOTES.dawn : progress.get().burned.includes('unburned') ? STREET_NOTES.home : HOURS_RETURN.home, 5);
           } else {
             const boss = BOSSES.find(b => b.id === destination)!;
             saves.write();
@@ -486,13 +523,13 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
     const s = Math.sin(exp.follow.yaw), cc = Math.cos(exp.follow.yaw), mv = input.move;
     const mx = mv.x * cc - mv.y * s, mz = -mv.x * s - mv.y * cc;
     const r = here();
-    // the encounter is the referee while foes are about: it runs the motor, the blows, the wounds (its hp is the world's, scaled)
+    // Encounter and world wounds use the same health units, including life bought with Name-beads.
     const sp = foes?.sp ?? null;
     const drive = sp ? (d: number, x: number, z: number, p: { a: string; up: boolean }[]) => {
       if (dying >= 0) { m.step(d, 0, 0, []); return; }
-      sp.enc.hp = v.hp / v.max * D.hp;
+      sp.enc.hp = v.hp;
       sp.step(d * (stage?.rate() ?? 1), x, z, stage ? stage.press(p) : p);
-      v.hp = Math.min(v.hp, Math.max(0, sp.enc.hp / D.hp * v.max));
+      v.hp = Math.min(v.hp, Math.max(0, sp.enc.hp));
     } : undefined;
     const st = stepHero(r, place, m, dt, mx, mz, presses, isDoorOpen, drive);
     pv.groundY = place.h;
@@ -518,7 +555,7 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
       const p = progress.get();
       const riverCleared = p.burned.includes('river') || Q.has('nofoes');
       const streetLock = Q.has('nofoes') ? null : streetPassageLock(st.exit, p);
-      let denied: string | null = streetLock === 'hours' ? STREET_NOTES.roadLocked : streetLock === 'herald' ? STREET_NOTES.heraldGate : null;
+      let denied: string | null = !Q.has('nofoes') && emberPassageLock(st.exit, p) ? FINAL_NOTES.roadLocked : streetLock === 'hours' ? STREET_NOTES.roadLocked : streetLock === 'herald' ? STREET_NOTES.heraldGate : null;
       if (st.exit.id === 'to-toll-quay' && !riverCleared && !p.flags[BOATWRIGHT]) {
         denied = 'Defeat the Boatwright to reach the Toll Quay.';
       } else if (st.exit.boss === 'river' && !riverCleared && !TOLL_TAKERS.every(id => p.flags[id])) {
@@ -548,7 +585,7 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
   const draw = (_: number, ms: number) => {
     const dt = Math.min(ms / 1000, 0.05);
     const tgt = transit || busy() || document.body.classList.contains('paused') ? null : targetAt(here(), m.x, m.z, isDoorOpen, undefined, place.h);
-    panel.setPrompt(riverRoad(tgt?.e.id) ? 'Take the river road' : tgt?.verb ?? null, input.lastDevice === 'pad' ? 'pad' : 'keys');
+    panel.setPrompt(tgt?.e.id === 'ins:campaign-credits' ? 'View credits' : riverRoad(tgt?.e.id) ? 'Take the river road' : tgt?.verb ?? null, input.lastDevice === 'pad' ? 'pad' : 'keys');
     panel.setStatus(here().name, v.hp, v.max, progress.get().flasks.count);
     panel.tick(dt);
     // the people and the things in the reach follow their flags

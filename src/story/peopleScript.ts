@@ -21,7 +21,14 @@ export const AMMAJI = {
     river: ['The road beyond the King’s court leads down to the Ghats. Free the ferry, then cross the river.'],
     hours: ['Cross from the ferry to the Hill Road. Follow it through the sick-houses to the Sister of Hours.'],
     unburned: ['Take the east gate here at the Last Pyre. Follow the Burning Street to the procession. The Herald bars its court.'],
-    rest: ['Four pyres burn. The procession has laid down its burden. The last pyre remains dark. Rest here, keeper.'],
+    ember: [
+      'Four names are free. The south gate is open now. Go through it to the first pyre, beneath this ground.',
+      'The First Ember has held its own keeper’s name since the first night. Give that name its rites, and the city can see morning.',
+    ],
+    rest: [
+      'I saw the sun rise over the river. The first keeper is at rest, and the city’s dead can sleep at last.',
+      'The roads are open. Walk them if thou wilt, or rest here a while.',
+    ],
   },
   replies: {
     lore: 'Read my ash.',

@@ -18,12 +18,13 @@ export function campaignComplete(p: Pick<Progress, 'burned'>): boolean {
 
 export function recordCampaignVictory(p: Progress, boss: BossId): boolean {
   if (!campaignComplete(p)) delete p.flags['campaign:complete'];
-  if (p.burned.includes(boss)) return false;
+  if (p.burned.includes(boss)) { if (campaignComplete(p)) p.flags['campaign:complete'] = true; return false; }
   p.burned.push(boss);
   if (boss === 'king') p.at = { region: 'ghats', shrine: '' };
   if (boss === 'river') p.at = { region: 'hill-road', shrine: '' };
-  if (boss === 'hours' || boss === 'unburned') {
+  if (boss === 'hours' || boss === 'unburned' || boss === 'ember') {
     p.at = { region: 'hub', shrine: '' };
   }
+  if (campaignComplete(p)) p.flags['campaign:complete'] = true;
   return true;
 }

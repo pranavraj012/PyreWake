@@ -21,8 +21,8 @@ export function dressLanding(view: ReachView, tex: TexSet, tier: Tier, pieces: M
   const material = surface(tex, tier, { world: true, wet: 0.47, ash: 0.03 });
   const owned: THREE.BufferGeometry[] = [];
   const geometry = (geo: THREE.BufferGeometry, id: number) => { owned.push(geo); return tagMat(geo, id); };
-  const stone = geometry(new THREE.BoxGeometry(), 36);
-  const trim = geometry(new THREE.BoxGeometry(), 16);
+  const stone = geometry(new THREE.BoxGeometry(), 69);
+  const trim = geometry(new THREE.BoxGeometry(), 71);
   const wood = geometry(new THREE.BoxGeometry(), 24);
   const bamboo = geometry(new THREE.CylinderGeometry(0.5, 0.52, 1, 10), 61);
   const copper = geometry(new THREE.CylinderGeometry(0.5, 0.28, 1, 12), 38);

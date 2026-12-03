@@ -83,23 +83,42 @@ describe('prices and buying', () => {
     expect(buy(p, 'spell:ember')).toEqual({ ok: false, reason: 'unavailable' });
   });
 
-  it('buys a new weapon and keeps the level of the old one for switching back', () => {
-    const p = rich({ weapon: { kind: 'khanda', level: 5 } });
-    expect(buy(p, 'weapon:spear').ok).toBe(true);
-    expect(p.weapon).toEqual({ kind: 'spear', level: 0 });
-    expect(p.weapons).toContain('spear');
-    expect(equipWeapon(p, 'khanda')).toBe(true);
-    expect(p.weapon).toEqual({ kind: 'khanda', level: 5 });
-    expect(equipWeapon(p, 'whip')).toBe(false);
+  it('refuses to sell or equip unavailable weapons without changing an older inventory', () => {
+    const p = rich({ weapons: ['khanda', 'spear'] });
+    const before = structuredClone(p);
+    for (const kind of ['spear', 'chakram', 'whip'] as const) {
+      expect(buy(p, `weapon:${kind}`)).toEqual({ ok: false, reason: 'unavailable' });
+      expect(equipWeapon(p, kind)).toBe(false);
+    }
+    expect(p).toEqual(before);
   });
 
-  it('caps flasks and charm slots', () => {
-    const p = rich({ flasks: { count: RULES.maxFlasks, strength: 0 } });
+  it('prices, upgrades and applies Khanda damage when a legacy weapon is selected', () => {
+    const p = rich({ weapon: { kind: 'spear', level: 8 }, weapons: ['khanda', 'spear'], flags: { 'weaponLevel.khanda': 3 } });
+    expect(stats(p).damage).toBeCloseTo(1 + 3 * RULES.damagePerLevel);
+    expect(priceOf('weapon-level', p)).toEqual({ kauri: 80, iron: 1 });
+    expect(buy(p, 'weapon-level')).toEqual({ ok: true, kauri: 80, iron: 1 });
+    expect(p.weapon).toEqual({ kind: 'spear', level: 8 });
+    expect(stats(p).damage).toBeCloseTo(1 + 4 * RULES.damagePerLevel);
+    expect(equipWeapon(p, 'khanda')).toBe(true);
+    expect(p.weapon).toEqual({ kind: 'khanda', level: 4 });
+    expect(p.flags['weaponLevel.spear']).toBe(8);
+  });
+
+  it('buys flask capacity and one charge, then respects the cap after the charges are spent', () => {
+    const p = rich({ flasks: { count: 1, strength: 0, capacity: 4 } });
+    expect(buy(p, 'flask')).toEqual({ ok: true, kauri: RULES.flaskPrice, iron: 0 });
+    expect(p.flasks).toEqual({ count: 2, strength: 0, capacity: 5 });
+    p.flasks.count = 0;
     expect(priceOf('flask', p)).toBeNull();
-    expect(charmSlots(fresh())).toBe(RULES.charmSlotsStart);
-    const q = rich();
-    expect(buy(q, 'charm-slot').ok).toBe(true);
-    expect(charmSlots(q)).toBe(RULES.charmSlotsStart + 1);
+  });
+
+  it('keeps a legacy charm cord without taking payment for another', () => {
+    const p = rich({ flags: { charmSlots: 3 } });
+    const before = structuredClone(p);
+    expect(buy(p, 'charm-slot')).toEqual({ ok: false, reason: 'unavailable' });
+    expect(charmSlots(p)).toBe(3);
+    expect(p).toEqual(before);
   });
 
   it('purchase() buys on the live progress and reports the result', () => {
@@ -247,6 +266,16 @@ describe('save file', () => {
     expect(checkProgress({ ...fresh(), weapon: { kind: 'axe', level: 0 } })).toBeNull();
   });
 
+  it('infers legacy flask capacity and keeps capacity separate from remaining charges after reload', () => {
+    const file = { version: 2, active: 0, slots: [rich({ flasks: { count: 5, strength: 1 } }), rich({ flasks: { count: 0, strength: 0 } }), null] };
+    const loaded = readFile(encodeFile(file)).file;
+    expect(loaded.slots[0]?.flasks).toEqual({ count: 5, strength: 1, capacity: 5 });
+    expect(loaded.slots[1]?.flasks).toEqual({ count: 0, strength: 0, capacity: 3 });
+    loaded.slots[0]!.flasks.count = 2;
+    expect(readFile(encodeFile(loaded)).file.slots[0]?.flasks).toEqual({ count: 2, strength: 1, capacity: 5 });
+    expect(checkProgress({ ...fresh(), flasks: { count: 4, strength: 0, capacity: 3 } })).toBeNull();
+  });
+
   it('refuses a save from a newer build and keeps a copy of it', () => {
     const text = JSON.stringify({ version: 7, slots: [] });
     const r = readFile(text, () => 'copy-key');
@@ -287,12 +316,11 @@ describe('charms, spells by name, and the starting kit (module I buys through th
     expect(p.equipped.every(s => p.spells.includes(s))).toBe(true);
   });
 
-  it('buys a named charm for its placeholder price, and not twice', () => {
+  it('does not sell named charms', () => {
     const p = rich();
-    expect(priceOf('charm:ember', p)).toEqual(RULES.charmPrice.ember);
-    expect(buy(p, 'charm:ember')).toEqual({ ok: true, kauri: RULES.charmPrice.ember.kauri, iron: 0 });
-    expect(p.charms).toEqual(['ember']);
-    expect(priceOf('charm:ember', p)).toBeNull();
+    const before = structuredClone(p);
+    for (const id of ['ember', 'quick', 'perfect']) expect(buy(p, `charm:${id}`)).toEqual({ ok: false, reason: 'unavailable' });
+    expect(p).toEqual(before);
   });
 
   it('refuses a charm with no price and a spell name that is not one of the six', () => {

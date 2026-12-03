@@ -2,7 +2,7 @@
 
 The keeper carries the only fire that can let the dead rest. Every place should show what prevented its people from receiving their funeral rites. The player must understand where to go and what their actions change. Mystery belongs in the history, not in the controls or the current objective.
 
-Build a playable journey before store pages, trailers or sales work. The current chapter extends that journey through the Burning Street and the Unburned; the First Ember and a final campaign ending remain future work.
+Build a playable journey before store pages, trailers or sales work. The implemented journey now reaches the First Ember, the last keeper’s rites, and a playable dawn epilogue. A connected campaign is the basis for further visual and playtesting work; it is not a claim of finished AA production quality.
 
 ## Shared visual language
 
@@ -21,6 +21,7 @@ Build a playable journey before store pages, trailers or sales work. The current
 | Ghats / Ferryman | Water, lamps, chains and monumental steps | The river crossing has been held shut; freeing it gives the keeper a road onward. |
 | Hill Road / Sister | Empty beds, counting cords, muted cloth and a broad funeral pall | A vigil has outlasted the patients it was meant to protect. |
 | Burning Street / Unburned | Charred shops, distant burning arch, red standard over pale shrouds | The dead carry one another because none will accept being left behind. The keeper finally gives the procession rest. |
+| Into the Pyre / First Ember | Coal-black vaults, a fractured burning corona, four remembered silhouettes, a sunlit threshold | The last keeper’s forgotten name is released. The fire contracts into a coal and the long night ends. |
 | Last Pyre | Quiet space around five distinct pyres | Each returning fire visibly records a release; unfinished pyres remain dark. |
 
 The Unburned's first form is a horizontal procession. Its second is an upright funeral frame: the same burden made monumental. Keep one exposed leader at sword height throughout. Followers carry weight, react together and define the silhouette; they are not extra targets or independent attacks.
@@ -34,3 +35,11 @@ Boss music should have orchestral weight and a clear escalation between phases, 
 ## Review in the game
 
 Review from the ordinary play camera as well as cinematic lenses. Check a complete arrival, attack, transformation, reward, ending and reset. On phone tier, target at most 250,000 rendered triangles and 120 draws in the busiest normal frame. Browser emulation measures geometry and layout, not real-device frame rate. Readability and fair counterplay take priority over extra particles.
+
+## Exploration production language
+
+The ordinary play camera must carry the composition. Districts use recessed arched bays, projecting timber balconies, jali screens, chhatri crowns, stratified stone foundations and broken paving instead of uninterrupted box walls. The Ashfields use worn pilgrim paths and scorched cremation ground; the Ghats use wet steps and a layered riverfront; the Hill Road climbs beneath hospice walls; the Burning Street keeps traces of abandoned trade behind charred shutters. A distant landmark frames each road.
+
+Keep detail at three scales: a distinct skyline, legible architecture and terrain, then close surface wear. Soot, mortar and ash deposits break up repeated scans; sparse brass, linen and fire provide contrast. Architecture stays outside collision corridors; trim and paving must agree with the playable surface. Reduce distant geometry and shadows on phone tier without removing the destination silhouette.
+
+The finale uses stillness and a two-person view for Mira’s name, followed by the contraction of the burning frame and sunrise. The epilogue changes the ordinary regions to dawn while preserving movement, shops, checkpoints and replay access.

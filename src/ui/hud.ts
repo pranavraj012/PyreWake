@@ -88,7 +88,7 @@ export class Hud {
   spells(a: Spell, b: Spell) { spellButtons(a, b); this.costs = [a.cost, b.cost]; LINES[5][1] = a.name; LINES[6][1] = b.name; [a, b].forEach((s, i) => { this.q(`.sk[data-a="skill${i + 1}"] svg`).innerHTML = s.icon; (this.root.querySelectorAll('.fire s')[i] as HTMLElement).style.left = `${s.cost / D.fireMax * 100}%`; }); }
   private costs = [40, 50];
   update(dt: number, f: Fight, p: Prompts) {
-    const hp = f.hp / D.hp, fire = f.fire / D.fireMax, boss = Math.min(f.bar, this.fill), L = this.last;
+    const hp = f.hp / f.playerMaxHp, fire = f.fire / D.fireMax, boss = Math.min(f.bar, this.fill), L = this.last;
     this.fill = Math.min(1, this.fill + dt / 1.3); if (hp < L.hp) this.lagWait = 0.6; if (boss < L.boss) this.bossWait = 0.7; L.hp = hp; L.boss = boss;
     this.lagWait -= dt; this.bossWait -= dt; if (this.lagWait < 0) this.hpLag += (hp - this.hpLag) * Math.min(1, dt * 5); if (this.bossWait < 0) this.bossLag += (boss - this.bossLag) * Math.min(1, dt * 5); this.hpLag = Math.max(hp, this.hpLag); this.bossLag = Math.max(boss, this.bossLag);
     const w = (s: string, k: number) => { this.q(s).style.transform = `scaleX(${k.toFixed(4)})`; };

@@ -1,7 +1,7 @@
 // Module B: persistence of progress. One localStorage key holds the whole save file: three slots, the one
 // in play, and a version number. Migrations run in order when an older file is read. A file that cannot be
 // read is copied aside under a corrupt key, the player starts fresh, and the player is told (never throws).
-import { type Progress, fresh, progress, replaceProgress, WEAPON_KINDS, type WeaponKind } from './progress';
+import { type Progress, fresh, flaskCapacity, progress, replaceProgress, RULES, WEAPON_KINDS, type WeaponKind } from './progress';
 
 export const SAVE_KEY = 'pyrewake.save.v1';
 export const SLOT_COUNT = 3;
@@ -62,7 +62,10 @@ export function checkProgress(raw: unknown): Progress | null {
 
   const f = r.flasks;
   if (!isObj(f) || !isNat(f.count) || !isNat(f.strength)) return null;
-  out.flasks = { count: f.count, strength: f.strength };
+  const { count, strength, capacity } = f;
+  if (capacity !== undefined && (!isNat(capacity) || capacity < Math.max(RULES.startFlasks, count))) return null;
+  out.flasks = { count, strength, capacity };
+  out.flasks.capacity = flaskCapacity(out);
 
   if (!isStrs(r.spells) || !isStrs(r.charms) || !isStrs(r.worn) || !isStrs(r.shrines) || !isStrs(r.burned)) return null;
   out.spells = r.spells; out.charms = r.charms; out.worn = r.worn; out.shrines = r.shrines; out.burned = r.burned;

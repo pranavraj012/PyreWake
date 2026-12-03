@@ -12,6 +12,7 @@
     "test": "vitest run",
     "verify": "node tools/verify.mjs",
     "build": "tsc --noEmit && vite build",
+    "campaign:check": "node tools/campaignCheck.mjs",
     "preview": "vite preview",
     "shots": "node tools/shots.mjs",
     "perf": "node tools/perf.mjs",

@@ -2,7 +2,6 @@
 import type { Spell } from '../combat/spells.ts';
 import type { Action } from '../input/input.ts';
 import type { Fight } from '../combat/fight.ts';
-import { D } from '../combat/difficulty.ts';
 
 export interface Prompt { id: string; action: Action | 'move'; text: string; tone?: 'white' | 'red' | 'ground' }
 const P: Record<string, Prompt> = {
@@ -63,7 +62,7 @@ export class Prompts {
     if (m.dead || f.phase === 'scene' || f.phase === 'won') { this.current = null; return; }
     if (f.time > 0.5) this.show('move');
     if (m.targetDist < 4.2 && f.hits === 0) this.show('attack');
-    if (f.hp < D.hp * 0.4 && f.heals > 0) this.show('heal');
+    if (f.hp < f.playerMaxHp * 0.4 && f.heals > 0) this.show('heal');
     if (m.reckoning > 0 && m.targetDist < 5) this.show('reckon'); if (m.can.execute) this.show('execute'); if (f.boss.hanging && f.boss.ht > 1.2) this.show('hang'); if (m.can.ultimate) this.show('wake'); if (m.can.skill2 && this.done.has('skill') && (m.spells[1] === 'sunder' || m.spells[1] === 'ashfall' ? m.targetDist > 5 : m.targetDist < 6)) this.show('sunder');
     if (m.can.skill1 && m.targetDist < (m.spells[0] === 'ashfall' || m.spells[0] === 'sunder' ? 30 : 9)) this.show('skill');
     if (f.hits > 5 && this.cueT <= 0 && m.targetDist < 6) this.show('jump');

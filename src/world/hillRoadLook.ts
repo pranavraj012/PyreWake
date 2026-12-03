@@ -8,29 +8,30 @@ import { Water } from '../render/water.ts';
 import { groundAt } from './ground.ts';
 import type { Reach } from './reach.ts';
 import type { ReachView } from './reachView.ts';
+import { weatheredSurface } from './weatheredSurface.ts';
 import { rng } from './regions/build.ts';
 import { SICK_BEDS, SICK_COT_HEIGHT } from './regions/hillRoad.ts';
 
 /** Red sandstone from the ferry landing to the Waiting House. */
 export function dressHillRoad(view: ReachView, tex: TexSet, tier: Tier, pieces: Map<string, THREE.BufferGeometry>, reach: Reach) {
   const shore = reach.id === 'shore-steps', random = rng(shore ? 4086 : 7167);
-  const stone = surface(tex, tier, { world: true, ash: 0.12, wet: shore ? 0.16 : 0.04 });
+  const stone = weatheredSurface(tex, tier, { world: true, ash: 0.12, wet: shore ? 0.16 : 0.04 });
   const linen = surface(tex, tier, { world: true, ash: 0.16, side: THREE.DoubleSide });
   const owned: THREE.BufferGeometry[] = [];
   const geo = (model: THREE.BufferGeometry, id: number) => { owned.push(model); return tagMat(model, id, 220); };
-  const red = geo(new THREE.BoxGeometry(), 36);
+  const red = geo(new THREE.BoxGeometry(), 67);
   const ash = geo(new THREE.BoxGeometry(), 16);
   const timber = geo(new THREE.BoxGeometry(), 41);
   const cloth = geo(new THREE.PlaneGeometry(), 52);
   const shroud = geo(new THREE.SphereGeometry(1, 10, 6), 39);
   const ink = geo(new THREE.BoxGeometry(), 40);
   const brass = geo(new THREE.BoxGeometry(), 37);
-  const rock = geo(new THREE.DodecahedronGeometry(1), 36);
+
   const bowl = geo(new THREE.CylinderGeometry(0.5, 0.24, 1, 12), 38);
   const arch = geo(new THREE.TorusGeometry(1, 0.135, 7, 24, Math.PI), 36);
   const dial = geo(new THREE.TorusGeometry(1, 0.04, 6, 32), 38);
   const warp = new THREE.Object3D(), batches = new Map<THREE.BufferGeometry, THREE.Matrix4[]>();
-  const backdrops = new Set<THREE.BufferGeometry>([rock]);
+  const backdrops = new Set<THREE.BufferGeometry>();
   function place(model: THREE.BufferGeometry, x: number, y: number, z: number, width: number, height = width, depth = width, yaw = 0, roll = 0) {
     warp.position.set(x, y, z); warp.scale.set(width, height, depth); warp.rotation.set(0, yaw, roll, 'YXZ'); warp.updateMatrix();
     const list = batches.get(model) ?? [];
@@ -45,7 +46,7 @@ export function dressHillRoad(view: ReachView, tex: TexSet, tier: Tier, pieces: 
       const depth = Math.min(1.5, z1 - z);
       for (let x = x0; x < x1 - 0.001;) {
         const width = Math.min(1.22 + random() * 1.76, x1 - x);
-        place(random() < 0.26 ? ash : red, x + width / 2, top - 0.058, z + depth / 2,
+        place(random() < 0.56 ? ash : red, x + width / 2, top - 0.058, z + depth / 2,
           Math.max(0.01, width - 0.024), 0.116, Math.max(0.01, depth - 0.026));
         x += width;
       }
@@ -101,14 +102,10 @@ export function dressHillRoad(view: ReachView, tex: TexSet, tier: Tier, pieces: 
   }
   const trees = pieces.get('ashTree0Far') ?? pieces.get('ashTree0.lo');
   if (trees) backdrops.add(trees);
-  for (const side of [-1, 1]) {
-    for (let row = 0; row < 9; row++) {
-      const z = (shore ? 7 : 4) - row * 7 + random() * 2;
-      const x = side * (shore ? 14.7 : 16.5);
-      const height = (shore ? 1.5 : 3.4) + row * 1.03 + random() * 1.4;
-      place(rock, x, height * 0.1 - 0.4, z, 5 + random() * 2.4, height, 5.6, random() * Math.PI, side * 0.1);
-      place(rock, x + side * 6.5, height * 0.25, z - 2, 6.8, height + 2.1, 7.8, random() * Math.PI, -side * 0.15);
-      if (trees && row % 2 === 0) place(trees, x + side * 3.8, height * 0.91, z + 2, 0.7 + random() * 0.8);
+  // Trees rise from the high strata beyond the hospice walls.
+  if (trees) for (const side of [-1, 1]) {
+    for (let i = 0; i < (tier.name === 'phone' ? 3 : 5); i++) {
+      place(trees, side * (30.2 + random() * 1.7), 4.1, -3.5 - i * 12, 0.83 + random() * 0.49);
     }
   }
 
@@ -261,5 +258,6 @@ export function dressHillRoad(view: ReachView, tex: TexSet, tier: Tier, pieces: 
     }
     stone.dispose();
     linen.dispose();
+    warm.dispose();
   };
 }

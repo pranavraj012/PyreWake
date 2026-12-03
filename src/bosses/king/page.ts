@@ -275,7 +275,7 @@ function wireKing(k: WireKit<KingParts>): Wired {
     play: () => story.start(),
     sceneBusy: () => story.active,
     noPrompts,
-    spells: (): [SpellId, SpellId] => (lessons.active ? DEFAULT_SPELLS : settings.spells),
+    spells: (): [SpellId, SpellId] | undefined => lessons.active ? DEFAULT_SPELLS : undefined,
     train,
     hudOverride() {
       hud.next = 'On to the river';

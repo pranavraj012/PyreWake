@@ -46,7 +46,7 @@ export class Lessons {
   private after(s: number): Wait { const t = this.now + s; return () => this.now >= t; }
   /** Until it happens, or it clearly won't. */
   private within(s: number, p: Wait): Wait { const t = this.now + s; return () => p() || this.now >= t; }
-  private *done(title = '') { if (this.card) { this.card.ok = true; if (title) this.card.title = title; } sound.play('flare', { gain: 0.9 }); sound.play('ready', { gain: 0.7 }); this.f.hp = D.hp; yield this.after(1.15); }
+  private *done(title = '') { if (this.card) { this.card.ok = true; if (title) this.card.title = title; } sound.play('flare', { gain: 0.9 }); sound.play('ready', { gain: 0.7 }); this.f.hp = this.f.playerMaxHp; yield this.after(1.15); }
   private freeze(a: Action, text?: string): Wait { if (this.card) { if (text) this.card.text = text; this.card.action = a; this.card.held = true; this.card.ok = false; } this.frozen = a; sound.duck(0.35, 0.6); return () => this.frozen === null; }
   /** The King walks up, squares off, and starts `mode`. */
   private *attack(mode: KingMode, gap = 3.0) {
@@ -104,7 +104,7 @@ export class Lessons {
     for (; ;) { this.say('sunder', 'Sunder Arc', 'A cut that flies. It breaks whatever the King is doing.', 'skill2'); yield this.after(1.4); yield* this.attack('slam', 4.4); yield () => k.mode !== 'slam' || k.mt > 0.3; f.fire = Math.max(f.fire, D.sunder.cost); m.can.skill2 = true; yield this.freeze('skill2'); yield () => this.has('break') || this.has('hurt') || !isAttack(k.mode); if (this.has('break')) break; }
     yield* this.done(); this.mark = this.now; yield this.settle();
 
-    f.hp = 42; this.say('heal', 'Heal', 'Four of these a round.', 'heal'); this.clear(); yield () => this.has('heal'); f.heals = D.heals; yield* this.done();
+    f.hp = 42; this.say('heal', 'Heal', 'Drink to recover health.', 'heal'); this.clear(); yield () => this.has('heal'); f.heals = f.maxHeals; yield* this.done();
 
     f.wake = 100; this.say('rites', 'Last Rites', 'Hurting it wakes this. When it burns, there is nothing else like it.', 'ultimate'); this.clear(); yield () => m.targetDist < 14; m.can.ultimate = true; yield this.freeze('ultimate'); yield () => this.has('rites'); yield () => m.clip?.name !== 'rites' || m.t > 4.5; yield* this.done(); yield this.after(0.6);
   }

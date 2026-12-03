@@ -16,7 +16,11 @@ export interface Hazard { id: number; shape: Zone['shape']; x: number; z: number
 export interface Shot { id: number; x: number; z: number; dx: number; dz: number; t: number; life: number; speed: number; r: number; dmg: number; power: number; big: boolean; hit: boolean }
 export type Phase = 'r1' | 'scene' | 'r2' | 'finish' | 'won';
 
+/** Per-attempt campaign resources. Practice and replays retain the ordinary arena defaults. */
+export interface FightVitals { maxHp: number; heals: number; heal: number; rekindle: number }
+
 export class Fight {
+  readonly playerMaxHp: number; readonly maxHeals: number; readonly healAmount: number; readonly rekindleHp: number;
   m: Motor; boss: Boss; brain: BossBrain; phase: Phase = 'r1'; round: 1 | 2 = 1;
   hp = D.hp; fire = 0; wake = 0; heals = D.heals; bossHp: number; hits = 0; time = 0; ev: FightEvent[] = []; taken = 0; deaths = 0;
   /** Hits landed since you were last struck, and the aura it has earned (0-4). */ streak = 0; aura = 0; best = 0;
@@ -30,7 +34,12 @@ export class Fight {
   spawn = { x: 0, z: 5.2, yaw: Math.PI }; private aim = { x: 0, z: 0, r: 0.75 };
   /** Wake as round 2 began: a death in round 2 returns to it. */ private wakeAt2 = 0;
   /** Runs at the end of every reset, so a page clears what the fight does not own (moments, offers, prompts, music). Set by the page once. */ onReset: ((all: boolean) => void) | null = null;
-  constructor(m: Motor, boss: Boss, brain: BossBrain) { this.m = m; this.boss = boss; this.brain = brain; this.bossHp = boss.hp[0]; m.target = this.aim; this.sync(); }
+  constructor(m: Motor, boss: Boss, brain: BossBrain, vitals: FightVitals = { maxHp: D.hp, heals: D.heals, heal: D.heal, rekindle: D.flame }) {
+    this.playerMaxHp = this.hp = vitals.maxHp;
+    this.maxHeals = this.heals = vitals.heals;
+    this.healAmount = vitals.heal; this.rekindleHp = vitals.rekindle;
+    this.m = m; this.boss = boss; this.brain = brain; this.bossHp = boss.hp[0]; m.target = this.aim; this.sync();
+  }
   get maxHp() { return this.boss.hp[this.round - 1]; }
   /** Only what stands in front of you: what comes after has health of its own. */
   get bar() { return this.bossHp / this.maxHp; }
@@ -83,7 +92,7 @@ export class Fight {
     if (this.slowT > 0) { this.slowT -= dt; dt *= this.slowK; }
     this.time += dt; this.invuln = Math.max(0, this.invuln - dt); this.reelCd -= dt; this.sync();
     const live = this.phase === 'r1' || this.phase === 'r2';
-    const c1 = SPELLS[m.spells[0]].cost, c2 = SPELLS[m.spells[1]].cost; m.can.skill1 = live && this.fire >= c1; m.can.skill2 = live && this.fire >= c2; m.can.ultimate = live && this.wake >= 100; m.can.heal = live && this.heals > 0 && this.hp < D.hp;
+    const c1 = SPELLS[m.spells[0]].cost, c2 = SPELLS[m.spells[1]].cost; m.can.skill1 = live && this.fire >= c1; m.can.skill2 = live && this.fire >= c2; m.can.ultimate = live && this.wake >= 100; m.can.heal = live && this.heals > 0 && this.hp < this.playerMaxHp;
     m.can.finale = this.phase === 'finish'; m.can.execute = (this.phase === 'finish' || (k.helpless && !k.reeling && k.mt > 0.3 && k.mt < 2.2 && !this.hero)) && m.targetDist < 3.4;
     const q = this.queue; this.queue = []; m.step(dt, mx, mz, q);
     for (const e of m.events) {
@@ -96,7 +105,7 @@ export class Fight {
       if (e === 'fx:throw') this.shoot(D.flare.dmg, 1.3, false); if (e === 'fx:sunder') this.shoot(D.sunder.dmg, 3, true);
       if (e === 'fx:wave') this.wave();
       if (e === 'fx:rites') { const hit = m.targetDist < 15 && live; this.ev.push({ k: 'rites', hit }); if (hit) { this.damage(D.rites.dmg, 3.4, true, 0.2, 'fire', 'rites'); this.hazards.length = 0; } }
-      if (e === 'fx:heal' && this.heals > 0) { this.heals--; this.hp = Math.min(D.hp, this.hp + D.heal); this.ev.push({ k: 'heal' }); }
+      if (e === 'fx:heal' && this.heals > 0) { this.heals--; this.hp = Math.min(this.playerMaxHp, this.hp + this.healAmount); this.ev.push({ k: 'heal' }); }
       if (e.startsWith('deny:')) this.ev.push({ k: 'deny', a: e.slice(5) });
     }
     if (!k.helpless) this.hero = false;
@@ -195,7 +204,7 @@ export class Fight {
     const m = this.m, dmg = dmg0 * (this.brain.seen.has(mode) ? 1 : D.teach.dmg);
     this.hp = Math.max(0, this.hp - dmg); this.taken++; this.invuln = D.hurtSafe + (down ? 0.9 : 0); this.stop = down ? 0.12 : 0.085; this.brain.hurt(this.time);
     if (this.streak) { this.streak = 0; this.setAura(); }
-    if (this.hp <= 0 && this.flame) { this.flame = false; this.hp = D.flame; this.invuln = 2.6; m.begin('rekindle'); m.yaw = from; this.slow(0.3, 1.0); this.hazards.length = 0; this.ev.push({ k: 'hurt', dmg, down: true }, { k: 'flame' }); if (!this.boss.hanging && this.boss.y === 0) this.boss.set(this.boss.reelMode); return; }
+    if (this.hp <= 0 && this.flame) { this.flame = false; this.hp = this.rekindleHp; this.invuln = 2.6; m.begin('rekindle'); m.yaw = from; this.slow(0.3, 1.0); this.hazards.length = 0; this.ev.push({ k: 'hurt', dmg, down: true }, { k: 'flame' }); if (!this.boss.hanging && this.boss.y === 0) this.boss.set(this.boss.reelMode); return; }
     if (this.hp <= 0) { m.yaw = from; m.die(); this.deaths++; this.deadT = 0; this.hazards.length = 0; this.slow(0.4, 0.8); this.ev.push({ k: 'hurt', dmg, down: true }, { k: 'dead' }); }
     else { m.hurt(from, down); this.ev.push({ k: 'hurt', dmg, down }); }
   }
@@ -278,14 +287,14 @@ export class Fight {
   get trail() { return this.boomAt; }
   /** The scene is over: round 2 begins whole, and is a checkpoint. */
   beginRound2() {
-    const m = this.m, k = this.boss; this.round = 2; this.phase = 'r2'; this.fire = 50; this.hp = D.hp; this.heals = D.heals; this.flame = true; this.bossHp = k.hp[1]; this.hazards.length = 0; this.shots.length = 0; this.invuln = 1.2; this.slowT = this.stop = 0; this.reelCd = 2; this.sceneMove = { x: 0, z: 0 };
+    const m = this.m, k = this.boss; this.round = 2; this.phase = 'r2'; this.fire = 50; this.hp = this.playerMaxHp; this.heals = this.maxHeals; this.flame = true; this.bossHp = k.hp[1]; this.hazards.length = 0; this.shots.length = 0; this.invuln = 1.2; this.slowT = this.stop = 0; this.reelCd = 2; this.sceneMove = { x: 0, z: 0 };
     k.form = 2; k.armed = false; k.crawling = false; if (k.mode !== 'rise2' && k.mode !== 'riseW') k.set('idle'); k.reset?.(); this.brain.reset(2); if (m.clip?.name !== 'flick') m.revive(m.x, m.z, Math.atan2(k.x - m.x, k.z - m.z)); this.raise({ k: 'round2' }); this.wakeAt2 = this.wake;
   }
   reset(all = false) {
     const m = this.m, k = this.boss; if (all) { this.round = 1; this.wake = 0; this.deaths = this.taken = this.best = 0; this.time = 0; this.granted = this.gifted = false; } else if (this.round === 2) this.wake = this.wakeAt2; else { this.wake = 0; this.granted = this.gifted = false; }
     // the court keeps what was broken through a death in the same fight (tests/fight.test.ts); a new fight makes it whole
     if (all && this.props.length) { for (const p of this.props) { p.broken = false; p.hp = p.max; } this.block(); this.raise({ k: 'restore' }); } this.blasts.length = 0; this.falling.length = 0;
-    this.phase = this.round === 2 ? 'r2' : 'r1'; this.hp = D.hp; this.fire = this.round === 2 ? 50 : 0; this.heals = D.heals; this.flame = true; this.bossHp = this.maxHp; this.deadT = -1; this.invuln = 1; this.boom = -1; this.slowT = this.stop = 0; this.spent.clear(); this.queue = []; this.hazards.length = 0; this.shots.length = 0; this.streak = 0; this.setAura(); if (this.round === 1) this.hits = 0; this.slowK = 1; this.reelCd = 0; this.wasReady = { skill1: false, skill2: false, ultimate: false }; this.chipped = ''; this.hero = false; this.momentKey = null; this.sceneMove = { x: 0, z: 0 };
+    this.phase = this.round === 2 ? 'r2' : 'r1'; this.hp = this.playerMaxHp; this.fire = this.round === 2 ? 50 : 0; this.heals = this.maxHeals; this.flame = true; this.bossHp = this.maxHp; this.deadT = -1; this.invuln = 1; this.boom = -1; this.slowT = this.stop = 0; this.spent.clear(); this.queue = []; this.hazards.length = 0; this.shots.length = 0; this.streak = 0; this.setAura(); if (this.round === 1) this.hits = 0; this.slowK = 1; this.reelCd = 0; this.wasReady = { skill1: false, skill2: false, ultimate: false }; this.chipped = ''; this.hero = false; this.momentKey = null; this.sceneMove = { x: 0, z: 0 };
     m.revive(this.spawn.x, this.spawn.z, this.spawn.yaw); k.form = this.round; k.armed = this.round === 1; k.crawling = false; k.x = 0; k.z = -4; k.yaw = 0; k.set('idle'); k.reset?.(); this.brain.reset(this.round); this.sync(); this.raise({ k: 'reset' }); this.onReset?.(all);
   }
 }

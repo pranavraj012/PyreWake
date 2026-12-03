@@ -1,8 +1,8 @@
-// Module I: the meta screens' rules (buying, equipping, wearing, travelling). No DOM: the screens only draw these verdicts.
-// Prices are module B's (priceOf), so these numbers follow B's RULES: weapon level 1 costs 20 kauri, the spear 150 kauri and 2 iron.
+// Module I: the meta screens' rules for buying, equipment and travel. No DOM: the screens draw these verdicts.
 import { describe, expect, it } from 'vitest';
-import { fresh, priceOf, RULES, type Progress } from '../src/game/progress.ts';
-import { applyBuy, checkBuy, checkTravel, checkWear, equipSpell, giveBeads, takeOff, travel, wear } from '../src/ui/meta/rules.ts';
+import { fresh, RULES, type Progress } from '../src/game/progress.ts';
+import { applyBuy, checkBuy, checkTravel, checkWear, equipSpell, giveBeads, travel, wear } from '../src/ui/meta/rules.ts';
+import { VENDORS } from '../src/ui/meta/metaScript.ts';
 
 const rich = (over: Partial<Progress> = {}): Progress => ({ ...fresh(), kauri: 1000, iron: 5, ...over });
 
@@ -22,17 +22,16 @@ describe('buying (prices and effects from module B)', () => {
   });
 
   it('refuses when short of pyre-iron, even with kauri to spare', () => {
-    const p = rich({ iron: 1 });
-    expect(applyBuy(p, 'weapon:spear')).toEqual({ ok: false, why: 'iron' });
-    expect(p.weapons).toEqual(['khanda']); expect(p.kauri).toBe(1000);
+    const p = rich({ iron: 0, weapon: { kind: 'khanda', level: 3 } });
+    expect(applyBuy(p, 'weapon-level')).toEqual({ ok: false, why: 'iron' });
+    expect(p.weapon.level).toBe(3); expect(p.kauri).toBe(1000);
   });
 
   it('a price of exactly what you carry is enough', () => {
-    const { kauri: spearK, iron: spearI } = priceOf('weapon:spear', fresh())!;
-    const p = rich({ kauri: spearK, iron: spearI });
-    expect(applyBuy(p, 'weapon:spear')).toEqual({ ok: true });
+    const p = rich({ kauri: 80, iron: 1, weapon: { kind: 'khanda', level: 3 } });
+    expect(applyBuy(p, 'weapon-level')).toEqual({ ok: true });
     expect(p.kauri).toBe(0); expect(p.iron).toBe(0);
-    expect(p.weapons).toEqual(['khanda', 'spear']); expect(p.weapon).toEqual({ kind: 'spear', level: 0 });
+    expect(p.weapon).toEqual({ kind: 'khanda', level: 4 });
   });
 
   it('refuses what is not sold now: a weapon level at the cap, an unknown spell', () => {
@@ -42,12 +41,9 @@ describe('buying (prices and effects from module B)', () => {
     expect(checkBuy(rich(), 'charm:nope')).toEqual({ ok: false, why: 'unknown' });
   });
 
-  it('will not sell a weapon, spell, charm or third cord twice', () => {
-    const p = rich({ weapons: ['khanda', 'spear'], spells: ['rush', 'sunder', 'brand', 'ashstep'], charms: ['ember'], flags: { charmSlots: 3 } });
-    expect(checkBuy(p, 'weapon:spear')).toEqual({ ok: false, why: 'owned' });
+  it('will not sell an already owned spell', () => {
+    const p = rich({ spells: ['rush', 'sunder', 'brand', 'ashstep'] });
     expect(checkBuy(p, 'spell:ashstep')).toEqual({ ok: false, why: 'owned' });
-    expect(checkBuy(p, 'charm:ember')).toEqual({ ok: false, why: 'owned' });
-    expect(checkBuy(p, 'charm-slot')).toEqual({ ok: false, why: 'owned' });
   });
 
   it('flasks stack: a second flask is for sale', () => {
@@ -56,19 +52,15 @@ describe('buying (prices and effects from module B)', () => {
     expect(p.flasks.count).toBe(5);
   });
 
-  it('buying the third cord gives a third charm slot', () => {
-    const p = rich();
-    expect(checkBuy(p, 'charm-slot')).toEqual({ ok: true });
-    applyBuy(p, 'charm-slot');
-    expect(checkBuy(p, 'charm-slot')).toEqual({ ok: false, why: 'owned' });
-    expect(p.flags.charmSlots).toBe(3);
-  });
-
-  it('buys a named charm, which then can be worn', () => {
-    const p = rich();
-    expect(applyBuy(p, 'charm:quick')).toEqual({ ok: true });
-    expect(p.charms).toEqual(['quick']);
-    expect(wear(p, 'quick')).toEqual({ ok: true });
+  it('vendors omit unavailable equipment and still sell functional upgrades', () => {
+    const p = rich({ weapons: ['khanda', 'spear'], charms: ['ember'], flags: { charmSlots: 3 } });
+    const offers = [...VENDORS.smith.items, ...VENDORS.ash.items];
+    expect(offers).toEqual(['weapon-level', 'flask', 'flask-strength', 'spell:ashstep', 'spell:wheel', 'spell:ashfall']);
+    for (const id of ['weapon:spear', 'weapon:chakram', 'weapon:whip', 'charm:ember', 'charm:quick', 'charm:perfect', 'charm-slot']) {
+      expect(applyBuy(p, id)).toEqual({ ok: false, why: 'unknown' });
+    }
+    expect(applyBuy(p, 'flask-strength')).toEqual({ ok: true });
+    expect(p.flasks.strength).toBe(1);
   });
 
   it('three Name-beads give one life gift (module B turnInBeads); fewer are refused', () => {
@@ -113,33 +105,20 @@ describe('spells in the two slots', () => {
   });
 });
 
-describe('charms on the cords', () => {
-  it('two cords at first: a third charm is refused until one is taken off', () => {
+describe('legacy charms', () => {
+  it('keeps owned and previously worn charms but refuses to equip them', () => {
     const p = rich({ charms: ['ember', 'quick', 'perfect'], worn: ['ember', 'quick'] });
-    expect(checkWear(p, 'perfect')).toEqual({ ok: false, why: 'slots' });
-    expect(wear(p, 'perfect')).toEqual({ ok: false, why: 'slots' });
-    expect(p.worn).toEqual(['ember', 'quick']);
-    takeOff(p, 'quick');
-    expect(wear(p, 'perfect')).toEqual({ ok: true });
-    expect(p.worn).toEqual(['ember', 'perfect']);
-  });
-
-  it('the third cord gives a third charm', () => {
-    const p = rich({ charms: ['ember', 'quick', 'perfect'], worn: ['ember', 'quick'], flags: { charmSlots: 3 } });
-    expect(wear(p, 'perfect')).toEqual({ ok: true });
-    expect(p.worn).toHaveLength(3);
+    const before = structuredClone(p);
+    expect(checkWear(p, 'perfect')).toEqual({ ok: false, why: 'unavailable' });
+    expect(wear(p, 'perfect')).toEqual({ ok: false, why: 'unavailable' });
+    expect(wear(p, 'ember')).toEqual({ ok: false, why: 'unavailable' });
+    expect(p).toEqual(before);
   });
 
   it('only owned charms can be worn', () => {
     const p = rich({ charms: ['ember'] });
     expect(wear(p, 'quick')).toEqual({ ok: false, why: 'notowned' });
     expect(p.worn).toEqual([]);
-  });
-
-  it('wearing a charm already worn is not a second cord', () => {
-    const p = rich({ charms: ['ember', 'quick'], worn: ['ember'] });
-    expect(wear(p, 'ember')).toEqual({ ok: true });
-    expect(p.worn).toEqual(['ember']);
   });
 
   it('the check itself does not change anything', () => {
@@ -172,7 +151,7 @@ describe('travel between lit shrines', () => {
 describe('refusal reasons have words for the player', () => {
   it('every reason the rules give is in the text file', async () => {
     const { UI } = await import('../src/ui/meta/metaScript.ts');
-    for (const why of ['unknown', 'kauri', 'iron', 'owned', 'notowned', 'slots', 'nowhere', 'same', 'beads'])
+    for (const why of ['unknown', 'kauri', 'iron', 'owned', 'notowned', 'unavailable', 'nowhere', 'same', 'beads'])
       expect(UI.refusal[why]).toBeTruthy();
   });
 });

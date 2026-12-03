@@ -1,6 +1,6 @@
 // Shrines: rest (heal, refill the flasks, save), the respawn point, the flask, and the fall. Progress (src/game/progress.ts) holds
 // what persists; the hero's health in the world is `Vitals` (not saved: a fight keeps its own).
-import { progress, rest, die, stats, RULES, type Progress } from '../game/progress.ts';
+import { progress, rest, die, stats, flaskCapacity, type Progress } from '../game/progress.ts';
 import { findShrine, type Region } from './reach.ts';
 
 /** The world's life at the base stats (the progress life multiplier scales it). */
@@ -25,7 +25,8 @@ export function freshVitals(p: Readonly<Progress>): Vitals {
 export function restAt(region: Region, shrine: string, v: Vitals, save?: () => unknown): void {
   progress.change(p => {
     rest(p, region.id, shrine);
-    p.flasks.count = RULES.maxFlasks;
+    p.flasks.capacity = flaskCapacity(p);
+    p.flasks.count = p.flasks.capacity;
   });
   v.max = maxLife(progress.get());
   v.hp = v.max;

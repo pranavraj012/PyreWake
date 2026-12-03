@@ -79,4 +79,12 @@ export const MATS: MatDef[] = [
   // --- the people of the Ashfields
   m(63, 4, 2.6, [0.16, 0.085, 0.052], { keep: 0.1, rough: 0.5, roughTex: 0.5, bump: 0.5, edge: 0.35, grime: 1.0 }),           // weathered brown skin
   m(64, 4, 1.5, [0.2, 0.17, 0.13], { keep: 0, rough: 0.22, roughTex: 0.2, bump: 0.1, edge: 0.1, grime: 1.2 }),               // the whites of old eyes, yellowed and in shadow
+  // River-city masonry uses the scanned rock, ash and char layers shared with the arenas.
+  m(65, 7, 0.61, [0.090, 0.096, 0.102], { keep: 0.12, rough: 0.83, bump: 0.88, edge: 0.56 }), // split basalt
+  m(66, 0, 0.70, [0.235, 0.220, 0.186], { keep: 0.17, rough: 0.88, bump: 0.75, edge: 0.62 }), // worn lime plaster
+  m(67, 0, 0.67, [0.165, 0.123, 0.092], { keep: 0.15, rough: 0.9, bump: 1.08, edge: 0.63 }), // smoke-stained sandstone
+  m(68, 3, 1.1, [0.041, 0.037, 0.034], { keep: 0.12, rough: 0.85, bump: 1.05, edge: 0.42 }), // extinct charcoal
+  m(69, 0, 0.78, [0.115, 0.131, 0.123], { keep: 0.13, rough: 0.73, bump: 0.94, edge: 0.45 }), // river slate
+  m(70, 1, 0.58, [0.087, 0.078, 0.069], { keep: 0.22, rough: 0.96, bump: 1.18, edge: 0.08 }), // packed cinders
+  m(71, 7, 0.55, [0.19, 0.175, 0.149], { keep: 0.15, rough: 0.81, bump: 0.87, edge: 0.55 }), // warm split paving
 ];

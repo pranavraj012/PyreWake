@@ -8,7 +8,7 @@ export type WeaponKind = 'khanda' | 'spear' | 'chakram' | 'whip';
 export interface Progress {
   kauri: number; iron: number; beads: number;
   weapon: { kind: WeaponKind; level: number }; weapons: string[];
-  flasks: { count: number; strength: number }; spells: string[]; equipped: [string, string]; charms: string[]; worn: string[];
+  flasks: { count: number; strength: number; capacity?: number }; spells: string[]; equipped: [string, string]; charms: string[]; worn: string[];
   shrines: string[]; at: { region: string; shrine: string }; burned: string[];   // boss ids
   flags: Record<string, number | boolean | string>;                              // quests, people, doors, secrets taken
   dropped: { region: string; x: number; z: number; kauri: number } | null;       // kauri left where you fell
@@ -17,7 +17,7 @@ export interface Progress {
 export const WEAPON_KINDS: readonly WeaponKind[] = ['khanda', 'spear', 'chakram', 'whip'];
 
 /** Boss ids, as the codebase names them (the folders under src/bosses/ and the fight modules). `burned` holds these. */
-export const BOSS = { king: 'king', ferryman: 'river', sister: 'hours', unburned: 'unburned' } as const satisfies Record<string, BossId>;
+export const BOSS = { king: 'king', ferryman: 'river', sister: 'hours', unburned: 'unburned', ember: 'ember' } as const satisfies Record<string, BossId>;
 
 /** Tunable numbers, kept in one place for module M (balance). */
 export const RULES = {
@@ -27,6 +27,7 @@ export const RULES = {
   /** Kauri to reach weapon level L is feesPerLevel * L. */
   feesPerLevel: 20,
   damagePerLevel: 0.06,
+  startFlasks: 3,
   maxFlasks: 5,
   flaskPrice: 60,
   maxFlaskStrength: 3,
@@ -60,7 +61,7 @@ export function fresh(): Progress {
   return {
     kauri: 0, iron: 0, beads: 0,
     weapon: { kind: 'khanda', level: 0 }, weapons: ['khanda'],
-    flasks: { count: 3, strength: 0 }, spells: [...STARTING_SPELLS], equipped: [STARTING_SPELLS[0], STARTING_SPELLS[1]], charms: [], worn: [],
+    flasks: { count: RULES.startFlasks, strength: 0, capacity: RULES.startFlasks }, spells: [...STARTING_SPELLS], equipped: [STARTING_SPELLS[0], STARTING_SPELLS[1]], charms: [], worn: [],
     shrines: [], at: { region: 'ashfields', shrine: '' }, burned: [],
     flags: {}, dropped: null,
   };
@@ -96,23 +97,27 @@ export function lifeTenths(p: Progress): number {
   return num(p, 'lifeTenths');
 }
 
+/** Older saves held only the remaining charges. Keep up to the capacity they had on hand. */
+export function flaskCapacity(p: Pick<Progress, 'flasks'>): number {
+  return p.flasks.capacity ?? Math.max(RULES.startFlasks, p.flasks.count);
+}
+
+/** The Khanda is the playable blade. A legacy selection keeps its own saved level. */
+export function khandaLevel(p: Pick<Progress, 'weapon' | 'flags'>): number {
+  const level = p.weapon.kind === 'khanda' ? p.weapon.level : p.flags['weaponLevel.khanda'];
+  return typeof level === 'number' && Number.isInteger(level) && level >= 0 && level <= RULES.maxWeaponLevel ? level : 0;
+}
+
 /** Cost of an upgrade, or null when it cannot be bought (unknown, owned, or at its cap).
- *  Upgrade ids: 'weapon-level' (the current weapon, one level up), 'weapon:<kind>' (a new weapon),
- *  'flask' (one more flask), 'flask-strength', 'spell:<name>', 'charm-slot'. */
+ *  Upgrade ids: 'weapon-level' (one Khanda level), 'flask' (one more slot and charge), 'flask-strength', 'spell:<name>'. */
 export function priceOf(upgrade: string, p: Progress): { kauri: number; iron: number } | null {
   if (upgrade === 'weapon-level') {
-    const next = p.weapon.level + 1;
+    const next = khandaLevel(p) + 1;
     if (next > RULES.maxWeaponLevel) return null;
     return { kauri: RULES.feesPerLevel * next, iron: RULES.ironAtLevel[next] ?? 0 };
   }
-  if (upgrade.startsWith('weapon:')) {
-    const kind = upgrade.slice('weapon:'.length) as WeaponKind;
-    if (kind === 'khanda' || !WEAPON_KINDS.includes(kind)) return null;
-    if (p.weapons.includes(kind)) return null;
-    return { ...RULES.newWeaponPrice[kind] };
-  }
   if (upgrade === 'flask') {
-    if (p.flasks.count >= RULES.maxFlasks) return null;
+    if (flaskCapacity(p) >= RULES.maxFlasks) return null;
     return { kauri: RULES.flaskPrice, iron: 0 };
   }
   if (upgrade === 'flask-strength') {
@@ -123,16 +128,6 @@ export function priceOf(upgrade: string, p: Progress): { kauri: number; iron: nu
     const name = upgrade.slice('spell:'.length);
     if (!SPELL_IDS.includes(name as SpellId) || p.spells.includes(name)) return null;
     return { kauri: RULES.spellPrice, iron: 0 };
-  }
-  if (upgrade.startsWith('charm:')) {
-    const name = upgrade.slice('charm:'.length);
-    const c = RULES.charmPrice[name];
-    if (!c || p.charms.includes(name)) return null;
-    return { ...c };
-  }
-  if (upgrade === 'charm-slot') {
-    if (charmSlots(p) >= RULES.maxCharmSlots) return null;
-    return { ...RULES.charmSlotPrice };
   }
   return null;
 }
@@ -150,23 +145,16 @@ export function buy(p: Progress, upgrade: string): BuyResult {
   p.kauri -= price.kauri;
   p.iron -= price.iron;
   if (upgrade === 'weapon-level') {
-    p.weapon.level += 1;
-  } else if (upgrade.startsWith('weapon:')) {
-    const kind = upgrade.slice('weapon:'.length) as WeaponKind;
-    // Each weapon keeps its own level: the old one's level is stashed in flags and restored on switching back.
-    p.flags[`weaponLevel.${p.weapon.kind}`] = p.weapon.level;
-    p.weapons.push(kind);
-    p.weapon = { kind, level: 0 };
+    const next = khandaLevel(p) + 1;
+    if (p.weapon.kind === 'khanda') p.weapon.level = next;
+    else p.flags['weaponLevel.khanda'] = next;
   } else if (upgrade === 'flask') {
+    p.flasks.capacity = flaskCapacity(p) + 1;
     p.flasks.count += 1;
   } else if (upgrade === 'flask-strength') {
     p.flasks.strength += 1;
   } else if (upgrade.startsWith('spell:')) {
     p.spells.push(upgrade.slice('spell:'.length));
-  } else if (upgrade.startsWith('charm:')) {
-    p.charms.push(upgrade.slice('charm:'.length));
-  } else if (upgrade === 'charm-slot') {
-    p.flags.charmSlots = charmSlots(p) + 1;
   }
   return { ok: true, kauri: price.kauri, iron: price.iron };
 }
@@ -178,12 +166,12 @@ export function purchase(upgrade: string): BuyResult {
   return result;
 }
 
-/** Switches to an owned weapon, restoring its own level. Returns false when it is not owned. */
+/** Switches to an owned, playable weapon, restoring its level. */
 export function equipWeapon(p: Progress, kind: WeaponKind): boolean {
-  if (!p.weapons.includes(kind) || p.weapon.kind === kind) return p.weapon.kind === kind;
+  if (kind !== 'khanda' || !p.weapons.includes(kind)) return false;
+  if (p.weapon.kind === kind) return true;
   p.flags[`weaponLevel.${p.weapon.kind}`] = p.weapon.level;
-  const stored = p.flags[`weaponLevel.${kind}`];
-  p.weapon = { kind, level: typeof stored === 'number' ? stored : 0 };
+  p.weapon = { kind, level: khandaLevel(p) };
   return true;
 }
 
@@ -223,7 +211,7 @@ export function rest(p: Progress, region: string, shrine: string): void {
 export function stats(p: Progress): { life: number; damage: number; flaskHeal: number } {
   return {
     life: 1 + RULES.lifePerTenth * lifeTenths(p),
-    damage: 1 + RULES.damagePerLevel * p.weapon.level,
+    damage: 1 + RULES.damagePerLevel * khandaLevel(p),
     flaskHeal: 1 + RULES.flaskHealPerStrength * p.flasks.strength,
   };
 }

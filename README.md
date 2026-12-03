@@ -11,7 +11,13 @@ No game engine, no modelling tools, no motion capture. The bodies, the moves and
 
 You are the Pyrekeeper, a human who tends the cremation fires and has died once beside them. Something that hangs in the old banyan has started wearing the dead.
 
-The playable campaign currently runs through the Ashfields and Hanged King, the Ghats and Ferryman, the Hill Road and Sister of Hours, then the Burning Street and Unburned. Shrines save progress, cleared routes stay open, and each victory lights a pyre at the hub. The First Ember and final campaign ending are still to be built.
+The campaign runs from New Game through five bosses: the Ashfields and Hanged King, the Ghats and Ferryman, the Hill Road and Sister of Hours, the Burning Street and Unburned, then Into the Pyre and the First Ember. All four earlier releases open the south road from the Last Pyre. A final shrine, two-phase encounter, ending and credits lead back to an explorable dawn world. Shrines save progress; cleared routes stay open; Continue and boss replays remain available after completion.
+
+This is a playable development build. The full campaign structure is implemented; pacing, difficulty, animation polish and performance still need sustained human and real-device playtesting.
+
+Campaign upgrades affect Khanda damage, health and flask strength in combat. Flask capacity survives rest and reload. Open **Pause → Inventory** while exploring to equip two owned fire arts for boss fights. Practice and replays use their own baseline equipment. Unimplemented alternative weapons and charms are not sold.
+
+The verification scope and remaining release work are recorded in [CAMPAIGN-VALIDATION.md](docs/CAMPAIGN-VALIDATION.md).
 
 The visual direction is recorded in [ART-DIRECTION.md](docs/ART-DIRECTION.md): a burnt city waiting for its funeral, with clear objectives, readable danger, and fire connecting every chapter.
 
@@ -101,7 +107,7 @@ src/boss/     the generic boss interface and view
 src/anim/     rig, IK, clips, cloth, gaits
 src/render/   shaders, post, effects
 src/game/     camera, effects director, cutscenes, each fight's script
-src/bosses/{river,hours,unburned}/page.ts   the second through fourth fights (`?boss=2`, `?boss=3`, `?boss=4`)
+src/bosses/{river,hours,unburned,ember}/page.ts   fights two through five (`?boss=2` … `?boss=5`)
 src/audio/    synthesis, score
 src/ui/ src/input/ src/arena/ src/core/
 ```
@@ -112,6 +118,7 @@ src/ui/ src/input/ src/arena/ src/core/
 |---|---|
 | `npm test` | combat, fairness, motion and bot tests |
 | `npm run build` | typecheck and production build into `dist/` |
+| `npm run campaign:check` | production-browser smoke check from New Game through credits, Continue and replay |
 | `npm run perf` | triangle, draw and input checks on all three tiers |
 | `npm run soak` | a bot plays the real game and reports hitches (`-- --phone --secs=90`) |
 | `npm run fight` | scripted fight that captures every beat (`-- --phone`) |
@@ -130,6 +137,8 @@ src/ui/ src/input/ src/arena/ src/core/
 | `npm run watch -- "<address>" "<js>" [secs] [step]` | a live fight filmed from the follow camera, as a contact sheet |
 | `python forge/sound/kitchen.py` | recook the sound pack (needs the CC0 sources in `assets_src/sfx`) |
 | `npm run forge [names]` | rebake models (`textures` needs the CC0 sources in `assets_src/`) |
+
+Build with `npm run build` before running `npm run campaign:check`. The check uses installed Chrome and port 5293, teleports between gates, and accelerates boss and elite defeats to verify progression. Its report and screenshots go to `shots_out/`.
 
 Address options: `?boss=2` (the Ferryman), `?boss=3` (the Sister of Hours), `?nointro`, `?still`, `?touch`, `?tier=phone|mid|high`, `?bench=player`, `?bench=king`, `?bench=beneath`, `?shot=<name>`, `?round2` (start in round 2), `?turn` (one hit from the cutscene), `?fps`.
 

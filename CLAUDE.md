@@ -1,6 +1,6 @@
 # PYREWAKE: agent map
 
-A souls-like in three.js + TypeScript (vite, vitest): one hero, the Pyrekeeper, fights four implemented bosses in a burnt river-city. The hero is a sword-and-fire fighter; the bosses (the Hanged King, the Ferryman, the Sister of Hours, the Unburned) each have two rounds, staged cutscene "moments", and a reward or a price.
+A souls-like in three.js + TypeScript (vite, vitest): one hero, the Pyrekeeper, fights five implemented bosses in a burnt river-city. The hero is a sword-and-fire fighter; the bosses (the Hanged King, the Ferryman, the Sister of Hours, the Unburned, the First Ember) each have two rounds, staged cutscene "moments", and a reward or a price.
 Stack: three.js 0.187, TypeScript, vite 8, vitest 5, playwright-core for the headless tools. Node >= 22.
 
 ## Layout
@@ -72,6 +72,10 @@ Read only the list for the boss you change, plus the shared engine files below.
 
 **Unburned (boss 4).** `src/bosses/unburned/*`, `tests/unburned*.test.ts`, and `docs/BOSS4.md`. One hittable leader, decorative procession, no independent adds. `tests/burningStreet.test.ts`, `streetFoes.test.ts`, `streetCampaign.test.ts` cover the road and its gates.
 
+**First Ember (boss 5).** `src/bosses/ember/*`, `tests/ember*.test.ts`. Its two phases recall the four earlier releases and end with Mira’s rites and dawn. `settledVictory` defers save completion until the ending settles; call the shared `finishVictory` once, including on skip. `src/world/regions/intoPyre.ts`, `emberPassage.ts`, and `tests/finaleRoute.test.ts` cover the final approach and prerequisites. `bossReturn.ts` checks the persisted active slot before entering a fresh boss document.
+
+**Exploration art.** `worldArt.ts` adds region-specific batches from `cityDistricts.ts`, using `cityArchitecture.ts`, `cityGround.ts` and `masonry.ts`. New material IDs 65–71 are append-only. `weatheredSurface.ts` extends the shared shader; reach disposal owns every geometry/material/scorch texture. Keep passage floors, collision and shrine approaches free. `mood.ts` owns region light and dawn.
+
 **Shared engine (touch with care; every boss runs through them):** `src/combat/fight.ts` (referee), `src/boss/boss.ts` (the Boss interface), `src/game/director.ts`, `src/game/moment.ts`, `src/ui/hud.ts`, `src/dev/theatre.ts`. Left over: the referee's boss field is still named `king` (Fight.king, used by the bosses and the tests). It is a name only: nothing defaults to the King any more.
 
 ## Commands
@@ -88,7 +92,7 @@ Read only the list for the boss you change, plus the shared engine files below.
 
 ## URL flags
 
-- `?boss=N` (numbers from BOSSES in src/bosses/index.ts): `?boss=2` river page, `?boss=3` Sister page, `?boss=4` Unburned page; no param is the King.
+- `?boss=N` (numbers from BOSSES in src/bosses/index.ts): `?boss=2` river page, `?boss=3` Sister page, `?boss=4` Unburned page, `?boss=5` First Ember page; no param is the King.
 - `?turn`: start at the turn (round 1 won, passive). `?round2`: start in round 2. `?nointro`: skip the intro scene.
 - `?moment=<name>`: start one staged moment (names per boss in the registry, src/bosses/index.ts; the plans in each boss's theatre.ts). `?dev`: dev panel (dev builds only).
 - `?shot=<name>`: fixed camera from the SHOTS table in each page, no HUD, passive fight. `?still`: passive fight.
@@ -110,3 +114,9 @@ Read only the list for the boss you change, plus the shared engine files below.
 - Gates after every phase: `npm run verify` and screenshots of all bosses compared to shots_out/baseline (`node tools/baseline.mjs`, then compare).
 - Shot noise, measured in P1 on unchanged code (two runs of `node tools/baseline.mjs`, compared with `compare`): mean pixel diff average 1.41, worst 4.58 (b1_r2_boss, King round 2, flickering fire). A step is behaviour-preserving if its diff stays near these numbers; a jump on one boss is a real change.
 - restartCheck at the P1 base (09feeab) reports 31 differing paths on unchanged code (stale-state audit, pre-existing). Compare the count against the base, not zero, until the restart fixes land.
+
+## Campaign equipment boundary
+
+`campaignLoadout.ts` maps saved Khanda level, life upgrades, flask capacity/strength and equipped fire arts to a copied weapon and `FightVitals`. Arena practice/replays pass null and retain original defaults. Never mutate D or shared KHANDA. `Fight.playerMaxHp` is the player limit; existing `Fight.maxHp` remains the boss limit. Retry, phase two, rekindle, HUD and training read those limits. World encounter wounds use absolute health units; do not normalize by upgraded maximum life or bead upgrades lose their benefit.
+
+`flasks.count` is remaining charges; `flasks.capacity` is the owned limit. Legacy saves infer at least three slots and retain any higher remaining count. Rest refills capacity, buying adds one capacity and one charge. Only implemented Khanda upgrades, flasks, life and fire arts are available for purchase; legacy weapon/charm records stay in saves. Exploration mounts Inventory from Pause; title practice-spell settings are separate.

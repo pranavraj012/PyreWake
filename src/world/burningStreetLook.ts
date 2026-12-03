@@ -6,22 +6,31 @@ import { DEPTH, surface } from '../render/surface.ts';
 import { tagMat } from '../foes/ashfields/foeView.ts';
 import type { ReachView } from './reachView.ts';
 import type { Reach } from './reach.ts';
-import { rng } from './regions/build.ts';
+
 
 /** One city, three compositions: the gate, the market and the processional square. */
 export function dressBurningStreet(view: ReachView, tex: TexSet, tier: Tier, _pieces: Map<string, THREE.BufferGeometry>, reach: Reach): void {
   const market = reach.id === 'cloth-market', rise = reach.id === 'procession-rise';
-  const random = rng(market ? 8822 : rise ? 9918 : 7813);
+
   const stone = surface(tex, tier, { world: true, ash: 0.18, wet: 0.04 });
   const clothMat = surface(tex, tier, { world: true, ash: 0.12, side: THREE.DoubleSide });
   const owned: THREE.BufferGeometry[] = [];
   const geo = (g: THREE.BufferGeometry, id: number) => { owned.push(g); return tagMat(g, id, 220); };
-  const brick = geo(new THREE.BoxGeometry(), 36), flagstone = geo(new THREE.BoxGeometry(), 16);
+  const brick = geo(new THREE.BoxGeometry(), 67), flagstone = geo(new THREE.BoxGeometry(), 16);
   const char = geo(new THREE.BoxGeometry(), 19), iron = geo(new THREE.BoxGeometry(), 45);
-  const red = geo(new THREE.PlaneGeometry(), 6), linen = geo(new THREE.PlaneGeometry(), 52);
+  const strip = () => {
+    const g = new THREE.PlaneGeometry(1, 1, 7, 8), pos = g.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i), y = pos.getY(i), free = 0.5 - y;
+      pos.setXYZ(i, x + 0.04 * free * free, y + (y < -0.49 ? 0.09 * Math.sin(51 * x) : 0),
+        free * (0.13 * Math.sin(13 * x + 2 * free) + 0.06 * Math.sin(24 * x)));
+    }
+    g.computeVertexNormals(); return g;
+  };
+  const red = geo(strip(), 6), linen = geo(strip(), 52);
   const shroud = geo(new THREE.SphereGeometry(1, 10, 6), 39), wheel = geo(new THREE.TorusGeometry(0.65, 0.10, 5, 14), 41);
   const bowl = geo(new THREE.CylinderGeometry(0.5, 0.28, 0.22, 10), 38);
-  const arch = geo(new THREE.TorusGeometry(1, 0.12, 6, 24, Math.PI), 36);
+
   const matrices = new Map<THREE.BufferGeometry, THREE.Matrix4[]>(), dummy = new THREE.Object3D();
   function put(g: THREE.BufferGeometry, x: number, y: number, z: number, sx: number, sy = sx, sz = sx, yaw = 0, roll = 0) {
     dummy.position.set(x, y, z); dummy.scale.set(sx, sy, sz); dummy.rotation.set(0, yaw, roll, 'YXZ'); dummy.updateMatrix();
@@ -55,62 +64,19 @@ export function dressBurningStreet(view: ReachView, tex: TexSet, tier: Tier, _pi
     }
     if (covered) { put(shroud, x, y + 0.7, z, 0.42, 0.28, 1.12); put(shroud, x, y + 0.81, z - 0.85, 0.22, 0.19, 0.25); }
   }
-  // The paving is authored over the collision slabs, including the market's walkable steps.
-  for (const slab of reach.ground) {
-    if (slab.kind !== 'box') continue;
-    put(brick, (slab.x0 + slab.x1) / 2, slab.top - 0.52, (slab.z0 + slab.z1) / 2, slab.x1 - slab.x0, 1, slab.z1 - slab.z0);
-    for (let z = slab.z0; z < slab.z1 - 0.01; z += 2.0) {
-      for (let x = slab.x0; x < slab.x1 - 0.01; x += 2.0) {
-        const w = Math.min(2, slab.x1 - x), d = Math.min(2, slab.z1 - z);
-        put(random() > 0.16 ? flagstone : brick, x + w / 2, slab.top - 0.025, z + d / 2, w - 0.035, 0.05, d - 0.035);
-      }
-    }
-  }
-  const sideX = market ? [-15, 20] : rise ? [-16.2, 16.2] : [-11.3, 11.3];
-  for (const [side, x] of sideX.entries()) {
-    const inward = side ? -1 : 1;
-    for (let row = 0; row < 8; row++) {
-      const z = 6 - row * 7.6, h = 6.1 + random() * 3.4, front = x + inward * 2.1;
-      // Leave the return alley mouth clear; the city continues behind its lower walls.
-      if (side === 0 && ((!market && !rise && row === 0) || (rise && (row === 2 || row === 3)))) continue;
-      put(brick, x, h / 2, z, 4.2, h, 6.9);
-      put(char, front + inward * 0.03, 2.0, z, 0.13, 3.8, 2.65);
-      put(iron, front + inward * 0.11, 2.5, z, 0.12, 0.13, 2.78);
-      for (const dz of [-2.25, 2.25]) {
-        put(char, front, h * 0.54, z + dz, 0.25, h + 0.4, 0.22, 0, (random() - 0.5) * 0.06);
-        put(flagstone, front + inward * 0.04, h * 0.57, z + dz * 0.75, 0.18, 1.9, 1.4);
-        put(char, front + inward * 0.15, h * 0.57, z + dz * 0.75, 0.12, 1.5, 1.12);
-        if ((row + side) % 3 !== 0) flame(front + inward * 0.3, h * 0.57 - 0.65, z + dz * 0.75);
-      }
-      put(char, front + inward * 0.5, 3.5, z, 1.6, 0.18, 6.8);
-      put(char, x, h + 0.15, z, 4.6, 0.32, 7.2, 0, (row % 3 - 1) * 0.02);
-      for (let k = 0; k < 5; k++) put(char, front + inward * 0.45, 4.2, z - 2.5 + k * 1.25, 0.09, 1.25, 0.09);
-      put(char, front + inward * 0.45, 4.8, z, 0.1, 0.1, 6.5);
-      if (row % 2 === 0) {
-        standard(front + inward * 0.55, 0, z - 2.4, 5.3 + row * 0.08, true);
-        smokeAt.push(new THREE.Vector3(x, h * 0.7, z));
-      }
-      // Window rows and roof profiles deepen the city beyond the first facade.
-      put(char, x - inward * 5.2, h * 0.6, z - 1.5, 6, h * 1.2, 7.4);
-      put(brick, x - inward * 8.2, h * 0.8, z - 2.7, 4.6, h * 1.6, 5.4);
-    }
-  }
+  // The street frontage, recessed rooms and irregular paving are built in worldArt.
   for (const x of market ? [-10.8, 10.8] : rise ? [-11.3, 11.3] : [-6.8, 6.8]) {
     for (const z of [-4, -20, -43]) brazier(x, 0, z);
   }
-  // A burning arch is the distant destination in all three reaches.
-  const gateZ = rise ? -55.8 : market ? -62 : -57;
+  const gateZ = rise ? -58 : market ? -57 : -54;
   for (const side of [-1, 1]) {
-    put(brick, side * 5.8, 4.7, gateZ, 2.1, 9.4, 2.4);
-    put(flagstone, side * 5.8, 9.5, gateZ, 2.7, 0.5, 3.0);
-    put(char, side * 9.1, 6.2, gateZ - 2.0, 4.5, 12.4, 5);
-    put(brick, side * 9.1, 12.7, gateZ - 2.0, 5, 0.6, 5.5);
-    flame(side * 5.8, 9.8, gateZ, true); standard(side * 4.45, 0, gateZ + 0.7, 7.4);
-    smokeAt.push(new THREE.Vector3(side * 6, 10.3, gateZ));
+    smokeAt.push(new THREE.Vector3(side * 8.5, 9.9, gateZ - 1.4));
+    standard(side * 5.5, 0, gateZ + 1.9, 6.7, true);
+    flame(side * 4.8, 9.88, gateZ, true);
   }
-  put(arch, 0, 5.2, gateZ, 5.8, 4.2, 2.4);
-  put(char, 0, 10.0, gateZ, 14.2, 0.8, 3.0);
-  for (let i = -2; i <= 2; i++) flame(i * 2.1, 10.4, gateZ);
+  for (const [x, z] of [[-9.1, -19.3], [11.1, -35.1]]) {
+    smokeAt.push(new THREE.Vector3(x * (market ? 1.55 : rise ? 1.5 : 1.13), 6.8, z));
+  }
   if (!market && !rise) {
     tablet(-5.5, 8);
     // Empty cart, its dropped purse visible from the road.
@@ -151,7 +117,7 @@ export function dressBurningStreet(view: ReachView, tex: TexSet, tier: Tier, _pi
     if (cloth) { mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); winds.push({ mesh, rests: transforms }); }
     view.group.add(mesh);
   }
-  const flames = makeFires(fires, tier.name === 'phone' ? 2 : 3, 0.75, 0.13), smoke = makeSmoke(smokeAt);
+  const flames = makeFires(fires, tier.name === 'phone' ? 2 : 3, 0.46, 0.08), smoke = makeSmoke(smokeAt);
   const warm = new THREE.PointLight(0xff7b37, 26, 15, 2);
   view.group.add(flames, smoke, warm);
   const update = view.update, dispose = view.dispose;

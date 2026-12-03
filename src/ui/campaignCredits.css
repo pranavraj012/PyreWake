@@ -1,0 +1,85 @@
+.campaign-credits {
+  width: min(560px, calc(100vw - 32px));
+  max-width: none;
+  max-height: calc(100dvh - max(16px, env(safe-area-inset-top)) - max(16px, env(safe-area-inset-bottom)));
+  margin: auto;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid #9e7857;
+  border-radius: 6px;
+  background: #1b1512;
+  color: #f0e2ce;
+  box-shadow: 0 22px 100px #080504d9;
+  touch-action: auto;
+}
+
+.campaign-credits::backdrop {
+  background: radial-gradient(ellipse at 52% 88%, #4c28177a, #0b0908d9 68%);
+}
+
+.campaign-credits article {
+  display: flex;
+  flex-direction: column;
+  max-height: inherit;
+}
+
+.campaign-credits header {
+  padding: clamp(10px, 5vh, 30px) clamp(18px, 6vw, 44px) 12px;
+  background: linear-gradient(#432917, #211814 85%);
+}
+
+.campaign-credits header p {
+  margin: 0 0 6px;
+  color: #ecb276;
+  font: 600 12px/1.2 system-ui, sans-serif;
+  letter-spacing: .22em;
+}
+
+.campaign-credits h1, .campaign-credits h2 {
+  margin: 0;
+  font-family: "Palatino Linotype", Georgia, serif;
+  font-weight: 400;
+}
+
+.campaign-credits h1 { font-size: clamp(28px, 5vw, 44px); line-height: 1.05; }
+.campaign-credits h2 { margin: 0 0 8px; font-size: 22px; color: #f2c596; }
+
+.campaign-credits-scroll {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  padding: 0 clamp(18px, 6vw, 44px) 14px;
+  font: 400 15px/1.5 system-ui, sans-serif;
+  color: #d6c6b3;
+  color-scheme: dark;
+}
+
+.campaign-credits section { padding: 12px 0; }
+.campaign-credits section + section { border-top: 1px solid #785b4655; }
+.campaign-credits p, .campaign-credits dl { margin: 0; }
+.campaign-credits section p + p { margin-top: 8px; }
+.campaign-credits dt { color: #f3e6d3; font-weight: 600; }
+.campaign-credits dd { margin: 1px 0 9px; }
+.campaign-credits dd:last-child { margin-bottom: 0; }
+
+.campaign-credits footer {
+  padding: clamp(8px, 3vh, 17px) clamp(18px, 6vw, 44px);
+  border-top: 1px solid #785b4680;
+  background: #241911;
+}
+
+.campaign-credits button {
+  min-height: 44px;
+  padding: 7px 15px;
+  border: 1px solid #c78951;
+  border-radius: 4px;
+  background: #392719;
+  color: #ffe2bd;
+  font: 600 15px/1.2 system-ui, sans-serif;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.campaign-credits button:hover { background: #533720; }
+.campaign-credits button:focus-visible { outline: 2px solid #f4bd82; outline-offset: 3px; }

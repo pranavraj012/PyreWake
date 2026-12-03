@@ -13,6 +13,7 @@ export const HUB_IDS = { shrine: 'hub-pyre', ammaji: 'ammaji', lohar: 'lohar' };
 const WALK: Rect[] = [
   { x0: -22, x1: 22, z0: -22, z1: 22 },
   { x0: -4, x1: 4, z0: -28, z1: -22 },   // the gate to the Ashfields
+  { x0: -4, x1: 4, z0: 22, z1: 28 },   // south, into the first fire
   { x0: 22, x1: 28, z0: -4, z1: 4 },    // east, to the city procession
 ];
 
@@ -27,12 +28,14 @@ function lastPyre(): Reach {
     props.push({ model: 'ashBowl', x: p.x + 1.2, z: p.z + 3.6 * S * 0.8, yaw: r() * 6.283 });
   });
   // a ring of poles and bowls about the ground, and a few graves of those who stayed
-  props.push(...row(['ashPole'], 7, -19, 20.5, 19, 20.5, r, { jit: 0.5 }), ...row(['ashPole'], 5, -19, 4, -19, 16, r, { jit: 0.6 }), ...row(['ashPole'], 5, 19, 4, 19, 16, r, { jit: 0.6 }));
+  props.push(...row(['ashPole'], 7, -19, 20.5, 19, 20.5, r, { jit: 0.5 }).filter(p => Math.abs(p.x) > 4), ...row(['ashPole'], 5, -19, 4, -19, 16, r, { jit: 0.6 }), ...row(['ashPole'], 5, 19, 4, 19, 16, r, { jit: 0.6 }));
   props.push(...row(['ashBowl'], 8, -16, 10, 16, 10, r, { jit: 1.2 }));
   props.push({ model: 'ashGrave0', x: -15, z: 12 }, { model: 'ashGrave1', x: 16, z: 14 }, { model: 'ashEarth', x: -17, z: 8 });
   blockers.push(post(-15, 12, 1.4), post(16, 14, 1.4), post(-17, 8, 1.3));
   for (const p of props) if (p.model === 'ashPole') blockers.push(post(p.x, p.z, 0.22));
   props.push({ model: 'ashGateOpen', x: 0, z: -25 });
+  props.push({ model: 'ashGateOpen', x: 0, z: 25, yaw: Math.PI });
+  blockers.push(post(-1.68, 25, 0.5), post(1.68, 25, 0.5));
   props.push({ model: 'ashGateOpen', x: 25, z: 0, yaw: Math.PI / 2 });
   props.push({ model: 'ashPole', x: 23, z: -3 }, { model: 'ashPole', x: 23, z: 3 });
   blockers.push(post(25, -1.68, 0.5), post(25, 1.68, 0.5));
@@ -41,7 +44,9 @@ function lastPyre(): Reach {
     { kind: 'shrine', id: HUB_IDS.shrine, x: -9, z: 6, name: 'The Last Pyre' },
     { kind: 'speak', id: HUB_IDS.ammaji, x: 9, z: 4, name: 'Ammaji' },
     { kind: 'speak', id: HUB_IDS.lohar, x: -13, z: -1, name: 'Lohar', when: 'lohar.hub' },
-    { kind: 'speak', id: 'ins:pyresHub', x: 0, z: -6, name: 'The five pyres' },
+    { kind: 'speak', id: 'ins:pyresHub', x: 0, z: -6, name: 'The five pyres', when: '!campaign:complete' },
+    { kind: 'speak', id: 'ins:ember-road', x: 3, z: 21, name: 'The first fire' },
+    { kind: 'speak', id: 'ins:campaign-credits', x: 0, z: -6, name: 'The names remembered', when: 'campaign:complete' },
     { kind: 'speak', id: 'ins:street-road', x: 22, z: -2.8, name: 'The city road' },
   ];
   const ground: Slab[] = [{ kind: 'box', x0: -30, x1: 30, z0: -36, z1: 30, top: 0 }];
@@ -52,6 +57,7 @@ function lastPyre(): Reach {
     props, entities,
     exits: [
       { id: 'to-ashfields', x0: -3.5, x1: 3.5, z0: -27.5, z1: -26.5, to: { region: 'ashfields', reach: 'pyres', x: 0, z: 16, yaw: Math.PI } },
+      { id: 'to-into-pyre', x0: -3.5, x1: 3.5, z0: 26.5, z1: 27.5, to: { region: 'into-pyre', reach: 'kiln-mouth', x: 0, z: 7, yaw: Math.PI } },
       { id: 'to-burning-street', x0: 26.5, x1: 27.5, z0: -3.5, z1: 3.5, to: { region: 'burning-street', reach: 'cinder-gate', x: 0, z: 8, yaw: Math.PI } },
     ],
   };
