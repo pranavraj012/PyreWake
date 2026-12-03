@@ -1,5 +1,7 @@
 // The Ashfields' foes on a test stage (?foes=ashfields): a plain ash ground, the hero standing still, and one of each foe in front of him. No referee, no HUD.
 // tools/foes.mjs drives it through window.__foes: pick a kind, force a clip at a time, or let the sims run (?live).
+// &duel: the hero against the Gravedigger alone, through the crowd referee, on the real input, with his graves and both staged moments (gravediggerStage.ts);
+// tools/gdFilm.mjs films it through window.__foes.duel.
 import * as THREE from 'three';
 import type { Ctx } from '../../core/boot.ts';
 import { startLoop } from '../../core/loop.ts';
@@ -16,6 +18,12 @@ import { spawnPack } from './hound.ts';
 import { HangingOne } from './hanging.ts';
 import { CLIPS, HangingView, HoundView, MournerView, tagMat, type FoeView, type MatFactory } from './views.ts';
 import type { FoeCtx } from '../foe.ts';
+import { Gravedigger } from './gravedigger.ts';
+import { GravediggerView, DIGGER_CLIPS } from './gravediggerView.ts';
+import { DiggerStage } from './gravediggerStage.ts';
+import { Encounter } from '../../combat/encounter.ts';
+import { D } from '../../combat/difficulty.ts';
+import { FollowCam } from '../../game/camera.ts';
 
 /** A surface-shader material for a foe, owning its own dissolve and flash. */
 const mkFoe = (surf: (o: SurfOpt) => THREE.Material, ash = 0.25): MatFactory => (dis, flash, at) => surf({ ash, fx: { dis, flash, at } });
@@ -28,9 +36,10 @@ export async function bootFoes(c: Ctx): Promise<void> {
   const surf = (o: SurfOpt) => surface(tex, tier, o);
   // the drawn body: the full bake on high, the phone LOD (about 6k triangles) elsewhere; the shadow always from the stand-in
   const lod = tier.name === 'high' ? '' : '.lo';
-  const [gM, gMs, gH, gHs, gG, gGs, gPl, gPlLo, gKh] = await Promise.all([
+  const [gM, gMs, gH, gHs, gG, gGs, gPl, gPlLo, gKh, gD, gDs, gSp, gLa] = await Promise.all([
     loadGeo('mourner', lod), loadGeo('mourner', '.xs'), loadGeo('hound', lod), loadGeo('hound', '.xs'), loadGeo('hanging', lod), loadGeo('hanging', '.xs'),
     loadGeo('player'), loadGeo('player', '.xs'), loadGeo(KHANDA.geo),
+    loadGeo('gravedigger', lod), loadGeo('gravedigger', '.xs'), loadGeo('gdSpade', tier.name === 'high' ? '' : '.lo'), loadGeo('gdLantern', tier.name === 'high' ? '' : '.lo'),
   ]);
 
   // the ground: ash, one plane (the surface shader's triplanar detail does the rest)
@@ -58,32 +67,61 @@ export async function bootFoes(c: Ctx): Promise<void> {
   const hv = new HoundView(scene, gH, gHs, mkFoe(surf, 0.05), hound);
   const ropeMat = surf({ world: false });
   const hgv = new HangingView(scene, gG, gGs, mkFoe(surf, 0.1), ropeMat, hanging);
-  const views: FoeView[] = [mv, hv, hgv];
-  const sims = { mourner, hound, hanging };
+  // the Gravedigger, behind the row (the clip sheets show him alone); his spade and lantern in the held material
+  const digger = new Gravedigger(0, -1.2);
+  digger.passive = true;
+  const held = surf({ world: false, ash: 0.05 });
+  const gdv = new GravediggerView(scene, { body: gD, lo: gDs, spade: gSp, lantern: gLa }, mkFoe(surf, 0.12), held, digger, { light: tier.name === 'high' });
+  const views: FoeView[] = [mv, hv, hgv, gdv];
+  const sims = { mourner, hound, hanging, gravedigger: digger };
   const ctx: FoeCtx = { hx: HERO.x, hz: HERO.z, token: () => true };
+  const KINDS = ['mourner', 'hound', 'hanging', 'gravedigger'];
 
   let live = Q.has('live'), t = 0, frames = 0;
-  const showOnly = (kind: string | null) => { views.forEach((v, i) => v.show(kind === null || kind === ['mourner', 'hound', 'hanging'][i])); };
+  const showOnly = (kind: string | null) => { views.forEach((v, i) => v.show(kind === null || kind === KINDS[i])); };
+
+  // ---- the duel: the hero (on the real input) against the Gravedigger, through the referee, with the staging
+  const duel = Q.has('duel');
+  const enc = new Encounter(m, duel ? [digger] : []);
+  const stage = new DiggerStage({ scene, app: c.app, d: digger, view: gdv, m, pv, fx, earth: held, device: () => c.input.lastDevice });
+  const follow = new FollowCam();
+  let hold = false; // tools: the hero keeps his life (the film is of the moments, not the death)
+  let paused = false; const pending: { a: string; up: boolean }[] = [];
+  if (duel) {
+    digger.passive = false; m.revive(0, 4.5, Math.PI); digger.x = 0; digger.z = 0; digger.yaw = 0;
+    m.arena = 60; follow.snap(m, digger);
+    views.forEach((v, i) => v.show(i === 3));
+  }
   showOnly(null);
   Object.assign(window, {
     __foes: {
       kinds: Object.keys(CLIPS),
+      duel: { d: digger, v: gdv, stage, enc, m, pv, follow, hold(on: boolean) { hold = on; },
+        /** Stops the clock (the film steps it by hand), or starts it again. */
+        pause(on: boolean) { paused = on; },
+        /** Steps n fixed steps of 1/60 s (real seconds; the moments' own rates apply). */
+        advance(n: number) { for (let i = 0; i < n; i++) duelStep(1 / 60); },
+        /** Steps until fn() is true or n steps have run; returns the steps taken. */
+        until(fn: () => boolean, n = 900) { let i = 0; while (i < n && !fn()) { duelStep(1 / 60); i++; } return i; },
+        /** A press (and its release) on the next step, as if from the keys. */
+        tap(a: string) { pending.push({ a, up: false }, { a, up: true }); }, reset() { stage.reset(); enc.hp = D.hp; m.revive(0, 4.5, Math.PI); digger.x = 0; digger.z = 0; digger.life = digger.spec.life; digger.dead = false; digger.mode = 'idle'; digger.holes = []; digger.open = 0; digger.attack = null; digger.hasToken = false; digger.cooldown = 1; follow.snap(m, digger); } },
       clips: (k: keyof typeof CLIPS) => Object.keys(CLIPS[k]),
       dur: (k: keyof typeof CLIPS, clip: string) => CLIPS[k][clip].dur,
       only: showOnly,
       /** Plays one clip at one time on one kind, the sim frozen. */
       pose(kind: keyof typeof CLIPS, clip: string, at: number) {
-        const v = views[['mourner', 'hound', 'hanging'].indexOf(kind)];
+        const v = views[KINDS.indexOf(kind)];
         v.force = { clip, t: at };
       },
       /** Kills one kind's sim (its view then burns it out as in a fight); the stage must be reloaded to bring it back. */
-      kill(kind: keyof typeof CLIPS) { const v = views[['mourner', 'hound', 'hanging'].indexOf(kind)]; v.force = null; (sims[kind] as { struck(d: number, p: number): boolean }).struck(999, 0); },
+      kill(kind: keyof typeof CLIPS) { const v = views[KINDS.indexOf(kind)]; v.force = null; (sims[kind] as { struck(d: number, p: number): boolean }).struck(999, 0); },
       /** Back to the sim's own clips. */
-      free(kind: keyof typeof CLIPS | null) { views.forEach((v, i) => { if (kind === null || kind === ['mourner', 'hound', 'hanging'][i]) v.force = null; }); },
+      free(kind: keyof typeof CLIPS | null) { views.forEach((v, i) => { if (kind === null || kind === KINDS[i]) v.force = null; }); },
       live(on: boolean) { live = on; },
       /** A bone's world position (the portraits frame the head). */
-      bone(kind: keyof typeof CLIPS, name: string) { return views[['mourner', 'hound', 'hanging'].indexOf(kind)].bonePos(name).toArray(); },
-      shown(kind: keyof typeof CLIPS) { return views[['mourner', 'hound', 'hanging'].indexOf(kind)].shown; },
+      bone(kind: keyof typeof CLIPS, name: string) { return views[KINDS.indexOf(kind)].bonePos(name).toArray(); },
+      shown(kind: keyof typeof CLIPS) { return views[KINDS.indexOf(kind)].shown; },
+      miss() { return gdv.miss; },
       sims, scene, ground, pv, post, FOG,
       /** The hero shown or hidden (the per-kind sheets hide him: he stands in front of the hound). */
       hero(on: boolean) { pv.group.visible = on; },
@@ -91,20 +129,38 @@ export async function bootFoes(c: Ctx): Promise<void> {
   });
 
   // the hero stays where he was put; only the foes' sims move, and only when live
+  const duelStep = (dt: number) => {
+      c.input.poll();
+      const sd = dt * stage.rate(), ev = stage.press([...c.input.drain(), ...pending.splice(0)]);
+      const s = Math.sin(follow.yaw), cc = Math.cos(follow.yaw), mv2 = c.input.move;
+      if (hold) enc.hp = D.hp;
+      enc.step(sd, mv2.x * cc - mv2.y * s, -mv2.x * s - mv2.y * cc, ev);
+
+      stage.step(dt, t);
+  };
   const stepSims = (dt: number) => {
+    if (duel) {
+      if (!paused) duelStep(dt);
+      return;
+    }
     if (!live) return;
     mourner.step(dt, ctx); hound.step(dt, ctx); hanging.step(dt, ctx);
   };
+  const off = new THREE.Vector3();
 
   c.resize();
   document.body.classList.add('ready');
   const draw = (ms: number) => {
     const dt = Math.min(ms / 1000, 0.05);
     t += dt; FOG.uFogP.value.w = SHARED.uTime.value = t; frames++;
+    if (duel) { pv.tumble = stage.hero(off); pv.offset.copy(off); }
     pv.update(dt, m, t);
     for (const v of views) v.update(dt, t, fx);
     const SC = (window as unknown as { __shotCam?: [number[], number[], number] }).__shotCam;
     if (SC) { cam.position.set(SC[0][0], SC[0][1], SC[0][2]); cam.lookAt(SC[1][0], SC[1][1], SC[1][2]); cam.fov = SC[2]; }
+    else if (duel) {
+      if (!stage.camera(cam, dt, t)) { follow.update(cam, dt, m, digger.dead ? null : { x: digger.x, z: digger.z, h: 2.2, solid: true }, c.input.takeLook(), t, c.baseFov()); stage.settle(cam, dt); }
+    }
     else { cam.position.set(0.5, 1.75, 5.7); cam.lookAt(0, 1.15, 0.2); cam.fov = 46; }
     cam.updateProjectionMatrix(); cam.updateMatrixWorld();
     c.sky.position.copy(cam.position);
