@@ -140,6 +140,16 @@ src/ui/ src/input/ src/arena/ src/core/
 
 Build with `npm run build` before running `npm run campaign:check`. The check uses installed Chrome and port 5293, teleports between gates, and accelerates boss and elite defeats to verify progression. Its report and screenshots go to `shots_out/`.
 
+### Dev Menu
+
+Open `http://localhost:5173/?dev` for the Dev Menu. It links to every campaign location, both phases of each boss fight, the boss cutscenes and encounter moments, and the dawn epilogue. Use **Dev menu** to jump somewhere else or **Replay** to restart a scene. Dev progress lasts for the current page and leaves campaign saves and settings intact.
+
+**Audition music** (`?dev&music`) plays the six candidate tracks with seeking, looping and artist credits. **Character viewer** (`?dev&bench=player`) lets you choose a motion, slow it down, step through it, or examine the Pyrekeeper in **Face view**. Drag to orbit and scroll to zoom.
+
+- `?dev&region=burning-street&reach=cloth-market` jumps to the Cloth Market.
+- `?dev&boss=1&scene=prologue` plays the Hanged King's prologue. Use `intro`, `turn`, or `ending` for any boss's arrival, transformation, or ending.
+- `?dev&boss=5&round2=1` starts the First Ember fight in its second phase.
+
 Address options: `?boss=2` (the Ferryman), `?boss=3` (the Sister of Hours), `?nointro`, `?still`, `?touch`, `?tier=phone|mid|high`, `?bench=player`, `?bench=king`, `?bench=beneath`, `?shot=<name>`, `?round2` (start in round 2), `?turn` (one hit from the cutscene), `?fps`.
 
 The campaign carries you from the Ferryman across to the Hill Road. Follow the lamps uphill, explore the offering terraces, and rest at the Quiet Ward before entering the Waiting House. The Sister's seven-part count marks the safe circle; the Pall brings daylight through the broken cloister. After the final vigil, return to the Last Pyre with your discoveries and equipment saved. The cleared house also leads home on later visits; rematches remain in Boss Rush.

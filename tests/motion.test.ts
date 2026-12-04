@@ -120,6 +120,71 @@ describe('player motion', () => {
     }
     expect(n).toBeGreaterThan(20); expect(sum / n).toBeLessThan(0.006); expect(worst).toBeLessThan(0.03);
   });
+  it('the free hand drives forward above its return path at run and sprint', () => {
+    for (const stick of [0.9, 1]) {
+      const { m, v } = make();
+      const shoulder = v.rig.i('upperArm.L'), wrist = v.rig.i('hand.L');
+      const hand = new THREE.Vector3(), prev = new THREE.Vector3();
+      const rising: number[] = [], returning: number[] = [];
+      // Compare the two passages through the same point ahead of the shoulder.
+      for (let frame = 0; frame < 240; frame++) {
+        m.step(DT, 0, -stick, []);
+        v.update(DT, m, frame * DT);
+        hand.subVectors(v.rig.pos[wrist], v.rig.pos[shoulder]);
+        const z = 0.06;
+        if (frame > 100 && (prev.z < z) !== (hand.z < z)) {
+          const height = THREE.MathUtils.lerp(prev.y, hand.y, (z - prev.z) / (hand.z - prev.z));
+          (hand.z > prev.z ? rising : returning).push(height);
+        }
+        prev.copy(hand);
+      }
+      expect(Math.min(rising.length, returning.length)).toBeGreaterThan(2);
+      expect(Math.min(...rising) - Math.max(...returning)).toBeGreaterThan(0.065);
+    }
+  });
+  it('carries the sword by the hip without forcing the wrist at run and sprint', () => {
+    for (const stick of [0.9, 1]) {
+      const { m, v } = make(), origin = new THREE.Vector3(), tip = new THREE.Vector3();
+      const hand = new THREE.Vector3(), blade = new THREE.Vector3(), forearm = new THREE.Vector3();
+      const r = v.rig, hip = r.i('hips'), elbow = r.i('foreArm.R'), wrist = r.i('hand.R');
+      for (let frame = 0; frame < 240; frame++) {
+        m.step(DT, 0, -stick, []);
+        v.update(DT, m, frame * DT);
+        if (frame < 120) continue;
+        v.group.worldToLocal(v.weapon.getWorldPosition(origin));
+        hand.copy(origin).sub(r.pos[hip]);
+        expect(hand.z).toBeLessThan(0.2);
+        expect(hand.x).toBeLessThan(-0.24);
+        blade.subVectors(v.group.worldToLocal(tip.copy(v.tip)), origin).normalize();
+        forearm.subVectors(r.pos[wrist], r.pos[elbow]).normalize();
+        expect(Math.abs(forearm.dot(blade))).toBeLessThan(0.44);
+        expect(blade.z).toBeLessThan(-0.7);
+        expect(v.tip.y - v.groundY).toBeGreaterThan(0.22);
+      }
+    }
+  });
+  it('walks in continuous support and keeps a distinct loaded step and flight at running speeds', () => {
+    for (const [stick, minSupport, maxSupport] of [[0.4, 0.99, 1], [0.9, 0.56, 0.72], [1, 0.50, 0.61]]) {
+      const { m, v } = make(), pivot = new THREE.Vector3();
+      let supported = 0, measured = 0;
+      for (let frame = 0; frame < 360; frame++) {
+        m.step(DT, 0, -stick, []);
+        v.update(DT, m, frame * DT);
+        if (frame < 120) continue;
+        let weightOnGround = false;
+        for (const [i, side] of ['L', 'R'].entries()) {
+          if (!v.stride.stance[i]) continue;
+          const boot = v.rig.bones[v.rig.i('foot.' + side)];
+          pivot.set(0, -0.09, v.stride.pitch[i] < 0 ? -0.07 : 0.205);
+          if (Math.abs(boot.localToWorld(pivot).y - v.groundY) < 0.006) weightOnGround = true;
+        }
+        supported += Number(weightOnGround);
+        measured++;
+      }
+      expect(supported / measured).toBeGreaterThanOrEqual(minSupport);
+      expect(supported / measured).toBeLessThanOrEqual(maxSupport);
+    }
+  });
   for (const a of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) it(`guard step at ${Math.round(a * 57)} deg: planted feet do not slide`, () => {
     const { m, v } = make(); m.guardHeld = true; let t = 0, sum = 0, n = 0; const prev = [new THREE.Vector3(), new THREE.Vector3()], was = [false, false];
     for (let i = 0; i < 240; i++) { m.step(DT, Math.sin(m.yaw + a), Math.cos(m.yaw + a), []); t += DT; v.update(DT, m, t); ['L', 'R'].forEach((S, k) => { const q = ankle(v, S), st = v.stride.stance[k] && v.stride.pitch[k] <= 0; if (i > 90 && st && was[k]) { sum += Math.hypot(q.x - prev[k].x, q.z - prev[k].z); n++; } prev[k].copy(q); was[k] = st; }); }
@@ -163,6 +228,23 @@ describe('player motion', () => {
     expect(worstHip, 'hip jump per frame (m) in ' + hipName).toBeLessThan(0.16); expect(worstSpine, 'chest turn per frame (deg) in ' + worstName).toBeLessThan(20);
     expect(worstStrike, 'fastest authored strike (deg/frame) in ' + strikeName).toBeLessThan(32);
   });
+  it('drives the free hand ahead of the sword at the apex and opens it again before landing', () => {
+    const { m, v } = make();
+    const left = v.rig.i('hand.L'), right = v.rig.i('hand.R');
+    const step = () => { m.step(DT, 0, 0, []); v.update(DT, m, time += DT); };
+    let time = 0;
+    for (let i = 0; i < 12; i++) step();
+    m.step(DT, 0, 0, [{ a: 'jump', up: false }]); v.update(DT, m, time += DT);
+    const launchWrist = v.rig.local[left].clone();
+    for (let i = 0; i < 60 && m.vy > 0; i++) step();
+    expect(m.clip?.name).toBe('jump');
+    const apex = v.rig.pos[left].clone();
+    expect(apex.z - v.rig.pos[right].z).toBeGreaterThan(0.2);
+    expect(launchWrist.angleTo(v.rig.local[left])).toBeGreaterThan(0.13);
+    for (let i = 0; i < 60 && m.clip?.name === 'jump'; i++) step();
+    expect(m.clip?.name).toBe('land');
+    expect(v.rig.pos[left].x - apex.x).toBeGreaterThan(0.16);
+  });
   it('the blade reaches out at contact in every attack', () => {
     for (const n of [...KHANDA.chains.flat().filter(n => n !== 'alt4'), 'heavy', 'riposteA', ...KHANDA.finishers.slice(0, 3)]) {
       const { m, v } = make(); let t = 0; for (let i = 0; i < 30; i++) { m.step(DT, 0, 0, []); v.update(DT, m, t += DT); }
@@ -170,6 +252,24 @@ describe('player motion', () => {
       for (let i = 0; i < 60; i++) { m.step(DT, 0, 0, []); v.update(DT, m, t += DT); if (m.clip?.name === n && m.clip.hit && m.t >= m.clip.hit[0] && m.t <= m.clip.hit[1]) best = Math.max(best, Math.hypot(v.tip.x - m.x, v.tip.z - m.z)); }
       expect(best, n).toBeGreaterThan(1.35); void x0; void z0;
     }
+  });
+  it('roots the fire-dodge eye trail at the left cornea as the head turns', () => {
+    const { m, v } = make(), head = v.rig.bones[v.rig.i('head')];
+    let t = 0;
+    m.revive(2, -3, 0.93);
+    for (let i = 0; i < 12; i++) {
+      m.step(DT, 0, 0, []);
+      v.update(DT, m, t += DT);
+    }
+    m.step(DT, 0, 0, [{ a: 'dodge', up: false }]);
+    v.update(DT, m, t += DT);
+    expect(m.clip?.name).toBe('dodgeB');
+    const eyeTrail = v.eye.mesh;
+    expect(eyeTrail.visible).toBe(true);
+    const positions = eyeTrail.geometry.getAttribute('position');
+    const origin = new THREE.Vector3().fromBufferAttribute(positions, 0).lerp(new THREE.Vector3().fromBufferAttribute(positions, 1), 0.5);
+    const cornea = head.localToWorld(new THREE.Vector3(0.0292, 0.0779, 0.0875));
+    expect(origin.distanceTo(cornea)).toBeLessThan(0.003);
   });
 });
 

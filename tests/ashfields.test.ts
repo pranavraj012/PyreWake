@@ -12,7 +12,7 @@ import { Spawns, WAKE, ELITE_LIFE } from '../src/world/spawns.ts';
 import { restAt, freshVitals, respawn } from '../src/world/shrine.ts';
 import type { Reach, Region } from '../src/world/reach.ts';
 import { ASHFIELDS, IDS, ROOT_GATE, ELITE, PIT } from '../src/world/regions/ashfields.ts';
-import { HUB, HUB_PYRES } from '../src/world/regions/hub.ts';
+import { HUB, HUB_PYRES, HUB_WORK_AREAS } from '../src/world/regions/hub.ts';
 import { INTO_PYRE } from '../src/world/regions/intoPyre.ts';
 import { FINAL_INSCRIPTIONS } from '../src/world/finalScript.ts';
 import { BURNING_STREET } from '../src/world/regions/burningStreet.ts';
@@ -131,12 +131,17 @@ describe('walking the Ashfields', () => {
       for (const e of r.entities) if (e.kind === 'shrine' || e.kind === 'speak' || e.kind === 'pickup') expect(near(f, e.x, e.z, 1.5), `${id}/${e.id}`).toBe(true);
     }
   });
-  it('the hub: the way in, the shrine, Ammaji, Lohar, the pyres and the gate are all walkable', () => {
+  it('the hub: the shrine, people, forge threshold and all three gates are reachable', () => {
     const r = HUB.reaches.pyre, f = flood(r, { x: 0, z: 14 }, shut);
     expect(near(f, -9, 6)).toBe(true);
     expect(near(f, 9, 4)).toBe(true);
     expect(near(f, -13, -1)).toBe(true);
-    expect(reaches(f, 0, -27)).toBe(true);
+    for (const exit of r.exits) expect(reaches(f, (exit.x0 + exit.x1) / 2, (exit.z0 + exit.z1) / 2), exit.id).toBe(true);
+    const forge = HUB_WORK_AREAS.forge;
+    const threshold = { x: forge.x, z: forge.z + 1.1 };
+    expect(reaches(f, threshold.x, threshold.z)).toBe(true);
+    expect(pushOut(r.blockers, threshold.x, threshold.z)).toEqual(threshold);
+    expect(pushOut(r.blockers, forge.x, forge.z)).not.toEqual({ x: forge.x, z: forge.z });
     expect(HUB_PYRES.map(p => p.boss)).toEqual(['king', 'river', 'hours', 'unburned', 'ember']);
   });
   it('the exits are all reachable and the passages are in pairs', () => {

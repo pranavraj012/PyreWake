@@ -9,7 +9,8 @@ import { RISE_TIME, type Drowned } from '../foes/ghats/drowned.ts';
 import { LEVEL, Water } from '../render/water.ts';
 import type { ReachView } from './reachView.ts';
 import { rng } from './regions/build.ts';
-import { DROWNED_MARK, FERRY, RISER, STAIR_COUNT, TREAD } from './regions/ghats.ts';
+import { DROWNED_MARK, RISER, STAIR_COUNT, TREAD } from './regions/ghats.ts';
+import { GHAT_HULLS, hullPoint } from './ghatWorksites.ts';
 
 /** The architecture is built in batches. Collision treads use the same rise and run as the masonry. */
 export function dressLanding(view: ReachView, tex: TexSet, tier: Tier, pieces: Map<string, THREE.BufferGeometry>, drowned: () => Drowned | null) {
@@ -135,10 +136,13 @@ export function dressLanding(view: ReachView, tex: TexSet, tier: Tier, pieces: M
     smoke.push(new THREE.Vector3(x,1,z));
   }
   // The ferry has a high saffron awning and a single bow lamp. The jetty meets its near gunwale.
-  place(pieces.get('boat')!,FERRY.x, -0.35,FERRY.z,1.55,1.45,1.75,1.12);
+  const ferry = GHAT_HULLS.steps;
+  place(pieces.get('boat')!, ferry.x, ferry.y, ferry.z, ferry.width, ferry.height, ferry.length, ferry.yaw);
+  const canopyBase = 2.65;
+  const canopyRise = (x: number, z: number) => .9 * Math.cos(z * 1.13) - .24 * Math.cos(x * .65) + .045 * Math.sin(x * 6.5);
   const awningShape = new THREE.PlaneGeometry(6.7, 3.0, 16, 12).rotateX(-Math.PI/2);
   const clothPos = awningShape.getAttribute('position');
-  for (let i=0;i<clothPos.count;i++) clothPos.setY(i, 0.9*Math.cos(clothPos.getZ(i)*1.13)-0.24*Math.cos(clothPos.getX(i)*0.65)+0.045*Math.sin(clothPos.getX(i)*6.5));
+  for (let i=0;i<clothPos.count;i++) clothPos.setY(i, canopyRise(clothPos.getX(i), clothPos.getZ(i)));
   awningShape.computeVertexNormals();
   const awning = geometry(awningShape.toNonIndexed(), 60);
   awningShape.dispose();
@@ -151,9 +155,12 @@ export function dressLanding(view: ReachView, tex: TexSet, tier: Tier, pieces: M
       for (let j = i; j < i + 3; j++) canopyIds.setW(j, 6 / 255);
     }
   }
-  place(awning,5.3,2.65,-18.25,1,1,1,-0.45);
-  for (const [x,z] of [[2.7,-18.2],[3.7,-20.1],[7.0,-16.5],[8,-18.6]]) place(bamboo,x,1.45,z,0.13,2.9);
-  for (const [x,z] of [[1,-13],[5,-13],[1,-17.5]]) place(wood,x,0.48,z,0.23,2.1);
+  place(awning, ferry.x, canopyBase, ferry.z, 1, 1, 1, ferry.yaw - Math.PI / 2);
+  for (const side of [-.50, .50]) for (const fore of [-1.38, 1.32]) {
+    const [x, y, z] = hullPoint(ferry, [side, .48, fore]);
+    const top = canopyBase + canopyRise(fore * ferry.length, -side * ferry.width) - .012;
+    place(bamboo, x, (y + top) / 2, z, .13, top - y);
+  }
   // A leaning ferrypole and its forked pennant mark the bow above the floating votives.
   place(bamboo,8.6,2.9,-16.4,0.13,6.4,0.13,0,-0.09);
   const bannerShape = new THREE.Shape();
@@ -161,10 +168,7 @@ export function dressLanding(view: ReachView, tex: TexSet, tier: Tier, pieces: M
   bannerShape.lineTo(1.87,0.35); bannerShape.lineTo(2.47,-0.03); bannerShape.closePath();
   const banner = geometry(new THREE.ShapeGeometry(bannerShape),6);
   place(banner,8.86,5.05,-16.4,1,1,1,0.13);
-  const cleat = new THREE.Vector3(1,1.39,-17.5);
-  const slack = new THREE.Vector3(0.72,0.59,-18.2);
-  thread(cleat,slack,0.036);
-  thread(slack,new THREE.Vector3(-0.04,0.98,-19.85),0.036);
+  place(wood, 8.8, 1.35, -16.15, .72, .12, .55, ferry.yaw);
   lamp(8.8,1.4,-16.15,1.3);
   for (let i=0;i<45;i++) {
     const x = -31+random()*62, z = -13-random()*35;

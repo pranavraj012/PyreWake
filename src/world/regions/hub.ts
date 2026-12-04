@@ -9,6 +9,12 @@ export const HUB_PYRES: { x: number; z: number; boss: string }[] = [
   { x: -17, z: -4, boss: 'king' }, { x: -10, z: -12, boss: 'river' }, { x: 0, z: -15, boss: 'hours' }, { x: 10, z: -12, boss: 'unburned' }, { x: 17, z: -4, boss: 'ember' },
 ];
 export const HUB_IDS = { shrine: 'hub-pyre', ammaji: 'ammaji', lohar: 'lohar' };
+export const HUB_WORK_AREAS = {
+  forge: { x: -17.4, z: 2.2, width: 4.38, depth: 2.50 },
+  anvil: { x: -14.9, z: -.05, width: 1.46, depth: .85 },
+  ashTable: { x: 10.4, z: 2.56, width: 1.19, depth: .69 },
+  restBench: { x: -5.19, z: 11.94, width: 3.32, depth: .86 },
+};
 
 const WALK: Rect[] = [
   { x0: -22, x1: 22, z0: -22, z1: 22 },
@@ -22,6 +28,14 @@ function lastPyre(): Reach {
   const S = 1.6;
   const props: Prop[] = [{ model: 'ashBanyan', x: 0, z: BANYAN.z, s: BANYAN.s }];
   const blockers: Blocker[] = [];
+  const { forge, anvil, ashTable, restBench } = HUB_WORK_AREAS;
+  const workSurfaces = [anvil, ashTable, restBench, { x: forge.x, z: forge.z - .16, width: 4.04, depth: 1.45 }];
+  for (const { x, z, width, depth } of workSurfaces) {
+    blockers.push({ kind: 'box', x0: x - width / 2, x1: x + width / 2, z0: z - depth / 2, z1: z + depth / 2, h: 0 });
+  }
+  // The open threshold remains walkable so the tools and the bellows can be inspected up close.
+  for (const dx of [-2, 2]) for (const dz of [-.96, .96]) blockers.push(post(forge.x + dx, forge.z + dz, .21));
+  blockers.push(post(forge.x + 1.60, forge.z + .50, .33));
   HUB_PYRES.forEach((p, i) => {
     props.push({ model: i % 2 ? 'ashPyre0' : 'ashPyre1', x: p.x, z: p.z, yaw: i * 1.3, s: S, lit: p.boss });
     blockers.push(post(p.x, p.z, 1.9 * S));

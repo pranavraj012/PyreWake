@@ -38,3 +38,19 @@ All other models, animation, shaders and effects, and all other sound, are origi
 The three chapter tracks above were downloaded from their composer-uploaded OpenGameArt pages and their CC0 links verified on 2026-12-04. CC0 permits copying, modification and distribution, including commercial use: https://creativecommons.org/publicdomain/zero/1.0/ . No payment or account was required. Credits are retained, including the two named vocal performers on "Fall of Nightmares".
 
 All three were adjusted with constant gain to approximately -18 LUFS, preserving the source dynamics, and encoded as 44.1 kHz stereo MP3 at 192 kbit/s. Runtime loop points skip the silent tails (and the 1.25-second leading silence of "Fall of Nightmares"); the recordings were not rearranged. File lengths, exact gains, original download URLs, and SHA-256 hashes of source and shipped files are in `public/music/chapter-credits.json`. Original source pages and downloads are retained locally under ignored `assets_src/music/unburned/`.
+
+## Score library
+
+The [score library](assets/music/README.md) records the licenses, credits and edits for the six tracks in the Dev Menu’s music player. The player displays attribution alongside each recording.
+
+## Pyrekeeper skin material
+
+The complexion uses a fictional portrait generated for this project with OpenAI’s image generation tool. The forge maps its skin-color variation onto the sculpt and masks the eye openings and nostrils. The Pyrekeeper’s fire eye is rendered separately. [Complexion source](assets/materials/keeper-complexion-source.webp) · [Texture bake](forge/keeperComplexion.ts)
+
+The face uses an original [skin detail tile](assets/materials/keeper-skin.webp) created with the built-in image generation tool. `forge/textures.ts` packs its color, fine surface relief and roughness for the two game texture resolutions.
+
+<details><summary>Generation prompt</summary>
+
+Square, seamless tileable PBR base color material scan for a weathered fantasy game character. A close, flat 6 by 6 centimeter patch of natural deep umber human cheek skin, including shallow pores of varying tiny diameters, fine crossing creases, subtle warm red and cool brown pigmentation variation, barely visible sparse charcoal soot grains caught in the skin. Uniform diffuse cross-polarized illumination. Anatomically featureless swatch from edge to edge. No facial features or outlines, no eyes, nose, lips, eyebrows, head, hair, fabric, painted ornaments, labels, scale marks, gradients, shadows, light reflections, or borders. Human skin, naturally matte, living, with fine-grained microtexture. Original game material, orthographic, seamless all four sides.
+
+</details>

@@ -7,6 +7,7 @@ export const CH = [
   'la', 'le', 'll', 'lg', 'xl',                  // left hand, lg = 1 grips the weapon
   'tw', 'air',                                   // whole-body spin; air > 0 releases the feet from the floor
   'flx', 'fly', 'flz', 'flw', 'flp', 'frx', 'fry', 'frz', 'frw', 'frp', // feet: offset, yaw, heel pitch
+  'lflex',                                       // free wrist flexion, positive toward the palm
 ] as const;
 export type Ch = typeof CH[number];
 export type Key = Partial<Record<Ch, number>> & { t: number };

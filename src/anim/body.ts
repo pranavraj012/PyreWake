@@ -103,6 +103,10 @@ export class Body {
     if (lg > 0.01) { const d = this.outside(tL.clone()).sub(tL); if (d.lengthSq() > 1e-8) { tR.addScaledVector(d, lg); this.outside(tR); grip(); } }
     this.outside(tL);
     const fL = arm('L', tL, g('xl'));
+    if (g('lflex')) {
+      const hand = r.i('hand.L');
+      r.setRot(hand, this.q2.copy(r.rot[hand]).multiply(this.q.setFromAxisAngle(BACK, g('lflex') * D)));
+    }
     if (qL && this.spec.wrist) qL = this.wristFrame(fL, this.blade, dL, g('bo'), this.spec.wrist).q;
     if (qL) { const k2 = r.i('hand.L'); handed('L', r.rot[k2].clone().slerp(qL, lg)); }
     // a forearm turns along its length: half the hand's twist about the forearm goes into the forearm, so the wrist does not wring like a cloth

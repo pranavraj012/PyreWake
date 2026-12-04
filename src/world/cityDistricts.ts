@@ -1,6 +1,10 @@
 import { arcade, hangingLine, houseFront, pavilion, watchTower } from './cityArchitecture.ts';
+import { ashfieldWorkGround, ashfieldWorksites } from './ashfieldWorksites.ts';
+import { burningHabitation, streetApron } from './burningStreetHabitation.ts';
 import { pilgrimRoad, reeds, ridge, ringCourse, roadPaving } from './cityGround.ts';
 import { chainWinch, cinderBarbican, ferrySluice, graveCourt, marketLoggia, processionSanctuary, wardCanopy } from './cityLandmarks.ts';
+import { ghatWorksites } from './ghatWorksites.ts';
+import { lastPyreHabitation } from './lastPyreHabitation.ts';
 import { BASALT, CHAR, LIME, LINEN, PAVER, SANDSTONE, SLATE, Masonry } from './masonry.ts';
 import type { Reach } from './reach.ts';
 
@@ -21,11 +25,15 @@ export function burningDistrict(reach: Reach, section: Section) {
       const x = faceX + side * setback, variant = row + (side < 0 ? 2 : 5) + (market ? 2 : rise ? 1 : 0);
       const lowRoof = market ? side > 0 && row % 3 !== 0 : rise ? row % 3 === 1 || row > 4 : side < 0 && row % 3 === 2;
       const streetLevel = market && side > 0 && z > -34 && z < -18 ? 1.2 : 0;
-      b.at(x, streetLevel, z, -side * quarterTurn, 1, () => houseFront(b, w - .33, 4.1 + b.random() * 1.7, variant, 'market', lowRoof));
+      b.at(x, streetLevel, z, -side * quarterTurn, 1, () => {
+        houseFront(b, w - .33, 4.1 + b.random() * 1.7, variant, 'market', lowRoof);
+        if (!crossesAlley) streetApron(b, w - .18, 1.65 + setback);
+      });
       if (!b.simple && row === (side > 0 ? 3 : 5)) b.at(x + side * 7.5, .1, z - 1.3, -side * quarterTurn, 1, () => watchTower(b, 10 + row * .63, 2.0, 'spire'));
       cursor -= w;
     }
   });
+  section('burning street work and household objects', true, b => burningHabitation(b, reach));
   section('processional gate and skyline', true, b => {
     b.at(0, 0, end, 0, 1, () => {
       if (market) marketLoggia(b);
@@ -68,6 +76,7 @@ function memorialHall(b: Masonry, w: number, h: number) {
 }
 
 export function lastPyreDistrict(reach: Reach, section: Section) {
+  section('Last Pyre work and rest places', true, lastPyreHabitation);
   section('circular memorial floor', false, b => {
     pilgrimRoad(b, -23.6, -8, () => 0, 3.35);
     pilgrimRoad(b, 4.3, 22.6, z => Math.sin(z * .12) * .45, 4.23);
@@ -106,11 +115,18 @@ function kiln(b: Masonry, r: number, height: number) {
 
 export function ashDistrict(reach: Reach, section: Section) {
   const pyres = reach.id === 'pyres', road = reach.id === 'road';
+  if (!road) {
+    section('worn worksite treads', false, b => ashfieldWorkGround(b, reach.id));
+    section('ashfield workstations and tools', true, b => ashfieldWorksites(b, reach.id));
+  }
   section('worn funerary paths', false, b => {
     if (pyres) {
       pilgrimRoad(b, -58, 20, z => z < 0 ? Math.min(24, Math.max(0, -z - 7) * .5) + Math.sin(z * .15) * 1.05 : Math.sin(z * .17), 3.35);
       for (const p of reach.props ?? []) if (p.model.startsWith('ashPyre')) ringCourse(b, p.x, p.z, 2.3 * (p.s ?? 1), 2.71 * (p.s ?? 1), 19, true);
-    } else if (road) pilgrimRoad(b, -145, -64, z => 24 + Math.sin(z * .11) * .79, 3.8);
+    } else if (road) {
+      pilgrimRoad(b, -145, -64, z => 24 + Math.sin(z * .11) * .79, 3.8);
+      ashfieldWorkGround(b, reach.id);
+    }
     else {
       pilgrimRoad(b, -219, -152, z => 24 + Math.sin(z * .1) * 1.01, 2.75);
       ringCourse(b, 24, -186, 10.32, 10.74, 46, true);
@@ -128,6 +144,7 @@ export function ashDistrict(reach: Reach, section: Section) {
       b.at(11.2, 1.3, -79.6, quarterTurn, 1, () => arcade(b, 2, 5.6, 4.4, 2.5));
       b.at(39.4, .3, -143.2, -.17, 1, () => kiln(b, 3.52, 12.9));
       b.at(8, .3, -151.2, .09, 1, () => memorialHall(b, 17.0, 4.3));
+      ashfieldWorksites(b, reach.id);
     } else {
       b.at(24, 0, -221.1, 0, 1, () => graveCourt(b));
       b.at(42.2, .4, -221.8, -.1, 1, () => memorialHall(b, 18.4, 4.1));
@@ -187,6 +204,7 @@ export function hillDistrict(reach: Reach, section: Section) {
 
 export function ghatDistrict(reach: Reach, section: Section) {
   const steps = reach.id === 'ferry-steps', toll = reach.id === 'toll-quay', z = steps ? -38 : toll ? -53 : -51;
+  section('mooring lines and river work', true, b => ghatWorksites(b, reach));
   section('flooded waterworks', true, b => {
     if (steps) {
       b.at(-16.6, -1.4, z + .6, -.2, 1, () => ferrySluice(b));

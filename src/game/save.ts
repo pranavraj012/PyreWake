@@ -2,6 +2,7 @@
 // in play, and a version number. Migrations run in order when an older file is read. A file that cannot be
 // read is copied aside under a corrupt key, the player starts fresh, and the player is told (never throws).
 import { type Progress, fresh, flaskCapacity, progress, replaceProgress, RULES, WEAPON_KINDS, type WeaponKind } from './progress';
+import { isDevMode } from '../dev/routes.ts';
 
 export const SAVE_KEY = 'pyrewake.save.v1';
 export const SLOT_COUNT = 3;
@@ -27,8 +28,16 @@ export type LoadNotice =
   | { kind: 'newer'; version: number; copyKey: string | null }         // written by a later build: copied aside, fresh
   | { kind: 'unavailable' };                                           // no storage: play in memory only
 
-/** The browser's localStorage, or null where it cannot be reached (private windows, blocked site data). */
+const devSaves = new Map<string, string>();
+const devStore: SaveStore = {
+  getItem: key => devSaves.get(key) ?? null,
+  setItem: (key, value) => { devSaves.set(key, value); },
+  removeItem: key => { devSaves.delete(key); },
+};
+
+/** The campaign save store, with a temporary per-page store for developer previews. */
 export function defaultStore(): SaveStore | null {
+  if (isDevMode()) return devStore;
   try {
     const s = globalThis.localStorage;
     return s ?? null;

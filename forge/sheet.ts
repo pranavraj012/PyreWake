@@ -4,7 +4,7 @@ import { type V3, add, clamp, cross, mul, norm, sub, rng, noise } from './sdf.ts
 
 const empty = (): Mesh => ({ pos: [], nrm: [], si: [], sw: [], col: [], idx: [] });
 
-export interface SheetOpt { nu: number; nv: number; mat: number; tatter?: number; weights: (u: number, v: number) => [number, number][]; seed?: number; /** Material of the inside face. */ inner?: number }
+export interface SheetOpt { nu: number; nv: number; mat: number; tatter?: number; weights: (u: number, v: number) => [number, number][]; seed?: number; /** Material of the inside face. */ inner?: number; thickness?: number }
 /** Double-sided cloth sheet from a point function; v runs down the cloth. */
 export function sheet(f: (u: number, v: number) => V3, o: SheetOpt): Mesh {
   const m = empty(), { nu, nv } = o, seed = o.seed ?? 1;
@@ -15,7 +15,7 @@ export function sheet(f: (u: number, v: number) => V3, o: SheetOpt): Mesh {
     const base = m.pos.length / 3;
     for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) {
       const q = at(i, j), n = mul(norm(cross(sub(at(i, j + 1), at(i, j - 1)), sub(at(i + 1, j), at(i - 1, j)))), side);
-      m.pos.push(...add(q, mul(n, 0.003))); m.nrm.push(...n);
+      m.pos.push(...add(q, mul(n, (o.thickness ?? 0.006) * 0.5))); m.nrm.push(...n);
       const w = o.weights(i / nu, j / nv).sort((a, b) => b[1] - a[1]).slice(0, 4), s = w.reduce((a, b) => a + b[1], 0);
       for (let c = 0; c < 4; c++) { m.si.push(w[c]?.[0] ?? 0); m.sw.push(w[c] ? w[c][1] / s : 0); }
       const l = add(add(at(i - 1, j), at(i + 1, j)), mul(q, -2)), cv = -(l[0] * n[0] + l[1] * n[1] + l[2] * n[2]);

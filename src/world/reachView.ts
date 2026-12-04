@@ -210,7 +210,8 @@ export function buildReach(reach: Reach, tex: TexSet, tier: Tier, pieces: Map<st
       hiDist: yardCanopy ? 160 : phone ? 22 : HI_DIST, hiK: phone ? 3 : 5, hiMin: phone ? 8 : 12,
       cullDist: SMALL.has(model) ? (phone ? SMALL_CULL / 2 : SMALL_CULL) : Infinity, depth: DEPTH.inst,
       cullK: phone && !far ? 18 : undefined, cullMin: 45,
-      cast: model !== 'ashStrip' && model !== 'ashBanyan' && !far && model !== 'ashBones',
+      cast: model !== 'ashStrip' && model !== 'ashBanyan' && !far && model !== 'ashBones'
+        && !(phone && reach.id === 'road' && (SMALL.has(model) || model === 'ashPole')),
     }));
   }
   for (const e of reach.entities) {

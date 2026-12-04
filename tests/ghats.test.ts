@@ -42,6 +42,13 @@ describe('the river road', () => {
     for (let z = 38; z >= -17; z -= 0.25) step(z);
     const passage = reach.exits.find(exit => exit.to.reach === 'lamp-banks')!;
     expect(passage.boss).toBeUndefined();
+    // The western stone pier is the onward route. Its lamps and mooring posts leave the centre open.
+    let west = { x: -7, z: -10, h: groundAt(reach, -7, -10)! };
+    for (let z = -10.25; z >= -17; z -= .25) {
+      west = walk(reach, west, pushOut(reach.blockers, -7, z));
+      expect(west).toMatchObject({ x: -7, z, fell: false });
+    }
+    expect(exitAt(reach, west.x, west.z, () => false)).toBe(passage);
     const banks = GHATS.reaches[passage.to.reach];
     expect(groundAt(banks, passage.to.x, passage.to.z)).not.toBeNull();
     const quayPassage = banks.exits.find(exit => exit.to.reach === 'toll-quay')!;

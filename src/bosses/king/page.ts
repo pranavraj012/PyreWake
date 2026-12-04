@@ -311,14 +311,15 @@ function wireKing(k: WireKit<KingParts>): Wired {
           omen(0);
           dir.inkWant = 0;
           dir.dark = 0;
-          intro.start();
+          if (c.Q.has('dev') && c.Q.get('scene') === 'prologue') begin();
+          else intro.start();
         }
         ev = [];
       } else if (intro.active) {
         if (intro.t > 0.6 && ev.some(e => !e.up)) intro.skip();
         else mz = intro.step(dt, t);
         if (!intro.active) {
-          if (settings.learned) begin();
+          if (settings.learned || c.Q.has('dev')) begin();
           else train();
         }
         ev = [];

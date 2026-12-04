@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { Tier } from '../core/quality.ts';
 
 const BASE = import.meta.env.BASE_URL + 'baked/';
-export const LAYERS = 8;
+export const LAYERS = 9;
 
 let LOD = '';
 export const useLowLod = () => { LOD = '.lo'; };
@@ -28,12 +28,15 @@ export async function loadGeo(name: string, lod = LOD): Promise<THREE.BufferGeom
 }
 
 export const loadJson = async (n: string) => (await fetch(`${BASE}${n}.json?v=${__V__}`)).json();
-export interface TexSet { col: THREE.DataArrayTexture; nrm: THREE.DataArrayTexture; avg: THREE.Vector3[] }
+export interface TexSet { col: THREE.DataArrayTexture; nrm: THREE.DataArrayTexture; avg: THREE.Vector3[]; keeperComplexion?: THREE.DataTexture }
 export async function loadTextures(tier: Tier, aniso: number): Promise<TexSet> {
   const S = tier.tex, col = new Uint8Array(S * S * 4 * LAYERS), nrm = new Uint8Array(S * S * 4 * LAYERS), avg: THREE.Vector3[] = [];
   const cv = new OffscreenCanvas(S, S), cx = cv.getContext('2d', { willReadFrequently: true })!;
   const read = async (n: string) => { const bm = await createImageBitmap(await (await fetch(`${BASE}tex/${n}?v=${__V__}`)).blob(), { colorSpaceConversion: 'none' }); return bm; };
-  const all = await Promise.all(Array.from({ length: LAYERS }, (_, i) => Promise.all([read(`${i}_c${S}.webp`), read(`${i}_n${S}.webp`)])));
+  const [all, complexion] = await Promise.all([
+    Promise.all(Array.from({ length: LAYERS }, (_, i) => Promise.all([read(`${i}_c${S}.webp`), read(`${i}_n${S}.webp`)]))),
+    read('keeper-complexion.webp').catch(() => undefined),
+  ]);
   all.forEach(([c, n], i) => {
     cx.drawImage(c, 0, 0); const d = cx.getImageData(0, 0, S, S).data; col.set(d, i * S * S * 4);
     const s = [0, 0, 0]; for (let p = 0; p < d.length; p += 64) for (let k = 0; k < 3; k++) s[k] += Math.pow(d[p + k] / 255, 2.2);
@@ -44,5 +47,18 @@ export async function loadTextures(tier: Tier, aniso: number): Promise<TexSet> {
     const t = new THREE.DataArrayTexture(d, S, S, LAYERS); t.format = THREE.RGBAFormat; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter;
     t.generateMipmaps = true; t.anisotropy = aniso; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t;
   };
-  return { col: mk(col, true), nrm: mk(nrm, false), avg };
+  let keeperComplexion: THREE.DataTexture | undefined;
+  if (complexion) {
+    const { width, height } = complexion;
+    const context = new OffscreenCanvas(width, height).getContext('2d', { willReadFrequently: true })!;
+    context.drawImage(complexion, 0, 0);
+    const pixels = new Uint8Array(context.getImageData(0, 0, width, height).data);
+    complexion.close();
+    keeperComplexion = new THREE.DataTexture(pixels, width, height);
+    keeperComplexion.generateMipmaps = true;
+    keeperComplexion.minFilter = THREE.LinearMipmapLinearFilter;
+    keeperComplexion.magFilter = THREE.LinearFilter;
+    keeperComplexion.needsUpdate = true;
+  }
+  return { col: mk(col, true), nrm: mk(nrm, false), avg, keeperComplexion };
 }

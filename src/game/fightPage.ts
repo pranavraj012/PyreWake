@@ -43,6 +43,7 @@ import type { Ruin } from '../arena/ruin.ts';
 import { mountTheatre, type MomentPlan } from '../dev/theatre.ts';
 import { BOSSES, type BossId } from '../bosses/index.ts';
 import { campaignBattle } from '../world/bossReturn.ts';
+import { devHref, devScene, isDevMode } from '../dev/routes.ts';
 import { campaignLoadout } from './campaignLoadout.ts';
 import { progress } from './progress.ts';
 
@@ -249,10 +250,14 @@ export async function fightPage<P extends Parts>(c: Ctx, spec: FightPageSpec<P>)
   // a still frame (a shot, the workbench) draws with no HUD, no sound, no quality drift and no page-hide pause
   const quiet = !!(SHOT || BENCH);
   const replay = Q.has('replay');
-  const campaign = campaignBattle(Q, spec.bossId);
+  const dev = isDevMode(Q), preview = devScene(Q);
+  const campaign = dev ? null : campaignBattle(Q, spec.bossId);
   const loadout = campaignLoadout(campaign && !quiet && !Q.has('moment') && !Q.has('train') ? progress.get() : null);
   status(spec.status);
-  if (!quiet) sound.load();
+  if (!quiet) {
+    sound.load();
+    if (dev) sound.startScore();
+  }
   const tex = await loadTextures(tier, Math.min(8, renderer.capabilities.getMaxAnisotropy()));
   const lod = tier.name === 'high' ? '.lo' : '.xs';
   const surf: Surf = o => surface(tex, tier, o);
@@ -290,7 +295,7 @@ export async function fightPage<P extends Parts>(c: Ctx, spec: FightPageSpec<P>)
   const prompts = new Prompts();
   const hud = new Hud(app, input, spec);
   fight.furnish(arena.ruin.props);
-  fight.passive = !!(quiet || Q.has('still'));
+  fight.passive = !!(quiet || preview || Q.has('still'));
   const still = fight.passive;
   arena.ruin.fx = fx;
   arena.ruin.dust = dust;
@@ -316,7 +321,7 @@ export async function fightPage<P extends Parts>(c: Ctx, spec: FightPageSpec<P>)
   };
   let victorySaved = false;
   const finishVictory = () => {
-    if (victorySaved || fight.phase !== 'won' || replay || Q.has('moment') || quiet) return;
+    if (victorySaved || fight.phase !== 'won' || dev || replay || Q.has('moment') || quiet) return;
     victorySaved = true;
     campaign?.won();
     saveSettings({ beaten: settings.beaten | spec.beaten });
@@ -352,7 +357,7 @@ export async function fightPage<P extends Parts>(c: Ctx, spec: FightPageSpec<P>)
     follow.snap(m, sim);
     wired.turnEnd();
   };
-  const direct = spec.direct ? spec.direct(c) : !!(SHOT || Q.has('nointro') || Q.has('turn') || Q.has('round2') || Q.has('moment'));
+  const direct = dev && !Q.has('train') || (spec.direct ? spec.direct(c) : !!(SHOT || Q.has('nointro') || Q.has('turn') || Q.has('round2') || Q.has('moment')));
   m.z = direct ? 5.2 : 15.5;
   /** The one reset: every death, the retry, the menu and a fresh start run it (Fight resets the fight, this clears the page). */
   fight.onReset = () => {
@@ -404,12 +409,16 @@ export async function fightPage<P extends Parts>(c: Ctx, spec: FightPageSpec<P>)
     sound.score?.set('still');
     menu.show();
   };
-  hud.onMenu = campaign || replay ? () => { location.search = ''; } : toMenu;
+  const toDevMenu = () => { location.search = devHref(Q); };
+  hud.onMenu = dev ? toDevMenu : campaign || replay ? () => { location.search = ''; } : toMenu;
   hud.onResume = regainFullscreen;
   hud.next = '';
   hud.onSkip = () => {};
   wired.hudOverride?.(hud);
-  if (campaign) {
+  if (dev) {
+    hud.next = 'Dev menu';
+    hud.onNext = toDevMenu;
+  } else if (campaign) {
     hud.next = campaign.onwardLabel;
     hud.onNext = campaign.onward;
     hud.setCampaignRetreat(campaign.retreatLabel, campaign.retreat);
@@ -562,6 +571,26 @@ export async function fightPage<P extends Parts>(c: Ctx, spec: FightPageSpec<P>)
     intro.rest();
     if (campaign || replay) startIntro();
     else { menu.show(); if (Q.has('train')) menu.train(); }
+  } else if (dev && !quiet && !Q.has('moment') && !Q.has('turn') && !Q.has('round2')) {
+    if (preview === 'intro' || preview === 'prologue') {
+      m.revive(0, 12.2, Math.PI);
+      pv.reset();
+      intro.rest();
+      if (preview === 'prologue') startIntro();
+      else { intro.start(); bars(true); }
+    } else {
+      begin();
+      if (preview === 'turn') {
+        fight.damage(fight.bossHp + 1, 3, true, 0, 'fire');
+        fight.raise({ k: 'half' });
+      } else if (preview === 'ending') {
+        round2();
+        fight.damage(fight.bossHp + 1, 3, true, 0, 'fire');
+        fight.raise({ k: 'finish' });
+        m.revive(sim.x, sim.z + 2.8, Math.PI);
+        m.begin('finale');
+      }
+    }
   }
   document.body.classList.toggle('fps', Q.has('fps'));
   document.body.classList.add('ready');

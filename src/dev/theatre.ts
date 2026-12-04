@@ -63,7 +63,7 @@ export function mountTheatre(h: TheatreHost): { boot(): void; replay(name: strin
     replay,
     boot() {
       const name = momentFromQuery(h.Q, h.boss); if (name) replay(name);
-      if (import.meta.env.DEV && h.Q.has('dev')) devPanel(h, replay, () => last);
+      if (import.meta.env.DEV && h.Q.has('dev') && !h.Q.has('scene') && !h.Q.has('bench')) devPanel(h, replay, () => last);
     },
   };
 }

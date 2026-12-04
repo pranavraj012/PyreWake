@@ -32,6 +32,8 @@ import { Moods } from './world/mood.ts';
 import { Spawns, type Spawn } from './world/spawns.ts';
 import { freeLohar, loharFreed, sendLoharToHub } from './world/lohar.ts';
 import { TEST_REGION } from './world/regions/test.ts';
+import { CAMPAIGN_REGIONS, reachArrival } from './world/regions/index.ts';
+import { devHref, isDevMode } from './dev/routes.ts';
 import { ASHFIELDS } from './world/regions/ashfields.ts';
 import { GHATS, TOLL_TAKERS } from './world/regions/ghats.ts';
 import { HILL_ROAD } from './world/regions/hillRoad.ts';
@@ -73,7 +75,7 @@ import { AMMAJI } from './story/people/ammaji.ts';
 import { LOHAR } from './story/people/lohar.ts';
 import type { Person } from './story/dialogue.ts';
 
-const REGIONS: Record<string, Region> = { test: TEST_REGION, ashfields: ASHFIELDS, ghats: GHATS, 'hill-road': HILL_ROAD, 'burning-street': BURNING_STREET, 'into-pyre': INTO_PYRE, hub: HUB };
+const REGIONS: Record<string, Region> = Object.fromEntries([TEST_REGION, ...CAMPAIGN_REGIONS].map(region => [region.id, region]));
 /** The baked set-dressing models the regions of module F use (public/baked/ash*.bin). */
 const PIECES = ['ashPyre0', 'ashPyre1', 'ashPyre2', 'ashBanyan', 'ashArch0', 'ashArch1', 'ashGrave0', 'ashGrave1', 'ashEarth', 'ashBowl', 'ashPole', 'ashStrip', 'ashShrine', 'ashGateClosed', 'ashGateOpen',
   // the edge (module F art pass): src/world/rim.ts places them
@@ -100,6 +102,7 @@ const tmpV = new THREE.Vector3();
 /** The world page. `regionId` names a region in REGIONS. */
 export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
   const { Q, tier, renderer, scene, cam, moon, moonDir, post, resize, input, app, focus, status, baseFov } = c;
+  const dev = isDevMode(Q), freePass = dev || Q.has('nofoes');
   let region = REGIONS[regionId];
   if (!region) throw new Error(`no region called "${regionId}"`);
   status('Walking in');
@@ -107,6 +110,9 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
 
   // the save: the slot in play is loaded into progress, and every change is written
   const saves: Saves = attachSaves();
+  if (dev && region === HUB && Q.get('arrive') === 'ember') {
+    progress.change(p => { p.burned = BOSSES.map(boss => boss.id); p.flags['campaign:complete'] = true; });
+  }
   if (progress.get().flags['campaign:complete'] && !campaignComplete(progress.get())) progress.change(p => { delete p.flags['campaign:complete']; });
   const checkpoint = progress.get().at;
   if (Q.has('resume') && REGIONS[checkpoint.region]) region = REGIONS[checkpoint.region];
@@ -192,7 +198,9 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
     inventory.open();
   };
   resumeButton.onclick = () => setPaused(false);
-  pause.querySelector<HTMLButtonElement>('[data-b=title]')!.onclick = () => { saves.write(); location.search = ''; };
+  const titleButton = pause.querySelector<HTMLButtonElement>('[data-b=title]')!;
+  if (dev) titleButton.textContent = 'Dev menu';
+  titleButton.onclick = () => { saves.write(); location.search = dev ? devHref(Q) : ''; };
   const exp = new ExploreCam();
   const place: Place = { reach: '', h: 0 };
   const v: Vitals = freshVitals(progress.get());
@@ -337,8 +345,9 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
     return { ...respawn(rg, v), region: rg.id };
   };
 
-  const arrive = Q.get('arrive'), at = Q.get('at');
+  const arrive = Q.get('arrive'), at = Q.get('at'), reach = dev ? Q.get('reach') : null;
   if (at) { const [r, x, z, yaw] = at.split(','); placeIn({ reach: r, x: +x, z: +z, yaw: yaw !== undefined ? +yaw : Math.PI }); }
+  else if (reach) placeIn(reachArrival(region, reach));
   else if (arrive === 'steps' && region === GHATS) placeIn(GHATS.start);
   else if (arrive === 'court') {
     // back from a boss: stand at the gate the fight was entered through
@@ -352,7 +361,7 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
   sound.score?.set(regionScore());
 
   let creditsPending = region === HUB && arrive === 'ember' && campaignComplete(progress.get());
-  if (region === ASHFIELDS && !Q.has('resume') && !at && !arrive && !checkpoint.shrine && !progress.get().burned.length) {
+  if (!dev && region === ASHFIELDS && !Q.has('resume') && !at && !arrive && !checkpoint.shrine && !progress.get().burned.length) {
     panel.say('Rest at the shrine to your left, then follow the pyres to the court of the Hanged King.', 7);
   }
   if (creditsPending) panel.say(FINAL_NOTES.dawn, 6);
@@ -412,7 +421,10 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
     if (e.repeat || busy() || document.body.classList.contains('paused')) return;
     if (e.code === 'KeyT' || e.code === 'Tab') { e.preventDefault(); extra.push({ a: 'lock', up: false }); }
   });
-  if (!Q.has('quiet')) sound.load();
+  if (!Q.has('quiet')) {
+    sound.load();
+    if (dev) { sound.startScore(); sound.score?.set(regionScore()); }
+  }
   for (const e of ['pointerdown', 'keydown', 'touchend']) addEventListener(e, () => { sound.unlock(); sound.startScore(); sound.score?.set(regionScore()); });
 
   /** The hero's blows and wounds as feel: sparks, a shove of the camera, a sound. */
@@ -512,7 +524,7 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
           } else {
             const boss = BOSSES.find(b => b.id === destination)!;
             saves.write();
-            location.search = `?boss=${boss.n}&from=${region.id}`;
+            location.search = dev ? devHref(Q, { boss: boss.n }) : `?boss=${boss.n}&from=${region.id}`;
             return;
           }
         } else placeIn(transit.to);
@@ -577,9 +589,9 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
       const w = wake(); progress.change(p => die(p, region.id, m.x, m.z)); go(w, NOTES.fall);
     } else if (st.exit && dying < 0) {
       const p = progress.get();
-      const riverCleared = p.burned.includes('river') || Q.has('nofoes');
-      const streetLock = Q.has('nofoes') ? null : streetPassageLock(st.exit, p);
-      let denied: string | null = !Q.has('nofoes') && emberPassageLock(st.exit, p) ? FINAL_NOTES.roadLocked : streetLock === 'hours' ? STREET_NOTES.roadLocked : streetLock === 'herald' ? STREET_NOTES.heraldGate : null;
+      const riverCleared = p.burned.includes('river') || freePass;
+      const streetLock = freePass ? null : streetPassageLock(st.exit, p);
+      let denied: string | null = !freePass && emberPassageLock(st.exit, p) ? FINAL_NOTES.roadLocked : streetLock === 'hours' ? STREET_NOTES.roadLocked : streetLock === 'herald' ? STREET_NOTES.heraldGate : null;
       if (st.exit.id === 'to-toll-quay' && !riverCleared && !p.flags[BOATWRIGHT]) {
         denied = 'Defeat the Boatwright to reach the Toll Quay.';
       } else if (st.exit.boss === 'river' && !riverCleared && !TOLL_TAKERS.every(id => p.flags[id])) {

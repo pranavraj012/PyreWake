@@ -5,9 +5,15 @@ type Floor = Extract<Slab, { kind: 'box' }>;
 const floor = (x0: number, x1: number, z0: number, z1: number, top: number): Floor => ({
   kind: 'box', x0, x1, z0, z1, top, unseen: true,
 });
-function flight(halfWidth: number, foot: number, level: number, count: number): Floor[] {
+export const HOSPICE_STAIRS = {
+  landing: { halfWidth: 4, foot: -4, level: 0.32, count: 8 },
+  ward: { halfWidth: 4, foot: -18, level: 0, count: 6 },
+  tread: 1.5, riser: 0.32,
+};
+function flight({ halfWidth, foot, level, count }: typeof HOSPICE_STAIRS.landing): Floor[] {
+  const { tread, riser } = HOSPICE_STAIRS;
   return Array.from({ length: count }, (_, i) => floor(
-    -halfWidth, halfWidth, foot - (i + 1) * 1.5, foot - i * 1.5, level + (i + 1) * 0.32,
+    -halfWidth, halfWidth, foot - (i + 1) * tread, foot - i * tread, level + (i + 1) * riser,
   ));
 }
 
@@ -18,13 +24,15 @@ export const SICK_BEDS = [
   { x: 6.5, z: -5.6 }, { x: -6.5, z: -8 }, { x: 6.4, z: -13.8 }, { x: -6.8, z: -13.7 },
 ];
 export const SICK_COT_HEIGHT = 0.46;
+export const HOSPICE_FERRY = { x: 4.85, y: -.14, z: 14.03, width: 1.35, height: 1.12, length: 1.30, yaw: .14 };
+export const HOSPICE_MOORINGS = [{ x: 3.83, z: 9.54 }, { x: 6.44, z: 9.48 }];
 
 const shoreRoute = [
-  floor(-7, 7, -4, 10, 0.32), ...flight(4, -4, 0.32, 8), floor(-7, 7, -28, -16, 2.88),
+  floor(-7, 7, -4, 10, 0.32), ...flight(HOSPICE_STAIRS.landing), floor(-7, 7, -28, -16, 2.88),
   floor(7, 12, -22, -17, 2.88),
 ];
 const wardRoute = [
-  floor(-6, 6, 1, 10, 0), floor(-10, 10, -18, 1, 0), ...flight(4, -18, 0, 6), floor(-7, 7, -42, -27, 1.92),
+  floor(-6, 6, 1, 10, 0), floor(-10, 10, -18, 1, 0), ...flight(HOSPICE_STAIRS.ward), floor(-7, 7, -42, -27, 1.92),
   floor(-12, -7, -36, -30, 1.92),
 ];
 function rail(route: Rect[]): Blocker[] { return wallsAround(route, bounds(route, 2), 0, 1); }
@@ -34,6 +42,11 @@ const shore: Reach = {
   blockers: [
     ...rail([shoreRoute[0], { x0: -4, x1: 4, z0: -16, z1: -4 }, ...shoreRoute.slice(-2)]),
     { kind: 'box', x0: 9.95, x1: 10.85, z0: -21.75, z1: -19.85, h: 0 },
+    ...HOSPICE_MOORINGS.map(p => post(p.x,p.z,.15)),
+    // The litter rests on trestles. Only the bed and its handles obstruct the path under the awning.
+    { kind: 'box', x0: 4.61, x1: 5.75, z0: -2.03, z1: 1.07, h: 0 },
+    ...[[-1.08,-1.76],[-1.08,1.76],[1.08,-1.76],[1.08,1.76]].map(([x,z]) =>
+      post(5.18 + x*Math.cos(-.09) + z*Math.sin(-.09), -.48 - x*Math.sin(-.09) + z*Math.cos(-.09), .075)),
   ],
   entities: [
     { kind: 'speak', id: 'ins:hill-ferry', x: -4.8, z: 2.8, name: 'Read the landing stone' },
@@ -49,6 +62,7 @@ const wards: Reach = {
   blockers: [
     ...rail([wardRoute[0], wardRoute[1], { x0: -4, x1: 4, z0: -27, z1: -18 }, ...wardRoute.slice(-2)]),
     post(-7.5, -2.4, 0.6),
+    { kind: 'box', x0: -6.91, x1: -5.99, z0: -11.98, z1: -10.04, h: 0 },
     ...SICK_BEDS.filter(b => !b.sleeper).map(b => ({ kind: 'box' as const, x0: b.x - 0.45, x1: b.x + 0.45, z0: b.z - 0.95, z1: b.z + 0.95, h: 0 })),
     post(-4.95, -34.8, 0.62), post(4.95, -34.8, 0.62),
     { kind: 'box', x0: -10.85, x1: -9.95, z0: -35.15, z1: -33.25, h: 0 },

@@ -16,13 +16,30 @@ import type { Weapon } from '../weapons/weapon.ts';
 const mix = (a: number, b: number, t: number) => a + (b - a) * t, DEG = Math.PI / 180, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), sst = (a: number, b: number, x: number) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 /** Unhurried and level: weight low, eyes ahead, the blade carried rather than swung. */
-const WALKP = makePose({ hy: -0.02, hp: 5, sp: 6, np: -8, ra: -96, re: -66, rl: 0.94, ba: -156, be: -30, la: 26, le: -74, ll: 0.9, xl: 10, flz: 0.02, frz: 0.02, frw: -7, flw: 7 });
+const WALKP = makePose({ hy: -0.042, hz: 0.008, hp: 4, sp: 4, np: -7, ra: -96, re: -66, rl: 0.94, ba: -156, be: -30, la: 26, le: -74, ll: 0.9, xl: 10, flz: 0.02, frz: 0.02, frw: -7, flw: 7 });
 /** Driving forward off the ball of the foot, sword hand low behind, blade trailing along the line of travel. */
-const RUNP = makePose({ hy: -0.06, hp: 12, sp: 11, np: -18, ra: -128, re: -60, rl: 0.84, ba: -170, be: -12, la: 30, le: -46, ll: 0.66, xl: 14, flz: 0.04, frz: 0.04, frw: -3, flw: 3 });
+const RUNP = makePose({ hy: -0.082, hz: 0.018, hp: 11, sp: 7, np: -16, ra: -128, re: -60, rl: 0.84, ba: -170, be: -12, la: 30, le: -46, ll: 0.66, xl: 14, flz: 0.04, frz: 0.04, frw: -3, flw: 3 });
 
 const FEET = CH.map(c => /^f[lr]/.test(c)), LOWER = CH.map(c => /^h/.test(c));
 const damp = (a: number, b: number, rate: number, dt: number) => mix(a, b, 1 - Math.exp(-rate * dt));
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+
+// Eight poses per loop, starting at left contact. Each wrist describes a loop:
+// the returning hand passes the hip lower than the hand driving forward.
+const RUN_HAND_Z = [-0.19, -0.205, -0.038, 0.195, 0.274, 0.26, 0.132, -0.064];
+const RUN_HAND_Y = [-0.31, -0.27, -0.255, -0.185, -0.135, -0.182, -0.318, -0.376];
+const GRIP_Z = [-0.013, -0.004, -0.025, -0.079, -0.119, -0.132, -0.101, -0.052];
+const GRIP_Y = [-0.416, -0.431, -0.446, -0.445, -0.426, -0.402, -0.394, -0.401];
+const GRIP_SWIVEL = [-23, -21, -20, -22, -26, -28, -27, -25];
+// One curve per *step*. Compress after contact, unload through toe-off, then fall into the next step.
+const RUN_HEIGHT = [0.002, -0.022, -0.036, -0.026, -0.002, 0.023, 0.034, 0.025];
+function cycleSample(keys: readonly number[], phase: number) {
+  const u = (phase - Math.floor(phase)) * keys.length;
+  const i = Math.floor(u), t = u - i, n = keys.length;
+  const a = keys[i], b = keys[(i + 1) % n];
+  const da = (b - keys[(i + n - 1) % n]) * 0.5, db = (keys[(i + 2) % n] - a) * 0.5;
+  return a + t * (da + t * (3 * (b - a) - 2 * da - db + t * (2 * (a - b) + da + db)));
+}
 
 export class PlayerView {
   /** World height of the surface under the hero. */
@@ -41,6 +58,10 @@ export class PlayerView {
   private hasFeet = false;
   private settle = 1;
   private settleFrom = [0, 0, 0, 0];
+  private readonly outgoingFeet = [V(), V()];
+  private readonly settleLocal = V();
+  private readonly hip = V();
+  private readonly hipAngles = new THREE.Euler(0, 0, 0, 'YXZ');
   private footYaw = 0;
   /** What casts the body's shadow: the mesh itself, or a stand-in. */ shadow!: THREE.Object3D; mesh: THREE.SkinnedMesh; weapon: THREE.Mesh; blade: Ribbon; eye: Ribbon; ghosts: Ghosts; fx: Fx; arm: Weapon;
   pose: Pose = new Float32Array(N); private src = new Float32Array(N); private tmp = new Float32Array(N); private inert = new Inertial(); private source = ''; private wasGait = false;
@@ -84,27 +105,48 @@ export class PlayerView {
     add('nw', Math.sin(this.time * 0.43) * 4 * rest * calm);
     add('hx', (0.013 + shift * 0.017) * rest * calm); add('hr', shift * 1.8 * rest * calm); add('sr', -shift * 2.7 * rest * calm);
     // phase 0 = left heel down. Left leg forward means left hip forward, right shoulder forward, left arm back.
-    const T = Math.PI * 2, ph = this.stride.phase, D = this.stride.duty, c = Math.cos(T * ph), mid = Math.cos(T * (ph - D / 2)), bob = Math.cos(2 * T * (ph - D / 2)), w = mv;
-    const hipA = 6 + 5 * run, chA = 5 + 6 * run;
-    add('hw', -c * hipA * w); add('sw', c * (hipA + chA) * w); add('nw', -c * chA * 0.85 * w);
-    add('hr', mid * (4 - 1.8 * run) * w); add('sr', -mid * 3 * w); add('hx', mid * (0.024 - 0.013 * run) * w);
-    add('hy', bob * mix(0.016, -0.042, run) * w); add('sp', -bob * 2.8 * run * w);
+    const T = Math.PI * 2, ph = this.stride.phase, D = this.stride.duty, w = mv;
+    const c = Math.cos(T * ph), shoulder = Math.cos(T * (ph - 0.035));
+    const mid = Math.cos(T * (ph - D * 0.48)), load = Math.cos(2 * T * (ph - D * 0.49));
+    const rise = Math.cos(2 * T * (ph - 0.27));
+    const hipA = 5.5 + 2.5 * run, chA = 4.5 + 2.2 * run;
+    add('hw', -c * hipA * w); add('sw', (c * hipA + shoulder * chA) * w); add('nw', -shoulder * chA * 0.88 * w);
+    add('hr', mid * (3.6 - 0.8 * run) * w); add('sr', -mid * 3.1 * w); add('hx', mid * (0.031 - 0.011 * run) * w);
+    // Vault over the straightening support leg when walking. At speed, absorb the strike then rise into flight.
+    add('hy', mix(rise * 0.021, cycleSample(RUN_HEIGHT, ph * 2) * (1 + 0.16 * spr), run) * w);
+    const recoil = Math.cos(2 * T * (ph - D * 0.60));
+    add('hp', load * 1.8 * run * w);
+    add('sp', (recoil * 2.6 - load * 1.3) * run * w);
+    add('np', -(recoil * 2.4 + load * 0.5) * run * w);
     const brake = Math.max(0, -this.push);
     add('hz', this.push * 0.005); add('hy', -brake * 0.006);
-    add('hp', 5 * spr + this.push * 0.66); add('sp', 6 * spr + this.push * 0.78);
-    add('np', -(5 * spr + this.push * 1.05));
+    add('hp', 5 * spr + this.push * 0.58); add('sp', 3 * spr + this.push * 0.56);
+    add('np', -(6 * spr + this.push * 1.05));
     add('hr', this.lean); add('sr', this.lean * 0.44); add('hx', this.lean * 0.003);
     add('hw', -this.pivot * 0.45); add('sw', this.pivot * 0.72); add('nw', this.pivot * 0.55);
-    // arms swing fore and aft from the shoulder, elbows bending more as the pace rises
-    const arm = (th: number, out_: number) => { const d = V(out_, -Math.cos(th * DEG), Math.sin(th * DEG)).normalize(); return [Math.atan2(d.x, d.z) / DEG, Math.asin(d.y) / DEG]; };
     // turning: the body banks into the turn and the outside arm swings wide for balance
     const bank = Math.max(-1, Math.min(1, this.lean / 12)) * mv, outL = Math.max(0, -bank) * 0.3, outR = Math.max(0, bank) * 0.22;
     // the free hand runs a real path from the shoulder: up and in toward the chest going forward, elbow closing; down by the hip going back, elbow opening
-    const fwd = Math.max(0, -c), bwd = Math.max(0, c), hx = (0.05 - 0.13 * run * fwd + 0.04 * bwd) + outL * 0.25, hy = mix(-0.42, -0.2, run) * fwd + mix(-0.47, -0.42, run) * bwd + mix(-0.47, -0.36, run) * (1 - fwd - bwd), hz = 0.08 + (0.12 + 0.06 * run) * fwd - (0.06 + 0.03 * run) * bwd;
+    const pump = (1 - Math.cos(T * (ph - 0.055))) / 2;
+    const hx = mix(0.095, 0.045 - 0.09 * run, pump) + outL * 0.25;
+    const hy = mix(mix(-0.48, -0.405, pump * pump), cycleSample(RUN_HAND_Y, ph) + 0.018 * spr, run);
+    const hz = mix(mix(-0.08, 0.19, pump), cycleSample(RUN_HAND_Z, ph) * (1 + 0.09 * spr), run);
     const chest = (out[IX.hw] + out[IX.sw]) * w, hl = Math.hypot(hx, hy, hz); set('la', Math.atan2(hx, hz) / DEG + chest, w); set('le', Math.asin(hy / hl) / DEG + 16 * outL, w); set('ll', Math.min(0.97, hl / this.body.armLen), w); set('xl', 8 + 6 * run, w);
-    // the sword hand stays in front of the hip and pumps a little against the free one; the blade hangs back and down, tip near the stone
-    const thR = c * (4 + 3 * run) + 4 - 6 * run, [raz, rel] = arm(thR, -0.3 - outR);
-    set('ra', raz + chest * 0.6, w); set('re', rel + 6 * run + 10 * outR, w); set('rl', 0.9 - 0.08 * run, w); set('xr', -8, w); set('ba', -148 + c * 2 * w, w); set('be', -22 + 4 * run + Math.sin(2 * T * ph) * 1.5 * w - 3 * spr, w);
+    // The loaded hand stays low by the hip. Its stroke is shorter than the empty hand's.
+    const thR = (shoulder * 6 + 4) * DEG, lateral = -0.31 - outR;
+    const walkAz = Math.atan2(lateral, Math.sin(thR)) / DEG, walkEl = Math.asin(-Math.cos(thR) / Math.hypot(1, lateral)) / DEG;
+    const gx = -0.148 - outR * 0.26, gy = cycleSample(GRIP_Y, ph), gz = cycleSample(GRIP_Z, ph) - 0.024 * spr;
+    const gl = Math.hypot(gx, gy, gz);
+    set('ra', mix(walkAz + chest * 0.6, Math.atan2(gx, gz) / DEG, run), w);
+    set('re', mix(walkEl, Math.asin(gy / gl) / DEG, run) + 10 * outR, w);
+    set('rl', mix(0.9, gl / this.body.armLen, run), w);
+    set('xr', mix(-8, cycleSample(GRIP_SWIVEL, ph), run), w);
+    add('lflex', 5 * Math.sin(T * (ph - 0.10)) * run * w);
+    // Steel follows the grip late, then settles down and out beside the cape.
+    const walkBlade = Math.cos(T * (ph - 0.10)), runBlade = Math.cos(T * (ph - 0.17));
+    set('ba', mix(-148 + 2 * walkBlade, -150 + 3 * runBlade - bank * 4, run), w);
+    set('be', mix(-22 + 1.8 * walkBlade, -20 - 3.2 * runBlade, run) - 2 * spr, w);
+    set('bo', run * (7 + runBlade * 4), w);
     add('sr', bank * 6); add('nr', -bank * 5);
     // guard: the upper body belongs to the weapon, the hips keep walking
     this.guardK = damp(this.guardK, m.guarding ? 1 : 0, m.guarding ? 32 : 13, dt);
@@ -148,6 +190,25 @@ export class PlayerView {
     this.pivot = damp(this.pivot, turnRate * 1.05, 16, dt);
     this.push = damp(this.push, clamp(accel * 0.48, -10, 8), accel < -2 ? 17 : 10, dt);
     if (about) this.about(180);
+    const gaiting = free && speed > (this.wasGait ? 0.08 : 0.22);
+    const run = sst(2.2, 4.6, speed), sprint = sst(5.4, 6.8, speed);
+    if (gaiting !== this.wasGait && hadFeet) {
+      this.rig.bones[this.rig.i('foot.L')].getWorldPosition(this.outgoingFeet[0]);
+      this.rig.bones[this.rig.i('foot.R')].getWorldPosition(this.outgoingFeet[1]);
+    }
+    if (gaiting) {
+      let start: number | undefined;
+      if (!this.wasGait) {
+        // Start from the leg already bearing weight. A staggered stance leaves the trailing foot free to pass.
+        const [left, right] = this.outgoingFeet;
+        const height = left.y - right.y;
+        const lead = ((left.x - right.x) * this.velocity.x + (left.z - right.z) * this.velocity.z) / speed;
+        const leftDown = hadFeet && Math.abs(height) > 0.045 ? height < 0 : hadFeet && Math.abs(lead) > 0.08 ? lead > 0 : this.stepped;
+        start = leftDown ? 0.17 : 0.67;
+        this.stepped = !leftDown;
+      }
+      this.stride.advance(dt, speed, run, sprint, start);
+    }
     this.locomotion(m, this.tmp, dt, speed);
     if (inClip) sampleClip(m.clip!, m.t, this.tmp, this.src); else this.src.set(this.tmp);
     if (key !== this.source) { const far = Math.abs(p[IX.hy] - this.src[IX.hy]); // a mid-air cancel needs longer to come down
@@ -157,22 +218,20 @@ export class PlayerView {
 
     this.group.position.set(m.x + this.offset.x, m.y + this.offset.y, m.z + this.offset.z); this.group.rotation.set(this.tumble, m.yaw + p[IX.tw] * Math.PI / 180, 0); this.group.updateMatrixWorld(true);
     const root = this.group.matrixWorld, L = this.body.limbs.footL, R = this.body.limbs.footR;
-    const gaiting = free && speed > (this.wasGait ? 0.08 : 0.22);
     if (!this.hasFeet) {
       this.body.footTargets(p, L, R);
       this.footing.adopt(L.clone().applyMatrix4(root), R.clone().applyMatrix4(root));
       this.hasFeet = true;
     }
     if (gaiting) {
-      const run = sst(2.2, 4.6, speed), yaw = this.group.rotation.y;
+      const yaw = this.group.rotation.y;
       if (!this.wasGait) {
         const fromYaw = hadFeet ? this.footYaw : yaw;
         const footYaw: [number, number] = [(hadFeet ? previousYawL : p[IX.flw]) * DEG + fromYaw, (hadFeet ? previousYawR : p[IX.frw]) * DEG + fromYaw];
         const footPitch: [number, number] = hadFeet ? [previousPitchL, previousPitchR] : [p[IX.flp], p[IX.frp]];
-        this.stride.reset(this.footing.world, this.stepped ? 0.13 : 0.63, footYaw, footPitch, run);
-        this.stepped = !this.stepped;
+        this.stride.adopt(hadFeet ? this.outgoingFeet : this.footing.world, footYaw, footPitch, this.groundY);
       }
-      this.stride.update(dt, this.velocity, root, run, sst(5.4, 6.8, speed), L, R, this.groundY, this.guardK);
+      this.stride.update(dt, this.velocity, root, run, sprint, L, R, this.groundY, this.guardK);
       p[IX.flp] = this.stride.pitch[0]; p[IX.frp] = this.stride.pitch[1];
       p[IX.flw] = this.stride.yaw[0]; p[IX.frw] = this.stride.yaw[1];
       this.steps += this.stride.landed.length;
@@ -195,15 +254,38 @@ export class PlayerView {
       p[IX.frp] = mix(this.settleFrom[1], p[IX.frp], settle);
       p[IX.flw] = mix(this.settleFrom[2], p[IX.flw], settle);
       p[IX.frw] = mix(this.settleFrom[3], p[IX.frw], settle);
+      if (free && settle < 1) {
+        // Finish the last swing from its actual height while the other boot takes the braking load.
+        L.lerp(this.group.worldToLocal(this.settleLocal.copy(this.outgoingFeet[0])), 1 - settle);
+        R.lerp(this.group.worldToLocal(this.settleLocal.copy(this.outgoingFeet[1])), 1 - settle);
+      }
       this.steps += this.footing.events.length;
     }
     this.footYaw = this.group.rotation.y;
     this.wasGait = gaiting;
-    // never let the hips outrun the planted feet
-    // a foot in the air that the leg cannot reach is drawn in toward the hip (the knee folds); only a foot bearing weight may pull the hips down
-    let over = 0; [L, R].forEach((f, k) => { const reach = 0.83, hipY = 0.92 + p[IX.hy], hx = k ? -0.095 : 0.095, d = Math.hypot(f.x - hx, f.z, hipY - f.y);
-      if (d <= reach) return; if (gaiting && !this.stride.stance[k]) { const q = (reach * 0.995) / d; f.set(hx + (f.x - hx) * q, hipY - (hipY - f.y) * q, f.z * q); } else over = Math.max(over, Math.min(0.14, (d - reach) * 0.9)); });
-    this.drop += (over - this.drop) * Math.min(1, dt * 22); p[IX.hy] -= this.drop;
+    // A supporting leg can lower the pelvis. A recovering leg folds beneath it.
+    let over = 0;
+    this.hipAngles.set(p[IX.hp] * DEG, p[IX.hw] * DEG, p[IX.hr] * DEG);
+    for (let i = 0; i < 2; i++) {
+      const foot = i === 0 ? L : R, side = i === 0 ? 1 : -1;
+      if (gaiting) {
+        const hip = this.hip.set(side * 0.095, -0.04, 0).applyEuler(this.hipAngles);
+        hip.x += p[IX.hx]; hip.y += 0.96 + p[IX.hy]; hip.z += p[IX.hz];
+        const reach = 0.827, d = hip.distanceTo(foot);
+        if (d <= reach) continue;
+        if (!this.stride.stance[i]) foot.lerp(hip, 1 - reach / d);
+        else {
+          const horizontal = (foot.x - hip.x) ** 2 + (foot.z - hip.z) ** 2;
+          const height = Math.sqrt(Math.max(0, reach * reach - horizontal));
+          over = Math.max(over, Math.min(0.14, hip.y - foot.y - height));
+        }
+      } else {
+        const d = Math.hypot(foot.x - side * 0.095, foot.z, 0.92 + p[IX.hy] - foot.y);
+        over = Math.max(over, Math.min(0.14, (d - 0.83) * 0.9));
+      }
+    }
+    this.drop = gaiting ? Math.max(over, damp(this.drop, over, 22, dt)) : mix(this.drop, over, Math.min(1, dt * 22));
+    p[IX.hy] -= this.drop;
     this.body.solve(p); this.weapon.quaternion.copy(this.body.gripAdj).multiply(this.weaponQ);
     const sp = Math.hypot(m.vx, m.vz);
     // Limit the apparent wind in a lunge so the hem stays clear of the blade.
@@ -216,7 +298,7 @@ export class PlayerView {
     this.tipSpeed += (Math.min(60, this.tip.distanceTo(this.tipPrev) / Math.max(dt, 1e-3)) - this.tipSpeed) * 0.6; if (this.tipPrev.y > -90) this.tipVel.copy(this.tip).sub(this.tipPrev).divideScalar(Math.max(dt, 1e-3)); this.tipPrev.copy(this.tip);
     const tr = inClip ? m.clip!.trail ?? (m.clip!.hit ? [m.clip!.hit[0], (m.clip!.hits ?? [m.clip!.hit]).at(-1)![1]] : null) : null, hot = !!tr, hitEnd = tr ? tr[1] : 0;
     this.blade.push(this.base, this.tip, hot ? sst(5, 15, this.tipSpeed) * sst(tr![0] - 0.07, tr![0] - 0.02, m.t) * sst(hitEnd + 0.12, hitEnd + 0.03, m.t) * (m.clip!.reel || m.clip!.trail ? 1.5 : 1) : 0, t); this.blade.update(t);
-    const hb = this.rig.bones[this.rig.i('head')]; this.eyeW.set(0.029, 0.067, 0.078); hb.localToWorld(this.eyeW);
+    const hb = this.rig.bones[this.rig.i('head')]; this.eyeW.set(0.0292, 0.0779, 0.0875); hb.localToWorld(this.eyeW);
     const ew = (hot ? 0.25 : 0) + (this.auraStep >= 2 ? 0.45 : 0) + (inClip && /^dodge|rush/.test(m.clip!.name) ? 0.3 : 0); const up = V(0, 0.0075, 0); this.eye.push(this.eyeW.clone().sub(up), this.eyeW.clone().add(up), ew, t); this.eye.update(t);
     // the blade tip scraping stone
     if (!hot && this.tip.y < this.groundY + 0.09 && this.tipSpeed > 0.7 && Math.random() < Math.min(0.75, this.tipSpeed * 0.16)) this.fx.sparks.emit(V(this.tip.x, this.groundY + 0.03, this.tip.z), V(-m.vx * 0.1, 0.5, -m.vz * 0.1), 2, 1.5 + this.tipSpeed * 0.25, 1.2, 0.45, t);

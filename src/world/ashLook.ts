@@ -5,10 +5,10 @@
 // - makeCrows(): crows wheeling over the banyan and the far groves, black, a few flapping, most gliding.
 // Every material here is surface() (src/render/surface.ts) with a little more shader, never MeshStandardMaterial on its own.
 import * as THREE from 'three';
-import { FOG } from '../render/surface.ts';
+import { FOG, SHARED } from '../render/surface.ts';
 
 type Mat = THREE.MeshStandardMaterial;
-function extend(m: Mat, key: string, f: (s: THREE.WebGLProgramParametersWithUniforms) => void): Mat {
+function extend<T extends Mat | THREE.MeshDepthMaterial>(m: T, key: string, f: (s: THREE.WebGLProgramParametersWithUniforms) => void): T {
   const base = m.onBeforeCompile, k0 = m.customProgramCacheKey.bind(m);
   m.onBeforeCompile = (s, r) => { base.call(m, s, r); f(s); };
   m.customProgramCacheKey = () => k0() + key;
@@ -29,8 +29,9 @@ export function silhouette(m: Mat, k: number, near = 40, far = 280): Mat {
 }
 
 /** Cloth that hangs from its origin (down -y) and moves in the wind; instanced (each instance its own phase). */
-export function windCloth(m: Mat, gust = 1): Mat {
-  return extend(m, 'wind' + gust, s => {
+export function windCloth<T extends Mat | THREE.MeshDepthMaterial>(m: T, gust = 1): T {
+  return extend<T>(m, 'wind' + gust, s => {
+    s.uniforms.uTime = SHARED.uTime;
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime;').replace('#include <project_vertex>', `{
   float hang = clamp(-position.y, 0., 1.4);
 #ifdef USE_INSTANCING

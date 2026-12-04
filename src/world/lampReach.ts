@@ -8,6 +8,7 @@ import { LEVEL, Water } from '../render/water.ts';
 import type { ReachView } from './reachView.ts';
 import { rng } from './regions/build.ts';
 import { LAMP_GROUND } from './regions/ghats.ts';
+import { GHAT_HULLS } from './ghatWorksites.ts';
 
 /** A ruined water gate frames the flooded shrine court and the Boatwright's slip. */
 export function dressLampReach(view: ReachView, tex: TexSet, tier: Tier, pieces: Map<string, THREE.BufferGeometry>) {
@@ -104,7 +105,8 @@ export function dressLampReach(view: ReachView, tex: TexSet, tier: Tier, pieces:
     }
   }
   const skiff = pieces.get('boat.lo') ?? pieces.get('boat');
-  if (skiff) place(skiff, 8.9, -0.33, -43.8, 1.48, 1.4, 1.65, -0.22);
+  const hull = GHAT_HULLS.skiff;
+  if (skiff) place(skiff, hull.x, hull.y, hull.z, hull.width, hull.height, hull.length, hull.yaw);
   for (const x of [0.74, 7.28]) {
     for (const z of [-42.5, -45.9]) place(bollard, x, 0.62, z, 0.31, 1.58);
     lamp(x, 1.44, -45.9, 0.72, true);

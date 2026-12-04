@@ -37,7 +37,7 @@ export function openCampaignCredits(onClose?: () => void): HTMLDialogElement {
         <section>
           <h2>Textures and engine</h2>
           <p>ambientCG texture scans and three.js</p>
-          <p>Music, recordings and texture scans used under CC0 1.0. three.js used under the MIT License.</p>
+          <p>The campaign soundtrack, sound recordings and texture scans use CC0 1.0. three.js uses the MIT License.</p>
         </section>
       </div>
       <footer><form method="dialog"><button autofocus>Return to the Last Pyre</button></form></footer>

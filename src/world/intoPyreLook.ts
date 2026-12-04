@@ -5,6 +5,7 @@ import { tagMat } from '../foes/ashfields/foeView.ts';
 import { makeEmbers, makeFires, makeSmoke } from '../render/ambient.ts';
 import type { TexSet } from '../render/assets.ts';
 import { DEPTH, surface } from '../render/surface.ts';
+import { kilnTreadMaterial, kilnWorksites } from './intoPyreWorksites.ts';
 import { BASALT, CHAR, Masonry, PAVER, SANDSTONE, SLATE } from './masonry.ts';
 import type { Reach } from './reach.ts';
 import type { ReachView } from './reachView.ts';
@@ -153,7 +154,8 @@ export function dressIntoPyre(view: ReachView, tex: TexSet, tier: Tier, _pieces:
     const w = (x1 - x0) / cols, d = (z1 - z0) / rows;
     for (let iz = 0; iz < rows; iz++) for (let ix = 0; ix < cols; ix++) {
       const x = x0 + (ix + 0.5) * w, z = z0 + (iz + 0.5) * d;
-      put(pavers[Math.floor(random() * pavers.length)], x, top - 0.104, z, w + 0.07, 1, d + 0.07, (random() - 0.5) * 0.09);
+      const roll = random();
+      put(pavers[kilnTreadMaterial(x, z, vault, roll)], x, top - 0.104, z, w + 0.07, 1, d + 0.07, (random() - 0.5) * 0.09);
     }
   }
   // Recessed stone drains lead the eye to the door without looking like an attack cue.
@@ -193,6 +195,12 @@ export function dressIntoPyre(view: ReachView, tex: TexSet, tier: Tier, _pieces:
   architecture.name = vault ? 'heart vault coffers' : 'kiln stacks and gallery';
   architecture.receiveShadow = true;
   view.group.add(architecture);
+  const worksites = new THREE.Mesh(own(kilnWorksites(vault, phone)), material);
+  worksites.name = 'furnace tending tools and work surfaces';
+  worksites.receiveShadow = true;
+  worksites.castShadow = !phone;
+  worksites.customDepthMaterial = DEPTH.still;
+  view.group.add(worksites);
   put(doorRib, 0, spring, end, 1);
   put(doorTrim, 0, spring, end + 0.93, 1);
   for (const side of [-1, 1]) {

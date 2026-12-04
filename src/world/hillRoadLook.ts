@@ -6,28 +6,47 @@ import type { TexSet } from '../render/assets.ts';
 import { DEPTH, FOG, surface } from '../render/surface.ts';
 import { Water } from '../render/water.ts';
 import { groundAt } from './ground.ts';
+import { windCloth } from './ashLook.ts';
+import { hospiceLife } from './hospiceLife.ts';
+import { hospiceStone, wardCurtain } from './hospiceSurfaces.ts';
+import { Masonry, type Point } from './masonry.ts';
+import { saggingLine } from './ghatWorksites.ts';
 import type { Reach } from './reach.ts';
 import type { ReachView } from './reachView.ts';
 import { weatheredSurface } from './weatheredSurface.ts';
 import { rng } from './regions/build.ts';
-import { SICK_BEDS, SICK_COT_HEIGHT } from './regions/hillRoad.ts';
+import { HOSPICE_FERRY, HOSPICE_MOORINGS } from './regions/hillRoad.ts';
 
 /** Red sandstone from the ferry landing to the Waiting House. */
 export function dressHillRoad(view: ReachView, tex: TexSet, tier: Tier, pieces: Map<string, THREE.BufferGeometry>, reach: Reach) {
   const shore = reach.id === 'shore-steps', random = rng(shore ? 4086 : 7167);
-  const stone = weatheredSurface(tex, tier, { world: true, ash: 0.12, wet: shore ? 0.16 : 0.04 });
-  const linen = surface(tex, tier, { world: true, ash: 0.16, side: THREE.DoubleSide });
+  const stone = hospiceStone(weatheredSurface(tex, tier, { world: true, ash: 0.12, wet: shore ? 0.16 : 0.04 }), shore);
+  const linen = windCloth(surface(tex, tier, { world: true, ash: 0.13, side: THREE.DoubleSide }), 0.50);
+  const clothDepth = windCloth(new THREE.MeshDepthMaterial(), 0.50);
   const owned: THREE.BufferGeometry[] = [];
+  // The hospice owns the furniture beneath its sleeping actors along with their cots.
+  const furniture = new Masonry(tier.name === 'phone', rng(shore ? 841 : 966));
+  hospiceLife(furniture, shore);
+  const beds = new THREE.Mesh(furniture.geometry(), stone);
+  beds.name = shore ? 'Ferry intake and litter' : 'Ward beds and wash bench';
+  beds.castShadow = tier.name !== 'phone';
+  beds.receiveShadow = true;
+  beds.customDepthMaterial = DEPTH.still;
+  owned.push(beds.geometry);
+  view.group.add(beds);
   const geo = (model: THREE.BufferGeometry, id: number) => { owned.push(model); return tagMat(model, id, 220); };
   const red = geo(new THREE.BoxGeometry(), 67);
   const ash = geo(new THREE.BoxGeometry(), 16);
   const timber = geo(new THREE.BoxGeometry(), 41);
-  const cloth = geo(new THREE.PlaneGeometry(), 52);
-  const shroud = geo(new THREE.SphereGeometry(1, 10, 6), 39);
+  const cloth = wardCurtain(tier.name === 'phone');
+  owned.push(cloth);
   const ink = geo(new THREE.BoxGeometry(), 40);
   const brass = geo(new THREE.BoxGeometry(), 37);
 
-  const bowl = geo(new THREE.CylinderGeometry(0.5, 0.24, 1, 12), 38);
+  const bowl = geo(new THREE.LatheGeometry([
+    [0,-.5],[.20,-.5],[.22,-.41],[.26,-.33],[.39,.00],[.48,.29],[.50,.43],
+    [.50,.49],[.46,.5],[.44,.35],[.37,.09],[.24,-.17],[0,-.20],
+  ].map(([r,h]) => new THREE.Vector2(r,h)), tier.name === 'phone' ? 12 : 20), 38);
   const arch = geo(new THREE.TorusGeometry(1, 0.135, 7, 24, Math.PI), 36);
   const dial = geo(new THREE.TorusGeometry(1, 0.04, 6, 32), 38);
   const warp = new THREE.Object3D(), batches = new Map<THREE.BufferGeometry, THREE.Matrix4[]>();
@@ -72,18 +91,6 @@ export function dressHillRoad(view: ReachView, tex: TexSet, tier: Tier, pieces: 
     }
     place(red, x, y + height - 0.18, z, width + 0.37, 0.36, width + 0.37);
   }
-  function cot(x: number, z: number, y = 0, covered = false) {
-    for (const dx of [-0.4, 0.4]) {
-      for (const dz of [-0.9, 0.9]) place(timber, x + dx, y + 0.24, z + dz, 0.085, 0.48, 0.087);
-      place(timber, x + dx, y + 0.41, z, 0.09, 0.09, 1.92);
-    }
-    for (const dz of [-0.91, 0.91]) place(timber, x, y + 0.41, z + dz, 0.84, 0.08, 0.09);
-    place(ash, x, y + SICK_COT_HEIGHT - 0.025, z, 0.75, 0.05, 1.78);
-    if (covered) {
-      place(shroud, x, y + 0.52, z + 0.05, 0.34, 0.21, 0.77);
-      place(shroud, x, y + 0.55, z - 0.62, 0.19, 0.17, 0.2);
-    }
-  }
   function tablet(x: number, y: number, z: number) {
     place(red, x, y + 0.18, z - 0.3, 1.15, 0.36, 0.85);
     place(ash, x, y + 0.95, z - 0.42, 0.94, 1.34, 0.22, 0, -0.035);
@@ -109,14 +116,12 @@ export function dressHillRoad(view: ReachView, tex: TexSet, tier: Tier, pieces: 
     }
   }
 
-  let water: Water | undefined;
+  let water: Water | undefined, tide: ((t: number) => void) | undefined;
   if (shore) {
     tablet(-4.8, 0.32, 2.8);
     terrace(7, 12, -22, -17, 2.88, 1);
     // A pilgrim left the fare beside an empty litter, high above the river.
-    cot(10.4, -20.8, 2.88);
     votive(11.2, 2.88, -19.5, 0.72, true);
-    place(cloth, 10.45, 3.65, -21.1, 0.82, 1.1, 1, 0.3, 0.08);
     water = new Water(tier, FOG.uMoonDir.value);
     water.u.uT = FOG.uFogP;
     water.line.value = 0.24;
@@ -124,7 +129,44 @@ export function dressHillRoad(view: ReachView, tex: TexSet, tier: Tier, pieces: 
     water.mesh.position.z = 45;
     view.group.add(water.mesh);
     const boat = pieces.get('boat.lo') ?? pieces.get('boat');
-    if (boat) place(boat, 4.85, -0.1, 12, 1.35, 1.12, 1.3, 0.22);
+    const ferry = HOSPICE_FERRY;
+    if (boat) {
+      const hull = new THREE.Mesh(boat, stone);
+      hull.name = 'Hospice ferry';
+      hull.position.set(ferry.x, ferry.y, ferry.z);
+      hull.scale.set(ferry.width, ferry.height, ferry.length);
+      hull.rotation.set(0, ferry.yaw, 0, 'YXZ');
+      hull.receiveShadow = hull.castShadow = true;
+      hull.customDepthMaterial = DEPTH.still;
+      view.group.add(hull);
+      const target = new THREE.Vector3();
+      const ties = [new THREE.Vector3(0, .94, -2.95), new THREE.Vector3(.67, .53, -1.4)];
+      const lines = HOSPICE_MOORINGS.map((post, i) => {
+        const fixed = new THREE.Vector3(post.x, .69, post.z);
+        const end = hull.localToWorld(ties[i].clone()).sub(fixed);
+        const build = new Masonry(tier.name === 'phone', rng(526 + i));
+        saggingLine(build, [0, 0, 0], end.toArray() as Point, i === 0 ? .13 : .17);
+        const rope = new THREE.Mesh(build.geometry(), stone);
+        rope.name = 'Hospice mooring line';
+        rope.position.copy(fixed);
+        rope.receiveShadow = true;
+        owned.push(rope.geometry);
+        view.group.add(rope);
+        return { rope, fixed, length: end.length(), direction: end.normalize(), tie: ties[i] };
+      });
+      tide = t => {
+        // The keel heaves and rolls gently. Both lines stay fast at the quay and follow the hull at the other end.
+        hull.position.y = ferry.y + .022 * Math.sin(t * .83);
+        hull.rotation.x = .012 * Math.sin(t * .83 + .5);
+        hull.rotation.z = .022 * Math.sin(t * 1.06 + 1.3);
+        hull.updateMatrixWorld();
+        for (const line of lines) {
+          hull.localToWorld(target.copy(line.tie)).sub(line.fixed);
+          line.rope.scale.setScalar(target.length() / line.length);
+          line.rope.quaternion.setFromUnitVectors(line.direction, target.normalize());
+        }
+      };
+    }
     for (const side of [-1, 1]) {
       for (let step = 0; step < 8; step++) {
         const x = side * 4.5, z = -4.75 - step * 1.5;
@@ -135,13 +177,13 @@ export function dressHillRoad(view: ReachView, tex: TexSet, tier: Tier, pieces: 
       }
       pier(side * 4.1, 2.88, -23.4, 4.25, 1.15);
       place(ash, side * 5.5, 5, -23.45, 2.3, 4.2, 0.9);
-      votive(side * 3.5, 3.3, -22.5, 1.13, true);
+      votive(side * 3.5, 2.88, -22.5, 1.13, true);
       smokes.push(new THREE.Vector3(side * 5.1, 3.4, -24.7));
     }
     place(arch, 0, 5.45, -23.45, 4.2, 2.13, 1.95);
     place(red, 0, 7.96, -23.6, 12.3, 0.57, 2.7);
     place(ash, 0, 8.36, -23.66, 12.83, 0.24, 3.05);
-    for (const x of [-4.1, 4.1]) place(cloth, x, 6.76, -22.87, 0.8, 1.9, 1, 0, x * 0.024);
+    for (const x of [-4.1, 4.1]) place(cloth, x, 7.71, -22.87, 0.8, 1.9, 1);
     // The same handless dial crowns the distant house: a landmark before the first step.
     for (const side of [-1, 1]) {
       pier(side * 6.8, 2.88, -38, 10.4, 1.9);
@@ -154,11 +196,9 @@ export function dressHillRoad(view: ReachView, tex: TexSet, tier: Tier, pieces: 
     place(dial, 0, 13.3, -37.42, 1.06, 1.06, 1);
     place(ash, 0, 14.7, -38.5, 4.8, 0.3, 2.4);
   } else {
-    for (const b of SICK_BEDS) cot(b.x, b.z, 0, !b.sleeper);
     tablet(6.6, 0, -2.5);
     tablet(3.8, 1.92, -36.5);
     terrace(-12, -7, -36, -30, 1.92, -1);
-    cot(-10.4, -34.2, 1.92, true);
     votive(-11.0, 1.92, -32.7, 0.76, true);
     // Seven empty vessels lead the eye to the gate; no bell or struck metal.
     for (let i = 0; i < 7; i++) {
@@ -175,10 +215,19 @@ export function dressHillRoad(view: ReachView, tex: TexSet, tier: Tier, pieces: 
         place(arch, x + side * 0.55, 2.75, z - 1.92, 1.96, 1.2, 0.75, -side * Math.PI / 2);
         place(red, x + side * 0.9, 4.4, z - 1.92, 1.95, 0.52, 4.47);
         place(timber, side * 7.5, 3.52, z - 1.2, 2.6, 0.085, 0.075);
-        place(cloth, side * 7.75, 2.7, z - 1.3, 1.3, 1.64, 1, side * 0.15, -side * 0.16);
-        place(timber, side * 8.3, 2.91, z - 1.25, 0.025, 1.15, 0.025);
-        place(bowl, side * 8.3, 2.29, z - 1.25, 0.62, 0.22, 0.62);
-        votive(side * 7.5, 0.24, z - 1.5, 0.62, i % 2 === 0);
+        // Some curtains are drawn along the rail to admit an attendant.
+        const gathered = (side < 0 ? i === 0 || i === 3 : i === 2);
+        const width = gathered ? .61 : 1.82 - .14 * (i % 2);
+        place(cloth, side * (gathered ? 8.18 : 7.45), 3.50, z - 1.18,
+          width, gathered ? 1.69 : 1.94, gathered ? 1.35 : .95);
+        if (i !== (side < 0 ? 2 : 1)) {
+          if (i % 2 === 0) {
+            place(ash, side * 7.5, .065, z - 1.5, .81, .13, .72, side * .07);
+            votive(side * 7.5, .13, z - 1.5, .60, true);
+          } else {
+            place(bowl, side * 7.72, .071, z - 1.5, .52, .141, .52);
+          }
+        }
       }
       for (let step = 0; step < 6; step++) {
         const z = -18.75 - step * 1.5, y = groundAt(reach, 0, z) ?? 0;
@@ -195,7 +244,7 @@ export function dressHillRoad(view: ReachView, tex: TexSet, tier: Tier, pieces: 
       place(red, side * 8.06, 4.14, -42.5, 3.03, 4.7, 3.8);
       smokes.push(new THREE.Vector3(side * 8.3, 0.25, -5.2), new THREE.Vector3(side * 8.4, 0.3, -13.5));
       smokes.push(new THREE.Vector3(side * 3.85, 2.04, -39.25));
-      votive(side * 3.02, 2.38, -39.29, 1.16, true);
+      votive(side * 3.02, 1.92, -39.29, 1.16, true);
     }
     // A handless clock marks the entrance across the ward.
     place(arch, 0, 4.04, -40.65, 3.32, 2.92, 2.25);
@@ -210,16 +259,14 @@ export function dressHillRoad(view: ReachView, tex: TexSet, tier: Tier, pieces: 
       const angle = i * Math.PI / 6;
       place(ash, 0.85 * Math.sin(angle), 9.21 + 0.85 * Math.cos(angle), -40.23, 0.065, 0.18, 0.09, 0, -angle);
     }
-    for (const x of [-4.9, 4.9]) place(cloth, x, 6.36, -39.98, 1, 2.4, 1, x * 0.025, x * 0.012);
+    for (const x of [-4.9, 4.9]) place(cloth, x, 7.56, -39.98, 1, 2.4, 1, x * 0.025);
   }
-  let windLinen: THREE.InstancedMesh | undefined;
   for (const [model, transforms] of batches) {
     const mesh = new THREE.InstancedMesh(model, model === cloth ? linen : stone, transforms.length);
     transforms.forEach((matrix, i) => mesh.setMatrixAt(i, matrix));
     mesh.castShadow = !backdrops.has(model) && (tier.name !== 'phone' || model !== cloth);
     mesh.receiveShadow = true;
-    mesh.customDepthMaterial = DEPTH.inst;
-    if (model === cloth) { windLinen = mesh; mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); }
+    mesh.customDepthMaterial = model === cloth ? clothDepth : DEPTH.inst;
     view.group.add(mesh);
   }
   const flames = makeFires(fires, 2, 0.32, 0.07), smoke = makeSmoke(smokes);
@@ -228,18 +275,7 @@ export function dressHillRoad(view: ReachView, tex: TexSet, tier: Tier, pieces: 
   const update = view.update, dispose = view.dispose;
   view.update = (dt, t, focus) => {
     update(dt, t, focus);
-    if (windLinen) {
-      const rests = batches.get(cloth)!;
-      for (let i = 0; i < rests.length; i++) {
-        rests[i].decompose(warp.position, warp.quaternion, warp.scale);
-        // Keep the top edge tied; only the hanging end catches the draught.
-        const sway = Math.sin(t * 0.9 + i * 2.3) * 0.045;
-        warp.rotateZ(sway);
-        warp.position.x += Math.sin(sway) * warp.scale.y * 0.5;
-        warp.updateMatrix(); windLinen.setMatrixAt(i, warp.matrix);
-      }
-      windLinen.instanceMatrix.needsUpdate = true;
-    }
+    tide?.(t);
     if (!focus) return;
     let distance = Infinity;
     for (const p of lights) {
@@ -258,6 +294,7 @@ export function dressHillRoad(view: ReachView, tex: TexSet, tier: Tier, pieces: 
     }
     stone.dispose();
     linen.dispose();
+    clothDepth.dispose();
     warm.dispose();
   };
 }

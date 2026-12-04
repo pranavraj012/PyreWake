@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { TIERS } from '../src/core/quality.ts';
+import { LAYERS } from '../src/render/assets.ts';
 import { groundAt } from '../src/world/ground.ts';
 import { ASHFIELDS } from '../src/world/regions/ashfields.ts';
 import { BURNING_STREET } from '../src/world/regions/burningStreet.ts';
@@ -11,7 +12,7 @@ import type { ReachView } from '../src/world/reachView.ts';
 import { dressWorldArt } from '../src/world/worldArt.ts';
 import { pyreScorch } from '../src/world/weatheredSurface.ts';
 
-const tex = { col: new THREE.DataArrayTexture(), nrm: new THREE.DataArrayTexture(), avg: Array.from({ length: 8 }, () => new THREE.Vector3(.4, .4, .4)) };
+const tex = { col: new THREE.DataArrayTexture(), nrm: new THREE.DataArrayTexture(), avg: Array.from({ length: LAYERS }, () => new THREE.Vector3(.4, .4, .4)) };
 const regions = [ASHFIELDS, HUB, GHATS, HILL_ROAD, BURNING_STREET];
 const down = new THREE.Vector3(0, -1, 0);
 const routes: Record<string, [number, number][]> = {

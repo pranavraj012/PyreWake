@@ -41,7 +41,9 @@ export class Scatter {
       const im = new THREE.InstancedMesh(g, mat, Math.max(1, n));
       im.name = name; im.frustumCulled = false; im.castShadow = cast; im.receiveShadow = true; if (o.depth) im.customDepthMaterial = o.depth; im.count = 0; parent.add(im); return im;
     };
-    this.hi = mk(hi, o.cast); this.lo = lo ? mk(lo, false) : null;
+    this.hi = mk(hi, o.cast);
+    // Identical meshes with identical shadow behavior can share one instanced draw at every distance.
+    this.lo = lo && (lo !== hi || o.cast) ? mk(lo, false) : null;
   }
   /** Chooses the copies to draw. `cam` is the camera, `sun` the shadow camera (its matrices as last rendered), (hx, hz) the hero. */
   update(cam: THREE.Camera, sun: THREE.Camera | null, hx: number, hz: number) {

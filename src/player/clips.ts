@@ -25,14 +25,39 @@ const side = (s: number) => ({ dur: 0.6, free: 0.38, chain: 0.3, blend: 0.14, mo
   { t: 0.6, tw: 360 * s, hy: -0.12, hr: 0, hp: 4, sp: 2, sw: 2, np: 2, ra: -62, re: -60, ba: -136, be: -30, la: 20, le: -60, flx: 0.06, flz: 0.16, frx: -0.08, frz: -0.2 } ] });
 def('dodgeL', side(1)); def('dodgeR', side(-1));
 
-// a jump. Height and travel come from the motor; the clip is the shape in the air.
-def('jump', { dur: 1.2, blend: 0.08, keys: [
-  { t: 0, tw: 0, air: 1, hr: 0, hy: -0.2, hp: 18, hw: -18, sp: 16, sw: -8, np: -24, nw: 18, ra: -84, re: -40, rl: 0.9, ba: -150, be: -22, la: 50, le: -50, ll: 0.8, lg: 0, flx: 0.08, fly: 0, flz: 0.14, flp: 30, frx: -0.08, fry: 0, frz: -0.2, frp: 50, flw: 0, frw: -20 },
-  { t: 0.12, hy: 0.04, hp: -6, sp: -12, np: 6, ra: -104, re: -14, ba: -146, be: -14, la: 84, le: 6, ll: 0.9, fly: 0.18, flz: 0.12, frx: -0.07, fry: 0.4, frz: -0.16, frp: 60 },
-  { t: 0.34, hy: 0.03, hp: 10, sp: 4, np: -18, fly: 0.36, flz: 0.14, flp: 24, fry: 0.48, ra: -110, re: -4, la: 92, le: 14 }, { t: 0.62, hy: 0, hp: 12, sp: 8, np: -26, fly: 0.06, flz: 0.18, flp: 14, fry: 0.14, frz: -0.1, frp: 26, ra: -96, re: 10, ba: -140, be: 0, la: 96, le: 26 }, { t: 1.2, fly: 0.04, fry: 0.1 } ] });
+// The right knee and free elbow drive forward together. The heavier sword trails the turn of the shoulders.
+def('jump', { dur: 1.2, blend: 0.11, keys: [
+  { t: 0, tw: 0, air: 1, lg: 0, hy: -0.16, hp: 14, hw: -12, hr: -3, sp: 10, sw: 8, sr: 2, np: -18, nw: 6,
+    la: 103, le: -66, ll: 0.83, xl: 4, lflex: 4, ra: -40, re: -54, rl: 0.77, xr: -7, ba: -151, be: -21, bo: 0,
+    flx: 0.02, fly: 0, flz: -0.12, flw: 5, flp: 36, frx: -0.02, fry: 0.02, frz: 0.09, frw: -9, frp: 16 },
+  { t: 0.09, hy: -0.025, hp: 7, sp: 2, la: 35, le: -55, ll: 0.72, xl: 9, lflex: -13,
+    ra: -78, re: -55, rl: 0.81, ba: -156, be: -19, fly: 0.08, flz: -0.2, flp: 47, fry: 0.18, frz: 0.18, frp: 21 },
+  { t: 0.21, hy: 0, hp: 5, hw: -18, hr: 2, sp: -2, sw: 9, np: -2, nw: 10,
+    la: -9, le: -13, ll: 0.65, xl: 22, lflex: -4, ra: -110, re: -45, rl: 0.76, xr: -16, ba: -161, be: -9, bo: -7,
+    fly: 0.21, flz: -0.24, flp: 44, fry: 0.37, frz: 0.19, frp: 18 },
+  { t: 0.31, la: -17, le: -2, ll: 0.60, xl: 17, lflex: 10, re: -39, ba: -158, be: -4, bo: -5 },
+  { t: 0.39, hy: -0.025, hp: 10, hw: -9, hr: 1, sp: 5, sw: -1, sr: -1, np: -12,
+    la: -12, le: -9, ll: 0.61, xl: 11, lflex: 14, ra: -89, re: -36, rl: 0.69, xr: -9,
+    fly: 0.22, flz: -0.17, flp: 36, fry: 0.34, frz: 0.16, frp: 9 },
+  { t: 0.54, hy: -0.045, hw: -12, sp: 8, sw: -4, np: -14, nw: 15,
+    la: 31, le: -24, ll: 0.75, xl: 1, lflex: 2, ra: -55, re: -39, rl: 0.72, xr: -3, ba: -149, be: -8, bo: 4,
+    fly: 0.09, flz: -0.09, flp: 20, fry: 0.15, frz: 0.19, frp: 5 },
+  { t: 0.69, hy: -0.075, hp: 8, hw: -15, hr: -2, sp: 6, sr: 1, np: -10,
+    la: 44, le: -38, ll: 0.79, xl: 3, lflex: -9, ra: -52, re: -43, rl: 0.78, xr: -1, ba: -147, be: -13, bo: 5,
+    fly: 0, flz: -0.11, flp: 13, fry: 0, frz: 0.18, frp: 2 } ] });
+
+// Touch down in the falling pose. The hips catch the weight first, then the elbows and wrists absorb it.
 def('land', { dur: 0.42, free: 0.1, chain: 0.04, blend: 0.05, fx: [{ t: 0.01, kind: 'land' }], keys: [
-  { t: 0, tw: 0, air: 0, hr: 0, hy: -0.3, hp: 20, hw: -26, sp: 20, sw: 0, np: -26, nw: 26, ra: -72, re: -40, rl: 0.88, ba: -150, be: -22, la: 60, le: -20, ll: 0.8, lg: 0, flx: 0.1, fly: 0, flz: 0.24, flp: 0, frx: -0.12, fry: 0, frz: -0.26, frp: 20, frw: -50 },
-  { t: 0.08, hy: -0.36 }, { t: 0.42, hy: -0.13, hp: 8, hw: -36, sp: 12, sw: 2, np: -14, nw: 34, ra: -58, re: -52, rl: 0.82, ba: -158, be: -24, la: 12, le: -38, ll: 0.62, flx: 0.09, flz: 0.27, frx: -0.1, frz: -0.27, frp: 0, frw: -62 } ] });
+  { t: 0, tw: 0, air: 0, lg: 0, hy: -0.075, hp: 8, hw: -15, hr: -2, sp: 6, sw: -4, sr: 1, np: -10, nw: 15,
+    la: 44, le: -38, ll: 0.79, xl: 3, lflex: -9, ra: -52, re: -43, rl: 0.78, xr: -1, ba: -147, be: -13, bo: 5,
+    flx: 0.02, fly: 0, flz: -0.11, flw: 5, flp: 13, frx: -0.02, fry: 0, frz: 0.18, frw: -9, frp: 2 },
+  { t: 0.095, hy: -0.27, hp: 20, hw: -19, hr: -4, sp: 13, np: -25, nw: 18,
+    la: 31, le: -18, ll: 0.73, xl: 13, ra: -63, re: -32, rl: 0.72, xr: -12, flp: 0, frp: 0 },
+  { t: 0.15, la: 23, le: -19, ll: 0.69, xl: 17, lflex: 12, ba: -157, be: -7, bo: -5 },
+  { t: 0.27, hy: -0.17, hp: 12, hw: -26, hr: -1, sp: 9, sw: 0, np: -15, nw: 24,
+    la: 14, le: -32, ll: 0.65, xl: 9, lflex: 3, ra: -53, re: -48, rl: 0.78, xr: -5, ba: -152, be: -19 },
+  { t: 0.42, hy: -0.13, hp: 8, hw: -36, hr: 0, sp: 12, sw: 2, sr: 0, np: -14, nw: 34,
+    la: 12, le: -38, ll: 0.62, xl: 12, lflex: 0, ra: -58, re: -52, rl: 0.82, xr: 0, ba: -158, be: -24, bo: 0 } ] });
 
 addReactions(def);
 export const BODY_CLIPS = C;

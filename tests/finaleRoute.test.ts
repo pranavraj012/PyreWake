@@ -1,9 +1,11 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import * as THREE from 'three';
 import { fresh, progress, replaceProgress } from '../src/game/progress.ts';
 import { encodeFile, readFile } from '../src/game/save.ts';
 import { emberPassageLock } from '../src/world/emberPassage.ts';
 import { groundAt, pushOut, solids, walk } from '../src/world/ground.ts';
 import { isDoorOpen, onSide, openDoor, targetAt } from '../src/world/interact.ts';
+import { kilnWorksites } from '../src/world/intoPyreWorksites.ts';
 import { findShrine, type Reach } from '../src/world/reach.ts';
 import { INTO_PYRE, EMBER_GATE, EMBER_SHORTCUT } from '../src/world/regions/intoPyre.ts';
 import { HUB } from '../src/world/regions/hub.ts';
@@ -80,6 +82,28 @@ describe('Into the Pyre campaign route', () => {
     file.slots[0] = structuredClone(progress.get());
     replaceProgress(readFile(encodeFile(file)).file.slots[0]!);
     expect(walkRoute(mouth, [[0, 4], [-18, 4]])?.to.reach).toBe(vault.id);
+  });
+
+  it('keeps the furnace tools off the combat lanes and away from the return grate', () => {
+    const mouth = [[0, 7], [0, -10], [4, -11], [4, -21], [0, -34]];
+    const vault = [[0, 5], [0, -31]];
+    const ray = new THREE.Raycaster(new THREE.Vector3(), new THREE.Vector3(0, -1, 0), 0, 1.91);
+    for (const phone of [false, true]) for (const isVault of [false, true]) {
+      const segments = isVault ? [vault, [[0, -10], [-18.5, -10]]] : [mouth, [[0, 4], [-18, 4]]];
+      const geometry = kilnWorksites(isVault, phone), material = new THREE.MeshBasicMaterial();
+      const work = new THREE.Mesh(geometry, material);
+      for (const path of segments) for (let i = 1; i < path.length; i++) {
+        const [x0, z0] = path[i - 1], [x1, z1] = path[i];
+        const count = Math.ceil(Math.hypot(x1 - x0, z1 - z0) * 4);
+        for (let j = 0; j <= count; j++) for (const offset of [-0.48, 0.48]) {
+          const x = THREE.MathUtils.lerp(x0, x1, j / count), z = THREE.MathUtils.lerp(z0, z1, j / count);
+          ray.ray.origin.set(x + (z1 !== z0 ? offset : 0), 2, z + (z1 === z0 ? offset : 0));
+          expect(ray.intersectObject(work), `unexpected raised scenery near ${x},${z}`).toHaveLength(0);
+        }
+      }
+      geometry.dispose();
+      material.dispose();
+    }
   });
 
   it('places only known foe types on walkable ground throughout the approach', () => {

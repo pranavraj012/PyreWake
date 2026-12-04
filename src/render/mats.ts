@@ -1,5 +1,5 @@
 // Material ids are baked into each vertex; the surface shader looks its parameters up here.
-// layer indexes the texture arrays: 0 rock, 1 ash ground, 2 fibrous bark, 3 char, 4 leather, 5 weave, 6 iron, 7 cracked rock
+// Texture layers: 0 rock, 1 ash ground, 2 bark, 3 char, 4 leather, 5 weave, 6 iron, 7 cracked rock, 8 keeper skin.
 export interface MatDef { id: number; layer: number; scale: number; tint: [number, number, number]; keep: number; rough: number; roughTex: number; metal: number; bump: number; edge: number; grime: number; ember: number }
 
 const m = (id: number, layer: number, scale: number, tint: [number, number, number], o: Partial<MatDef> = {}): MatDef =>
@@ -87,4 +87,9 @@ export const MATS: MatDef[] = [
   m(69, 0, 0.78, [0.115, 0.131, 0.123], { keep: 0.13, rough: 0.73, bump: 0.94, edge: 0.45 }), // river slate
   m(70, 1, 0.58, [0.087, 0.078, 0.069], { keep: 0.22, rough: 0.96, bump: 1.18, edge: 0.08 }), // packed cinders
   m(71, 7, 0.55, [0.19, 0.175, 0.149], { keep: 0.15, rough: 0.81, bump: 0.87, edge: 0.55 }), // warm split paving
+  m(72, 8, 5.4, [0.236, 0.129, 0.083], { keep: 0.33, rough: 0.75, roughTex: 0.24, bump: 0.44, edge: 0.08, grime: 0.23 }), // the keeper's weathered skin
+  m(73, 4, 1, [0.36, 0.28, 0.19], { keep: 0, rough: 0.24, roughTex: 0, bump: 0, edge: 0, grime: 0 }), // cornea, dark iris and lit ember
+  m(74, 5, 3.2, [0.026, 0.024, 0.022], { keep: 0.17, rough: 0.99, bump: 1.35, edge: 0.08, grime: 0.52 }), // draped, smoke-darkened wool
+  m(75, 5, 4.8, [0.058, 0.039, 0.026], { keep: 0.12, rough: 0.98, bump: 0.92, edge: 0.12, grime: 0.38 }), // worn binding around the hood opening
+  m(76, 5, 3.6, [0.043, 0.036, 0.028], { keep: 0.19, rough: 0.98, bump: 1.29, edge: 0.14, grime: 0.54 }), // overlapping wool panel gathered to the shoulder pin
 ];

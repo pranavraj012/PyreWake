@@ -8,6 +8,7 @@ import { LEVEL, Water } from '../render/water.ts';
 import type { ReachView } from './reachView.ts';
 import { rng } from './regions/build.ts';
 import { TOLL_GROUND } from './regions/ghats.ts';
+import { GHAT_HULLS, hullPoint } from './ghatWorksites.ts';
 
 /** The tollhouse is built around a fare coin. Its square eye is the road to the ferry. */
 export function dressTollQuay(view: ReachView, tex: TexSet, tier: Tier, pieces: Map<string, THREE.BufferGeometry>) {
@@ -43,9 +44,9 @@ export function dressTollQuay(view: ReachView, tex: TexSet, tier: Tier, pieces: 
   const border = geometry(new THREE.TorusGeometry(3.94, 0.062, 5, 56), 38);
   const roof = geometry(new THREE.PlaneGeometry(8, 4, 12, 9).rotateX(-Math.PI / 2), 6);
   const roofPoints = roof.getAttribute('position');
+  const canopyRise = (x: number, z: number) => .99 * Math.cos(z * Math.PI / 4) + Math.sin(x * 2.7) * .07;
   for (let i = 0; i < roofPoints.count; i++) {
-    const x = roofPoints.getX(i), z = roofPoints.getZ(i);
-    roofPoints.setY(i, 0.99 * Math.cos(z * Math.PI / 4) + Math.sin(x * 2.7) * 0.07);
+    roofPoints.setY(i, canopyRise(roofPoints.getX(i), roofPoints.getZ(i)));
   }
   roof.computeVertexNormals();
   const copies = new Map<THREE.BufferGeometry, THREE.Matrix4[]>();
@@ -128,11 +129,19 @@ export function dressTollQuay(view: ReachView, tex: TexSet, tier: Tier, pieces: 
     }
   }
   const ferry = pieces.get('boat.lo') ?? pieces.get('boat');
-  if (ferry) place(ferry, 7.7, -0.34, -43.8, 2.22, 2.1, 2.2, 0.32);
-  place(roof, 7.5, 3.36, -43.6, 1, 1, 1, -0.08);
-  for (const x of [4, 11]) {
-    for (const z of [-42, -45.4]) place(timber, x, 1.6, z, 0.19, 3.46, 0.19);
-    lamp(x, 1.52, -42.1, 0.84, true);
+  const hull = GHAT_HULLS.ferry;
+  if (ferry) place(ferry, hull.x, hull.y, hull.z, hull.width, hull.height, hull.length, hull.yaw);
+  const canopy = { y: 3.15, length: .94, width: .85 };
+  place(roof, hull.x, canopy.y, hull.z, canopy.length, 1, canopy.width, hull.yaw + Math.PI / 2);
+  for (const side of [-.55, .55]) for (const fore of [-1.38, 1.32]) {
+    const [x, y, z] = hullPoint(hull, [side, .5, fore]);
+    const top = canopy.y + canopyRise(-fore * hull.length / canopy.length, side * hull.width / canopy.width) - .012;
+    place(timber, x, (top + y) / 2, z, .15, top - y, .15, hull.yaw);
+    if (fore > 0) {
+      const [lx, , lz] = hullPoint(hull, [side, .50, fore + .28]);
+      place(timber, (x + lx) / 2, 1.37, (z + lz) / 2, .49, .093, .93, hull.yaw);
+      lamp(lx, 1.52, lz, .84, true);
+    }
   }
   for (const x of [0.93, 7.12]) {
     for (let z = -32; z >= -40; z -= 2) place(timber, x, 0.71, z, 0.24, 1.5, 0.24);

@@ -2,8 +2,35 @@
 import sharp from 'sharp';
 import fs from 'node:fs';
 import path from 'node:path';
+import { bakeKeeperComplexion } from './keeperComplexion.ts';
 
 export const TEX_LAYERS = ['Rock030', 'Ground036', 'Bark014', 'Bark001', 'Leather028', 'Fabric066', 'Metal021', 'Rock061'];
+
+/** Pack the keeper's original skin tile. Fine relief wraps across tile edges. */
+export async function bakeKeeperSkin(out: string) {
+  const source = 'assets/materials/keeper-skin.webp';
+  for (const size of [1024, 512]) {
+    const image = sharp(source).resize(size, size);
+    const index = TEX_LAYERS.length;
+    const color = path.join(out, `${index}_c${size}.webp`);
+    if (size === 1024) fs.copyFileSync(source, color);
+    else await image.clone().webp({ quality: 90 }).toFile(color);
+    const luma = await image.greyscale().raw().toBuffer();
+    const packed = Buffer.alloc(size * size * 3);
+    const at = (x: number, y: number) => luma[((y + size) % size) * size + (x + size) % size];
+    for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+      const i = (y * size + x) * 3;
+      const nx = (at(x - 1, y) - at(x + 1, y)) * 0.012;
+      const ny = (at(x, y + 1) - at(x, y - 1)) * 0.012;
+      const length = Math.hypot(nx, ny, 1);
+      packed[i] = Math.round(127.5 * (1 + nx / length));
+      packed[i + 1] = Math.round(127.5 * (1 + ny / length));
+      packed[i + 2] = Math.round(178 - at(x, y) * 0.12);
+    }
+    await sharp(packed, { raw: { width: size, height: size, channels: 3 } })
+      .webp({ quality: 86, smartSubsample: true }).toFile(path.join(out, `${index}_n${size}.webp`));
+  }
+}
 
 export async function bakeTextures(src: string, out: string) {
   fs.mkdirSync(out, { recursive: true });
@@ -28,4 +55,6 @@ export async function bakeTextures(src: string, out: string) {
       await sharp(b, raw3).webp({ quality: 86, smartSubsample: true }).toFile(path.join(out, `${i}_n${size}.webp`));
     }
   }
+  await bakeKeeperSkin(out);
+  await bakeKeeperComplexion(out);
 }

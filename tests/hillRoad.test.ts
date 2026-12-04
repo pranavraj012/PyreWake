@@ -18,6 +18,18 @@ function walkTo(reach: Reach, from: { x: number; z: number }, to: { x: number; z
 }
 
 describe('the Hill Road discoveries', () => {
+  it('keeps the ferry litter and wash bench solid without generating banks of earth over the hospice floor', () => {
+    for (const [reach, x, z] of [
+      [HILL_ROAD.reaches['shore-steps'], 5.18, -.48],
+      [HILL_ROAD.reaches['sick-houses'], -6.45, -11.01],
+    ] as const) {
+      expect(pushOut(reach.blockers, x, z)).not.toEqual({ x, z });
+      // A visible box wall opts the reach into procedural Ashfields terrain.
+      expect(reach.blockers.some(b => b.kind === 'box' && b.h !== 0)).toBe(false);
+    }
+    walkTo(HILL_ROAD.reaches['shore-steps'], { x: 3.2, z: 3 }, { x: 3.2, z: -3.3 });
+    walkTo(HILL_ROAD.reaches['sick-houses'], { x: -5.1, z: -9.6 }, { x: -5.1, z: -12.4 });
+  });
   it('rewards a visit to the overlook and the upper ward without a jump or an exit trap', () => {
     const shore = HILL_ROAD.reaches['shore-steps'], ward = HILL_ROAD.reaches['sick-houses'];
     for (const [reach, id, approach] of [
