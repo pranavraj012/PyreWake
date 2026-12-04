@@ -233,9 +233,11 @@ describe('the foes of the Ashfields', () => {
       }
     }
   });
-  it('the Cold Pyres field mourners; the road, four hanging ones and four hounds of one pack; the yard, the elite', () => {
+  it('mixes mourners and a hound pair at the Cold Pyres while keeping the road pack separate', () => {
     const count = (r: Reach, k: string) => r.entities.filter(e => e.kind === 'foe' && e.foe === k).length;
     expect(count(A.pyres, 'mourner')).toBeGreaterThanOrEqual(8);
+    expect(count(A.pyres, 'hound')).toBe(2);
+    expect(new Set(A.pyres.entities.flatMap(e => e.kind === 'foe' && e.foe === 'hound' ? [e.pack] : [])).size).toBe(1);
     expect(count(A.road, 'hanging')).toBe(4); expect(count(A.road, 'hound')).toBe(4);
     expect(new Set(A.road.entities.flatMap(e => e.kind === 'foe' && e.foe === 'hound' ? [e.pack] : [])).size).toBe(1);
     expect(count(A.yard, 'elite')).toBe(1);
@@ -243,7 +245,8 @@ describe('the foes of the Ashfields', () => {
   it('foes sleep until the hero is near, then come at him', () => {
     const { m, sp } = stage(A.pyres, 0, 16);
     run(sp, 1);
-    expect(sp.list.every(s => s.foe instanceof Mourner && !s.awake)).toBe(true);
+    expect(sp.list.every(s => !s.awake)).toBe(true);
+    expect(sp.list.find(s => s.id === 'p-m1')?.foe).toBeInstanceOf(Mourner);
     m.x = 6; m.z = -2; // a mourner's wake distance from the first pair
     run(sp, 0.1);
     const m1 = sp.list.find(s => s.id === 'p-m1')!;

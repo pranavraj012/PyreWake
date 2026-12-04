@@ -28,6 +28,5 @@ export class UnburnedDirector{
     };
   }
   reset(){this.dustT=0;this.taught=false;}
-  teach(){this.hud.say(UNBURNED_CALLS.goal,5,'place',UNBURNED_CALLS.sub);}
   step(dt:number,t:number){const k=this.f.boss as Unburned;if(k.mode==='rebind'&&!this.taught){this.taught=true;this.hud.callout(UNBURNED_CALLS.rebind);}if(k.speed>.2&&(this.dustT-=dt)<0){this.dustT=.24;this.dir.fx.puffs.emit(V(k.x,.1,k.z-1),2,1.2,.7,t);}}
 }

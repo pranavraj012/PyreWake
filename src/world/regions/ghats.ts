@@ -22,6 +22,7 @@ export const LAMP_GROUND = [
   { x0: -8, x1: 10, z0: -41, z1: -28, top: 0.22 },
   { x0: 1, x1: 7, z0: -48, z1: -41, top: 0.34 },
 ];
+export const SHALLOWS_DROWNED = { x: -3.7, z: -18.3 };
 
 const lampBanks: Reach = {
   id: 'lamp-banks', name: 'The Lantern Walk',
@@ -34,7 +35,7 @@ const lampBanks: Reach = {
   ],
   entities: [
     { kind: 'foe', id: 'ghats-wisp-gate', foe: 'lamp-wisp', x: 2, z: -13 },
-    { kind: 'foe', id: 'ghats-wisp-shallows', foe: 'lamp-wisp', x: -4.8, z: -19.5 },
+    { kind: 'foe', id: 'ghats-drowned-shallows', foe: 'drowned', ...SHALLOWS_DROWNED },
     { kind: 'shrine', id: 'ghats-lantern-shrine', x: -5.8, z: -33.5, name: 'Shrine of the Last Lamp' },
     { kind: 'foe', id: 'ghats-boatwright', foe: 'boatwright', x: 4, z: -39.2 },
   ],

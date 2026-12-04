@@ -1,4 +1,4 @@
-// The Hanged King's staged moments (module A): two grabs that always play out and cost, and two rewards the hero earns.
+// The Hanged King's staged moments: both outcomes of the throat grab and the two rewards the Keeper earns.
 import { describe, expect, it } from 'vitest';
 import { Brain } from '../src/bosses/king/brain.ts';
 import { Fight } from '../src/combat/fight.ts';
@@ -104,6 +104,41 @@ describe('the first grab in training', () => {
 });
 
 describe('the noose, as a throw', () => {
+  it('accepts one fresh escape during the visible opening and lets the hero land unharmed', () => {
+    const f = mk(2), k = K(f), hp = f.hp;
+    k.seize('noose', f);
+    expect(k.breakGrip()).toBe(false);
+    expect(until(f, () => k.stage >= NOOSE.open, 3)).toBe(true);
+    expect(k.gripSeconds).toBeGreaterThan(1.5);
+    expect(k.breakGrip()).toBe(true);
+    expect(k.breakGrip()).toBe(false);
+    expect(k.gripSeconds).toBe(0);
+    expect(until(f, () => k.staging === null, 4)).toBe(true);
+    expect(k.mode).toBe('hang');
+    expect(k.stage).toBeLessThan(NOOSE.land);
+    expect(f.hp).toBe(hp);
+    expect(f.m.dead).toBe(false);
+    expect(Math.hypot(f.m.x - k.landAt.x, f.m.z - k.landAt.z)).toBeLessThan(0.1);
+  });
+  it('closes the opening before a missed throw and gives up the scene on a lethal landing', () => {
+    const f = mk(2), k = K(f);
+    f.hp = 10; f.flame = false; k.seize('noose', f);
+    expect(until(f, () => k.stage >= NOOSE.close, 3)).toBe(true);
+    expect(k.breakGrip()).toBe(false);
+    expect(until(f, () => f.m.dead, 5)).toBe(true);
+    expect(k.staging).toBeNull();
+    expect(k.mode).toBe('hang');
+    expect(f.m.clip?.name).toBe('die');
+  });
+  it('preserves a death already in progress if the grab is interrupted', () => {
+    const f = mk(2), k = K(f);
+    k.seize('noose', f); steps(f, 0.3);
+    f.flame = false;
+    f.strikePlayer(f.hp + 1, true, Math.PI, 'grab');
+    steps(f, 0.2);
+    expect(k.staging).toBeNull();
+    expect(f.m.clip?.name).toBe('die');
+  });
   it('lasts four to six seconds, and the hero lands at the throw point, costing the grab', () => {
     expect(NOOSE.end).toBeGreaterThanOrEqual(4); expect(NOOSE.end).toBeLessThanOrEqual(6);
     const f = mk(2); K(f).set('grab'); expect(until(f, () => K(f).held === 'noose', 3)).toBe(true);

@@ -42,7 +42,7 @@ function start(boss: Boss, name: string) {
 }
 
 describe('the moment theatre: each ?moment= name starts its moment within a second', () => {
-  it('the King: noose is the first grab (first person, held at once)', () => {
+  it('the King: noose begins with the Keeper held at once', () => {
     const g = start('king', 'noose'); expect(g.ok).toBe(true);
     const k = g.sim as King; expect(k.held).toBe('noose'); g.after();
     expect(k.staging).toBe('noose');

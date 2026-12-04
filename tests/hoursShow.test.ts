@@ -23,8 +23,7 @@ describe('the Waiting House on screen', () => {
   });
   it('her seated pose is not a move, and every move has a clip', () => { expect(isMove('sit')).toBe(false); expect(HOURS_CLIPS.sit).toBeDefined(); });
   it('every line is shown before it is cleared, in order, without two on screen at once', () => {
-    for (const lines of [HOURS_INTRO.lines, HOURS_TURN.lines, HOURS_ENDING.lines]) lines.forEach((l, i) => { expect(l.until!).toBeGreaterThan(l.at + 1.5); if (i) expect(l.at).toBeGreaterThanOrEqual(lines[i - 1].until!); });
-    expect(HOURS_INTRO.bed.at).toBeGreaterThanOrEqual(HOURS_INTRO.lines.at(-1)!.until!); expect(HOURS_INTRO.law.at).toBeGreaterThanOrEqual(HOURS_INTRO.bed.until);
+    for (const lines of [[...HOURS_INTRO.lines, HOURS_INTRO.law], HOURS_TURN.lines, HOURS_ENDING.lines]) lines.forEach((l, i) => { expect(l.until!).toBeGreaterThan(l.at + 1.5); if (i) expect(l.at).toBeGreaterThanOrEqual(lines[i - 1].until!); });
   });
   it('the court\'s cots and columns stand inside the cloister and clear of where the fight begins', () => {
     for (const p of makeHouseProps()) { const d = Math.hypot(p.x, p.z); expect(d).toBeLessThan(DIAL + 0.5); expect(Math.hypot(p.x, p.z + 4)).toBeGreaterThan(4); expect(Math.hypot(p.x, p.z - 5.2)).toBeGreaterThan(2.5); }

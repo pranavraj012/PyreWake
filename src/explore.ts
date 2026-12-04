@@ -7,7 +7,9 @@ import { campaignComplete } from './game/campaign.ts';
 import { INTO_PYRE, EMBER_SHORTCUT } from './world/regions/intoPyre.ts';
 import { dressIntoPyre } from './world/intoPyreLook.ts';
 import { dressWorldArt } from './world/worldArt.ts';
-import { emberPassageLock } from './world/emberPassage.ts';
+import { campaignWay, passageDenial } from './world/campaignWay.ts';
+import { WayLanterns } from './world/wayLanterns.ts';
+import { FoeHealth, showFoeHealth } from './world/foeHealth.ts';
 import { FINAL_INSCRIPTIONS, FINAL_NOTES } from './world/finalScript.ts';
 import { openCampaignCredits } from './ui/campaignCredits.ts';
 import { attachSaves, type Saves } from './game/save.ts';
@@ -16,6 +18,7 @@ import { loadGeo, loadTextures, type TexSet } from './render/assets.ts';
 import { FOG, SHARED, surface, type SurfOpt } from './render/surface.ts';
 import { makeAsh } from './render/ambient.ts';
 import { startLoop } from './core/loop.ts';
+import { onViewport, viewport } from './core/viewport.ts';
 import { sound } from './audio/sound.ts';
 import { BOSSES } from './bosses/index.ts';
 import { makeHero, type Hero } from './world/hero.ts';
@@ -40,10 +43,9 @@ import { HILL_ROAD } from './world/regions/hillRoad.ts';
 import { BURNING_STREET, STREET_HERALD } from './world/regions/burningStreet.ts';
 import { STREET_INSCRIPTIONS, STREET_NOTES } from './world/regions/burningStreetScript.ts';
 import { dressBurningStreet } from './world/burningStreetLook.ts';
-import { Herald, Shrouded, isStreetFoe } from './foes/street/streetFoes.ts';
+import { Herald, Shrouded, Wailer, isStreetFoe } from './foes/street/streetFoes.ts';
 import { StreetFoeView } from './foes/street/streetViews.ts';
 import { StreetFx } from './foes/street/streetFx.ts';
-import { streetPassageLock } from './world/streetPassage.ts';
 import { dressTollQuay } from './world/tollQuay.ts';
 import { dressHillRoad } from './world/hillRoadLook.ts';
 import { TollTaker } from './foes/ghats/tollTaker.ts';
@@ -230,6 +232,21 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
 
   /** The reach the hero is in (read from the place, so a passage moves it). */
   const here = (): Reach => region.reaches[place.reach];
+  const wayLanterns = new WayLanterns(scene);
+  let wayDirty = true, wayKey = '';
+  progress.on(() => { wayDirty = true; });
+  const syncWay = () => {
+    wayDirty = false;
+    const way = campaignWay(region, here(), progress.get(), freePass);
+    const key = `${region.id}/${place.reach}/${way?.exit.id}/${way?.lamps.length}`;
+    if (key === wayKey) return;
+    wayKey = key;
+    wayLanterns.set(here(), way?.lamps ?? []);
+  };
+  const foeHealth = new FoeHealth(scene, tier.name === 'phone');
+  const healthAt = new THREE.Vector3();
+  let viewportHeight = viewport().h;
+  onViewport(() => { viewportHeight = viewport().h; });
 
   // ---- the foes of the reach the hero stands in
   const killed = new Set<string>();
@@ -262,9 +279,8 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
     stage?.dispose(); stage = null;
     if (!foes) return;
     for (const r of foes.rows) {
-      if (r.v instanceof DrownedView || r.v instanceof WispView || r.v instanceof BoatwrightView || r.v instanceof TollTakerView || r.v instanceof StreetFoeView) r.v.dispose();
+      if (r.v instanceof DrownedView || r.v instanceof WispView || r.v instanceof BoatwrightView || r.v instanceof TollTakerView || r.v instanceof StreetFoeView || r.v instanceof HangingView) r.v.dispose();
       r.v.group.removeFromParent();
-      if (r.v instanceof HangingView) { r.v.rope.removeFromParent(); r.v.shade.removeFromParent(); }
       (r.v.mesh.material as THREE.Material).dispose();
     }
     foes = null;
@@ -287,11 +303,9 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
     sp.onRide = _g => { /* HOOK: the ride began (g.stage runs 0 to RIDE.len) */ };
     foes = { sp, rows: sp.list.map(s => ({ s, v: viewOf(s) })) };
   };
-  // the Kauri that fly to the hero from a fallen foe, and the lock-on mark
+  // the Kauri that fly to the hero from a fallen foe
   const emberGeo = new THREE.SphereGeometry(0.09, 8, 6), emberMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, 1.1, 0.3) });
   const embers = Array.from({ length: 24 }, () => { const o = new THREE.Mesh(emberGeo, emberMat); o.visible = false; scene.add(o); return o; });
-  const lockMark = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.26, 4).rotateX(Math.PI), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 0.9, 0.3), depthTest: false }));
-  lockMark.renderOrder = 10; lockMark.visible = false; scene.add(lockMark);
   const pile = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, 1.0, 0.25) }));
   pile.visible = false; scene.add(pile);
 
@@ -319,6 +333,7 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
     // reaches in memory share the one floor of coordinates: only the one the hero stands in is drawn
     for (const [id, vw] of views) vw.group.visible = id === to.reach;
     place.reach = to.reach;
+    syncWay();
     place.h = groundAt(here(), to.x, to.z) ?? 0;
     pv.groundY = place.h;
     pv.offset.set(0, place.h, 0);
@@ -362,7 +377,7 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
 
   let creditsPending = region === HUB && arrive === 'ember' && campaignComplete(progress.get());
   if (!dev && region === ASHFIELDS && !Q.has('resume') && !at && !arrive && !checkpoint.shrine && !progress.get().burned.length) {
-    panel.say('Rest at the shrine to your left, then follow the pyres to the court of the Hanged King.', 7);
+    panel.say('Rest at the shrine to your left, then follow the pale lanterns to the court of the Hanged King.', 4.5);
   }
   if (creditsPending) panel.say(FINAL_NOTES.dawn, 6);
   if (region === HUB && arrive === 'unburned' && progress.get().burned.includes('unburned')) panel.say(STREET_NOTES.home, 6);
@@ -588,17 +603,7 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
       rise();
       const w = wake(); progress.change(p => die(p, region.id, m.x, m.z)); go(w, NOTES.fall);
     } else if (st.exit && dying < 0) {
-      const p = progress.get();
-      const riverCleared = p.burned.includes('river') || freePass;
-      const streetLock = freePass ? null : streetPassageLock(st.exit, p);
-      let denied: string | null = !freePass && emberPassageLock(st.exit, p) ? FINAL_NOTES.roadLocked : streetLock === 'hours' ? STREET_NOTES.roadLocked : streetLock === 'herald' ? STREET_NOTES.heraldGate : null;
-      if (st.exit.id === 'to-toll-quay' && !riverCleared && !p.flags[BOATWRIGHT]) {
-        denied = 'Defeat the Boatwright to reach the Toll Quay.';
-      } else if (st.exit.boss === 'river' && !riverCleared && !TOLL_TAKERS.every(id => p.flags[id])) {
-        denied = 'Defeat both Toll-takers to free the ferry.';
-      } else if (st.exit.boss && gateDestination(st.exit.boss, p.burned) === null) {
-        denied = 'The pyres are lit. Replay cleared bosses from the title screen.';
-      }
+      const denied = passageDenial(st.exit, progress.get(), freePass);
       if (denied) {
         if (gateDenied !== st.exit.id) panel.say(denied);
         gateDenied = st.exit.id;
@@ -617,7 +622,9 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
 
   const draw = (_: number, ms: number) => {
     const dt = Math.min(ms / 1000, 0.05);
-    const tgt = transit || busy() || document.body.classList.contains('paused') ? null : targetAt(here(), m.x, m.z, isDoorOpen, undefined, place.h);
+    const overlay = transit || busy() || document.body.classList.contains('paused');
+    const tgt = overlay ? null : targetAt(here(), m.x, m.z, isDoorOpen, undefined, place.h);
+    if (wayDirty) syncWay();
     let prompt: string | null = tgt?.verb ?? null;
     if (tgt?.e.id === 'ins:campaign-credits') prompt = 'View credits';
     else if (riverRoad(tgt?.e.id)) prompt = 'Take the river road';
@@ -635,23 +642,31 @@ export async function bootExplore(c: Ctx, regionId: string): Promise<void> {
       }
     }
     // the foes: pose and place their bodies on the ground
+    foeHealth.begin(viewportHeight, cam.aspect);
+    const showBars = !overlay && dying < 0 && !stage?.staged && !qte.on;
     if (foes) {
       wispFire.update(foes.sp.enc.hazards);
       streetFx.step(dt, t, foes.sp.enc.hazards, foes.sp.enc.alive);
       const lock = foes.sp.enc.target;
       for (const r of foes.rows) {
-        const near = Math.hypot(r.s.foe.x - m.x, r.s.foe.z - m.z) < FAR;
-        r.v.show(near && !(r.v.deadT > 2.4));
-        if (!near) continue;
+        const f = r.s.foe;
+        const distance = Math.hypot(f.x - m.x, f.z - m.z);
+        r.v.show(distance < FAR && !(r.v.deadT > 2.4));
+        if (distance >= FAR) continue;
         r.v.update(dt, t, fx);
-        r.v.group.position.y += groundAt(here(), r.s.foe.x, r.s.foe.z) ?? 0;
+        r.v.group.position.y += groundAt(here(), f.x, f.z) ?? 0;
+        if (showBars && showFoeHealth(r.s, distance)) {
+          if (r.v instanceof WispView) healthAt.copy(r.v.group.position);
+          else r.v.bonePos('head', healthAt);
+          healthAt.y += f instanceof Wailer ? 0.68 : f instanceof Hound || f instanceof LampWisp ? 0.39 : 0.50;
+          foeHealth.add(healthAt, f.life, f.spec.life, distance, f === lock);
+        }
       }
       const em = foes.sp.enc.embers;
       embers.forEach((o, i) => { const e = em[i]; o.visible = !!e; if (e) o.position.set(e.x, 0.25 + Math.min(1.2, e.age * 1.5) * 0.5, e.z); });
-      lockMark.visible = !!lock && !stage?.staged && !qte.on; // no marker over a staged moment or its offer
-      if (lock) lockMark.position.set(lock.x, (groundAt(here(), lock.x, lock.z) ?? 0) + (lock instanceof LampWisp ? 1.50 : 2.15) + Math.sin(t * 5) * 0.05, lock.z);
       sound.score?.setDanger(Math.min(1, foes.sp.fighting.reduce((k, f) => Math.max(k, 1 - Math.hypot(f.x - m.x, f.z - m.z) / 14), 0)));
-    } else { embers.forEach(o => { o.visible = false; }); lockMark.visible = false; sound.score?.setDanger(0); }
+    } else { embers.forEach(o => { o.visible = false; }); sound.score?.setDanger(0); }
+    foeHealth.finish();
     const dr = progress.get().dropped;
     pile.visible = !!dr && dr.region === region.id && Math.hypot(dr.x - m.x, dr.z - m.z) < 120;
     if (pile.visible && dr) pile.position.set(dr.x, 0.5 + Math.sin(t * 3) * 0.06, dr.z);

@@ -34,7 +34,7 @@ export class RiverSceneEffects {
     });
     this.reflection = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI * 0.5), reflection);
     this.reflection.renderOrder = 4;
-    this.particles = new THREE.InstancedMesh(new THREE.OctahedronGeometry(1), new THREE.MeshBasicMaterial({ color: 0x9e9e9e }), this.capacity);
+    this.particles = new THREE.InstancedMesh(new THREE.OctahedronGeometry(1), new THREE.MeshBasicMaterial({ color: 0x9e9e9e, fog: false }), this.capacity);
     this.particles.setColorAt(0, this.color.setRGB(1, 1, 1));
     this.particles.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.particles.frustumCulled = false;

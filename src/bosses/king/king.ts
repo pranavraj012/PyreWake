@@ -5,6 +5,7 @@ import { ATTACKS, LEAPS } from './moves2.ts';
 import type { Strike } from '../../boss/strike.ts';
 import { KING_CLIPS as K } from './clips.ts';
 import type { Fight } from '../../combat/fight.ts';
+import { gripPose, gripReleasePose } from './noosePoses.ts';
 
 export type KingMode = 'idle' | 'stalk' | 'strafe' | 'crawl' | 'hang' | 'slam' | 'sweep' | 'drag' | 'leap' | 'grab' | 'pounce' | 'rake' | 'hangSwing' | 'hangSwipe' | 'crash' | 'reel' | 'kneel' | 'fall'
   | 'flurry' | 'cross' | 'skewer' | 'rupture' | 'rain' | 'wheel' | 'hop' | 'reel2' | 'rise2' | 'die2' | 'noose' | 'rope';
@@ -15,9 +16,10 @@ const sst = (a: number, b: number, x: number) => { const t = Math.max(0, Math.mi
 /** Pivot height of the hang, and how far below it the head swings. */
 export const ROPE = 10.6, HEAD_DROP = 8.9;
 /** The staged moments (module A). Times are the moment's own clock, `stage`, in seconds from the seizing or the press. */
-/** The noose (seized at 0): the hand closes on the throat (reach: how far out from the King, throat: the height of a standing hero's throat), lifts him to up (feet clear of the floor by lift), turns him once round the King (swing), lets go (release), he lands hard (land), lies, and gets up from lie to end. throw: where he lands, from the King; far: the arena's edge he is kept inside. */
-export const NOOSE = { reach: 1.6, throat: 1.5, up: 2.5, lift: 0.9, swing: [1.2, 2.45] as [number, number], release: 2.45, land: 3.1, lie: 4.3, end: 5.6, throw: 6, far: 13 }, RIP = { cut: 1.2, len: 3.4 }, RIDE = { hits: [1.3, 1.75, 2.2], shares: [0.25, 0.25, 0.5], len: 3.8 };
-/** Grabs always cost this much; a reward takes this share of the boss's life; a reward stays on offer this long. */
+/** The grip, response window, and full throw all use the same clock. */
+export const NOOSE = { reach: 1.6, throat: 1.5, up: 2.35, lift: 0.72, open: 0.60, close: 1.85, gripRate: 0.70, coil: 2.19, release: 2.52, land: 3.18, end: 4.72, throw: 6, far: 19.4 }, RIP = { cut: 1.2, len: 3.4 }, RIDE = { hits: [1.3, 1.75, 2.2], shares: [0.25, 0.25, 0.5], len: 3.8 };
+const ESCAPE = { release: 0.16, land: 0.65, end: 1.06, throw: 3.55 };
+/** A full throw's damage, a reward's share of the boss's life, and the reward window. */
 export const GRAB_DMG = { noose: 44 }, REWARD_SHARE = 0.09, OFFER = 1.8;
 
 export class King {
@@ -33,6 +35,7 @@ export class King {
   private go(mode: KingMode, rate = 1) { const was = this.hanging; this.mode = mode; this.mt = this.prev = 0; this.moved = 0; this.rate = rate; this.serial++; this.y = 0; if (this.hanging && !was) { this.ht = 0; this.th = 0; this.offered = false; } if (was && !this.hanging) { this.x = this.hx; this.z = this.hz; this.th = 0; } }
   /** Staged moments: the grab that holds the hero, the moment's own clock, the reward in progress, and the reward on offer. */
   held: 'noose' | null = null; stage = 0; rite: 'rope' | 'ride' | null = null; reward: 'rope' | 'ride' | null = null; rewardLeft = 0; /** The ride's blows landed so far (the view dips him under each). */ buckle = 0; private offered = false; private sp = 0; /** Where the noose throws the hero, and the King's facing when he seized him. */ landAt = { x: 0, z: 0 }; yaw0 = 0;
+  escapeAt: number | null = null;
   get hanging() { return this.mode === 'hang' || this.mode === 'hangSwing' || this.mode === 'hangSwipe'; }
   /** The part you can reach: the swinging head when hanging, otherwise the body. */
   get hx() { return this.hanging ? this.x + Math.sin(this.dir) * Math.sin(this.th) * HEAD_DROP : this.x; }
@@ -92,12 +95,32 @@ export class King {
     } else this.th += (idle - this.th) * Math.min(1, dt * 2.5);
     if (m !== 'hang' && this.mt >= K[m].dur) { this.ended = m; this.set('hang'); }
   }
-  /** The grab connected: the boss takes the hero into a staged moment. It always plays out and always costs. */
-  seize(kind: string, f: Fight) {
-    this.stage = this.sp = 0; f.brain.seen.add('grab'); for (const h of f.hazards) h.max = -1; // the grab's own danger mark goes: it is the hand now
+  /** The grab connected. Both branches start at the hand and clear the thrown attack's marker. */
+  seize(_kind: string, f: Fight) {
+    this.stage = this.sp = 0; this.escapeAt = null; f.brain.seen.add('grab');
+    for (const h of f.hazards) h.max = -1;
     this.grabbedOnce = true; this.set('noose'); this.dir = this.yaw;
-    this.held = 'noose'; this.yaw0 = this.yaw; let lx = this.x + Math.sin(this.yaw) * NOOSE.throw, lz = this.z + Math.cos(this.yaw) * NOOSE.throw; const LR = Math.hypot(lx, lz); if (LR > NOOSE.far) { lx *= NOOSE.far / LR; lz *= NOOSE.far / LR; } this.landAt = { x: lx, z: lz };
+    this.held = 'noose'; this.yaw0 = this.yaw;
+    this.landAt = this.nooseLanding(NOOSE.throw);
+    this.pinNoose(f, this.nooseAt(0));
   }
+  private nooseLanding(distance: number, side = 0) {
+    const x = this.x + Math.sin(this.yaw0) * distance + Math.cos(this.yaw0) * side;
+    const z = this.z + Math.cos(this.yaw0) * distance - Math.sin(this.yaw0) * side;
+    const scale = Math.min(1, NOOSE.far / Math.max(1, Math.hypot(x, z)));
+    return { x: x * scale, z: z * scale };
+  }
+  get gripSeconds() { return this.held && this.escapeAt === null && this.stage >= NOOSE.open ? Math.max(0, NOOSE.close - this.stage) / NOOSE.gripRate : 0; }
+  /** An input is valid only while the grip's on-screen response window is open. */
+  breakGrip() {
+    if (this.gripSeconds <= 0) return false;
+    this.escapeAt = this.stage;
+    this.landAt = this.nooseLanding(ESCAPE.throw, -1.35);
+    return true;
+  }
+  get nooseRelease() { return this.escapeAt === null ? NOOSE.release : this.escapeAt + ESCAPE.release; }
+  get nooseLand() { return this.escapeAt === null ? NOOSE.land : this.escapeAt + ESCAPE.land; }
+  get nooseEnd() { return this.escapeAt === null ? NOOSE.end : this.escapeAt + ESCAPE.end; }
   /** A perfect dodge of the sideways lunge leaves him behind you, exposed: a chance to ride him. */
   dodged(_f: Fight) { if (this.mode === 'cross' && !this.held && !this.rite) { this.reward = 'ride'; this.rewardLeft = OFFER; } }
   /** The hero took the offered reward: the scene plays, and the blow lands at its own moment. */
@@ -110,34 +133,57 @@ export class King {
   grabbedOnce = false; forcesGrab() { return !this.grabbedOnce; }
   reset() { if (this.form === 1) this.grabbedOnce = false; this.offered = false; this.clearMoments(); }
   /** A fresh start: no moment is playing and no reward is on offer. */
-  clearMoments() { this.held = null; this.rite = null; this.reward = null; this.rewardLeft = 0; this.stage = this.sp = 0; this.buckle = 0; }
+  clearMoments() { this.held = null; this.escapeAt = null; this.rite = null; this.reward = null; this.rewardLeft = 0; this.stage = this.sp = 0; this.buckle = 0; }
   /** Which staged moment is playing, if any (the page stages the camera and the hero for it). */
   get staging(): 'noose' | 'rope' | 'ride' | null { return this.held ?? this.rite; }
-  /** The hero's throat at the noose's clock t (the hand holds it there), and the King's turn. He is lifted, the King turns him once round (swing), then he is thrown in an arc to where he lands (release, land). */
+  /** The world-space point shared by the grip, the Keeper and the camera. */
   nooseAt(t: number): { x: number; y: number; z: number; yaw: number } {
-    const R = NOOSE.reach, Y = NOOSE.throat, [s0, s1] = NOOSE.swing;
-    if (t < NOOSE.release) {
-      const hy = t < NOOSE.lift ? Y + (NOOSE.up - Y) * sst(0, NOOSE.lift, t) : NOOSE.up, yaw = this.yaw0 + Math.PI * 2 * sst(s0, s1, t);
-      return { x: this.x + Math.sin(yaw) * R, y: hy, z: this.z + Math.cos(yaw) * R, yaw };
+    const { reach, throat, up, lift, close, coil } = NOOSE;
+    const release = this.nooseRelease, land = this.nooseLand, escaped = this.escapeAt !== null;
+    const height = (at: number) => throat + (up - throat) * sst(0, lift, at);
+    if (t < release) {
+      const windup = escaped ? 0 : 0.96 * (sst(close, coil, t) - sst(coil, release, t));
+      const yaw = this.yaw0 - windup;
+      return { x: this.x + Math.sin(yaw) * reach, y: height(t), z: this.z + Math.cos(yaw) * reach, yaw };
     }
-    const g = { x: this.x + Math.sin(this.yaw0) * R, z: this.z + Math.cos(this.yaw0) * R }, L = this.landAt, v = Math.max(0, Math.min(1, (t - NOOSE.release) / (NOOSE.land - NOOSE.release)));
-    return { x: g.x + (L.x - g.x) * v, y: Y + (NOOSE.up - Y) * (1 - v) + 1.2 * 4 * v * (1 - v), z: g.z + (L.z - g.z) * v, yaw: this.yaw0 };
+    const x = this.x + Math.sin(this.yaw0) * reach, z = this.z + Math.cos(this.yaw0) * reach;
+    const u = Math.min(1, (t - release) / (land - release)), arc = escaped ? 0.15 : 0.64;
+    return { x: x + (this.landAt.x - x) * u, y: throat + (height(release) - throat) * (1 - u) + arc * 4 * u * (1 - u), z: z + (this.landAt.z - z) * u, yaw: this.yaw0 };
   }
   /** How firmly the hand holds the throat (0 to 1): full through the lift and swing, letting go as the throw begins. */
-  get gripW() { return this.held === 'noose' ? 1 - sst(NOOSE.release + 0.02, NOOSE.release + 0.25, this.stage) : 0; }
+  get gripW() { return this.held === 'noose' ? 1 - sst(this.nooseRelease - 0.05, this.nooseRelease + 0.17, this.stage) : 0; }
+  private pinNoose(f: Fight, p: ReturnType<King['nooseAt']>) {
+    f.m.x = p.x; f.m.z = p.z;
+    f.m.yaw = Math.atan2(this.x - p.x, this.z - p.z);
+    this.yaw = p.yaw;
+  }
   /** Runs the moments' timings and what they do to the hero and the boss. Called once a step, after the boss moves. */
   tick(f: Fight, dt: number) {
     const m = f.m, cross = (a: number) => this.sp < a && this.stage >= a;
     if (this.reward && (this.rewardLeft -= dt) <= 0) { this.reward = null; this.rewardLeft = 0; }
     if (this.hanging && !this.offered && !this.held && !this.rite && this.ht > 0.8 && Math.hypot(m.x - this.x, m.z - this.z) < 5.5) { this.offered = true; this.reward = 'rope'; this.rewardLeft = OFFER; }
-    if (this.held || this.rite) this.stage += dt * this.pace;
+    if (this.held) this.stage += dt;
+    else if (this.rite) this.stage += dt * this.pace;
     if (this.held === 'noose') {
       f.invuln = Math.max(f.invuln, 0.15);
-      // the King turns and swings him round on the noose, then throws him to where he lands
-      const p = this.nooseAt(this.stage); m.x = p.x; m.z = p.z; this.yaw = p.yaw;
-      if (cross(NOOSE.land)) { f.invuln = 0; f.strikePlayer(GRAB_DMG.noose, true, Math.atan2(this.x - m.x, this.z - m.z), 'grab'); }
-      // the King climbs the rope from here (the view eases him up over the next second)
-      if (this.stage >= NOOSE.end) { this.held = null; this.go('hang'); this.ht = 0; }
+      this.mt = this.stage; this.prev = this.sp;
+      const land = this.nooseLand, end = this.nooseEnd, escape = this.escapeAt;
+      if (!m.dead && this.sp < land) {
+        this.pinNoose(f, this.nooseAt(this.stage));
+        const released = this.stage >= this.nooseRelease;
+        const pose = released ? gripReleasePose : gripPose;
+        if (m.clip !== pose) m.beginClip(pose);
+        m.t = released ? (this.stage - this.nooseRelease) / (land - this.nooseRelease) * pose.dur : this.stage;
+      }
+      if (!m.dead && cross(land)) {
+        if (escape !== null) m.begin('land');
+        else {
+          f.invuln = 0;
+          f.strikePlayer(GRAB_DMG.noose, true, m.yaw, 'grab');
+        }
+      }
+      // A lethal landing gives the death clip the body and camera immediately. The Second Flame cancels via reel.
+      if (this.held && (m.dead || this.stage >= end)) { this.held = null; this.go('hang'); }
     }
     const pool = f.round === 2 ? D.boss.hp2 : D.boss.hp1;
     if (this.rite === 'rope') { if (cross(RIP.cut)) { this.set('crash'); f.damage(Math.round(pool * REWARD_SHARE), 3.4, true, 0.2, 'blade', 'heavy'); } if (this.stage >= RIP.len) this.rite = null; }

@@ -24,16 +24,21 @@ const P: Record<string, Prompt> = {
   finisher: { id: 'finisher', action: 'attack', text: 'Hold during a combo for a finisher' },
 };
 /** Most urgent first. */ const ORDER = ['finish', 'red', 'ground', 'dodge', 'guard', 'reckon', 'execute', 'heal', 'hang', 'wake', 'sunder', 'skill', 'attack', 'move', 'jump', 'finisher', 'heavy'];
+const PRACTICE = new Set(['move', 'attack', 'jump', 'finisher', 'heavy', 'skill', 'sunder']);
 
 export class Prompts {
   current: Prompt | null = null; done = new Set<string>(); private t = 0; private moved = 0; private cueT = 0; private kind: 'white' | 'red' | 'ground' = 'white'; private white = 0; private combos = 0;
-  /** A new player at the title screen: teach everything again. */
+  private readonly practiceBasics: boolean;
+  constructor(practiceBasics = true) { this.practiceBasics = practiceBasics; }
+  /** Reset reminders for the next attempt. */
   reset() { this.current = null; this.done.clear(); this.t = this.moved = this.white = this.combos = 0; this.cueT = -1; }
   /** Training has covered these. */
   /** Name the carried arts in the prompts. */
   spells(a: Spell, b: Spell) { P.skill.text = a.ready; P.sunder.text = b.ready; }
   taught() { for (const id of ['move', 'attack', 'dodge', 'guard', 'red', 'reckon', 'execute', 'sunder', 'wake', 'skill', 'heavy', 'finisher', 'jump']) this.done.add(id); this.current = null; }
-  private want(id: string) { return !this.done.has(id); }
+  private want(id: string) {
+    return (this.practiceBasics || !PRACTICE.has(id)) && !this.done.has(id);
+  }
   private show(id: string) { if (!this.want(id)) return; const cur = this.current; if (cur && cur.id !== id && ORDER.indexOf(cur.id) <= ORDER.indexOf(id)) return; if (cur?.id !== id) { this.current = P[id]; this.t = 0; } }
   private finish(id: string) { this.done.add(id); if (this.current?.id === id) this.current = null; }
   step(dt: number, f: Fight) {

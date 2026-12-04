@@ -88,8 +88,6 @@ export class HoursDirector {
   }
   /** The page's staged moments: she has caught the hero, she has let go; the chance to climb her is open; the cut lands. */ onGrab: (() => void) | null = null; onFree: (() => void) | null = null; onOpen: (() => void) | null = null; onStrike: (() => void) | null = null;
   private taughtCut = false;
-  /** Round 2 begins: say plainly what to do. */
-  teach() { this.taughtCut = false; this.hud.say(HOURS_CALLS.goal, 5, 'place', HOURS_CALLS.goalSub); }
   /** Events only this boss has. */
   on(e: Ev, t: number) {
     const { dir, f } = this, k = this.sim, m = f.m, fx = dir.fx, cam = dir.cam, x = e.x ?? k.x, z = e.z ?? k.z;

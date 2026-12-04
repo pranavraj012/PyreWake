@@ -11,8 +11,9 @@ const DT = 1 / 60;
 function kit() {
   const shown: [string, string, number, string][] = []; let hides = 0;
   const kit = {
-    f: { m: { x: 0, z: 0 }, sceneMove: { x: 0, z: 0 }, boss: { x: 0, z: -9, y: 0 } },
-    k2: { boat() { }, standing() { } },
+    f: { m: { x: 0, z: 0, revive(x: number, z: number) { this.x = x; this.z = z; } }, sceneMove: { x: 0, z: 0 }, boss: { x: 0, z: -9, y: 0 } },
+    k2: { boat() { }, standing() { }, offerLamp() { } },
+    pv: { reset() { } },
     fx: { sparks: { emit() { } }, bursts: { add() { } }, puffs: { emit() { } } },
     hud: { verse() { }, say() { }, won() { } },
     ghats: { group: new THREE.Group(), lamps() { }, setFront() { }, ripple() { }, flames() { }, setOut() { } },
@@ -39,6 +40,14 @@ describe('the way out waits for the light', () => {
     expect(e.press([{ a: 'attack', up: false }], 0)).toBe(true);
     expect(e.waiting).toBe(false);
   });
+  it('brings the keeper to the boat even when the fight ends at the edge of the landing', () => {
+    const { kit: k } = kit(); const e = new RiverEnding(k);
+    const keeper = (k as { f: { m: { x: number; z: number } } }).f.m;
+    keeper.x = 18; keeper.z = 8;
+    e.start(); run(e, 34);
+    expect(e.waiting).toBe(true);
+    expect(Math.hypot(keeper.x, keeper.z + 9.4)).toBeLessThan(2.8);
+  });
   it('after the light the scene goes on to the end', () => {
     const { kit: k, hides } = kit(); const e = new RiverEnding(k); e.start(); run(e, 34);
     e.press([{ a: 'attack', up: false }], 0); expect(hides()).toBeGreaterThan(0);
@@ -53,6 +62,13 @@ describe('the way out waits for the light', () => {
   it('stop() clears the hold', () => {
     const { kit: k, hides } = kit(); const e = new RiverEnding(k); e.start(); run(e, 34); e.stop();
     expect(e.waiting).toBe(false); expect(e.active).toBe(false); expect(hides()).toBeGreaterThan(0);
+  });
+  it('holds the fully lit crossing at dawn after a skip', () => {
+    const { kit: k } = kit(); const e = new RiverEnding(k); e.start(); run(e, 5);
+    e.skip(); run(e, 1);
+    expect(e.t).toBe(END_LEN);
+    expect(e.front).toBe(400);
+    expect(e.dawn).toBe(1);
   });
   it('the scene ends at END_LEN', () => { expect(END_LEN).toBe(47); });
 });

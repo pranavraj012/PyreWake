@@ -177,9 +177,7 @@ function wireHours(k: WireKit<HoursParts>): Wired {
       v1.settle();
       intro.rest();
     },
-    turnEnd() {
-      hd.teach();
-    },
+    turnEnd() { /* the transformation introduced the linen */ },
     round2() {
       hd.round2(true);
     },

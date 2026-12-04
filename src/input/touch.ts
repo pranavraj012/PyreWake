@@ -42,15 +42,16 @@ export function mountTouch(root: HTMLElement, input: Input, exploring = false) {
   };
   const end = (e: PointerEvent) => { if (e.pointerId !== sid) return; sid = -1; input.stick.x = input.stick.y = 0; knob.style.transform = ''; base.classList.remove('on'); base.style.transform = ''; };
   L.addEventListener('pointerdown', e => { if (sid !== -1) return; sid = e.pointerId; L.setPointerCapture(sid); input.lastDevice = 'touch'; ox = e.clientX; oy = e.clientY; base.classList.add('on'); base.style.transform = `translate(${ox}px,${oy}px)`; });
-  L.addEventListener('pointermove', move); L.addEventListener('pointerup', end); L.addEventListener('pointercancel', end);
+  L.addEventListener('pointermove', move); L.addEventListener('pointerup', end); L.addEventListener('pointercancel', end); L.addEventListener('lostpointercapture', end);
   let lid = -1, lx = 0, ly = 0;
-  R.addEventListener('pointerdown', e => { lid = e.pointerId; lx = e.clientX; ly = e.clientY; R.setPointerCapture(lid); });
+  R.addEventListener('pointerdown', e => { if (lid !== -1) return; lid = e.pointerId; lx = e.clientX; ly = e.clientY; R.setPointerCapture(lid); });
   R.addEventListener('pointermove', e => { if (e.pointerId !== lid) return; input.look.x += (e.clientX - lx) * 0.006; input.look.y += (e.clientY - ly) * 0.004; lx = e.clientX; ly = e.clientY; });
+  R.addEventListener('lostpointercapture', e => { if (lid === e.pointerId) lid = -1; });
   for (const b of ui.querySelectorAll<HTMLElement>('.tb')) {
     const a = b.dataset.a as Action;
     b.addEventListener('pointerdown', e => { e.preventDefault(); b.setPointerCapture(e.pointerId); b.classList.add('dn'); input.lastDevice = 'touch'; input.press('t' + e.pointerId, a); });
     const up = (e: PointerEvent) => { b.classList.remove('dn'); input.release('t' + e.pointerId); };
-    b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up);
+    b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('lostpointercapture', up);
   }
   return ui;
 }

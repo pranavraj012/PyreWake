@@ -7,7 +7,7 @@ import { DEPTH, FOG, surface } from '../render/surface.ts';
 import { LEVEL, Water } from '../render/water.ts';
 import type { ReachView } from './reachView.ts';
 import { rng } from './regions/build.ts';
-import { LAMP_GROUND } from './regions/ghats.ts';
+import { LAMP_GROUND, SHALLOWS_DROWNED } from './regions/ghats.ts';
 import { GHAT_HULLS } from './ghatWorksites.ts';
 
 /** A ruined water gate frames the flooded shrine court and the Boatwright's slip. */
@@ -76,6 +76,7 @@ export function dressLampReach(view: ReachView, tex: TexSet, tier: Tier, pieces:
     lamp(x, LEVEL + 0.13, z - 0.5, 1, true);
     lamp(x + 0.34, LEVEL + 0.04, z + 0.67, 0.5);
   }
+  lamp(SHALLOWS_DROWNED.x - 0.63, LEVEL + 0.12, SHALLOWS_DROWNED.z + 0.26, 0.75);
   for (let i = 0; i < 28; i++) {
     const t = i / 28;
     lamp(-9 - 20 * t + random() * 5, LEVEL + 0.035, -7 - 43 * t + random() * 4, 0.36 + random() * 0.43);

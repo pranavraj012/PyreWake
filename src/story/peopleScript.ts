@@ -6,10 +6,10 @@ export const AMMAJI = {
   name: 'Ammaji',
   sub: 'the Ash-Reader',
   meet: [
-    'Come closer, keeper. I am Ammaji. I read the names left in the ash.',
-    'The dead cannot rest while their bodies lie unburned. That is why the pyres must be tended.',
-    'Begin with the Hanged King. Follow the Banyan Road through the Ashfields to his court.',
-    'Take this Name-bead. Bring me three, and I can strengthen thee for the road.',
+    'Warm your hands, keeper. I am Ammaji. I read the names left in the ash.',
+    'Five pyres here have gone cold. The first belongs to the Hanged King. His dead are still walking.',
+    'Take the north gate into the Ashfields. The Banyan Road ends at his court. Give him his rites there.',
+    'Keep this name-bead. Bring me three, and I can help you survive the road.',
   ],
   hub: ['Thou art back, and not yet ash. Sit. What wouldst thou have of me?'],
   meetReturned: [
@@ -17,13 +17,13 @@ export const AMMAJI = {
     'Take this Name-bead. Bring me three, and I can strengthen thee.',
   ],
   roads: {
-    king: ['Follow the Banyan Road through the Ashfields. The Hanged King waits in the court beyond the Gravedigger’s yard.'],
-    river: ['The road beyond the King’s court leads down to the Ghats. Free the ferry, then cross the river.'],
-    hours: ['Cross from the ferry to the Hill Road. Follow it through the sick-houses to the Sister of Hours.'],
-    unburned: ['Take the east gate here at the Last Pyre. Follow the Burning Street to the procession. The Herald bars its court.'],
+    king: ['Take the north gate into the Ashfields and follow the Banyan Road. The King’s court is beyond the Gravedigger’s yard.'],
+    river: ['Go past the King’s court and down to the Ghats. Follow the waterfront to the Toll Quay. The Ferryman is keeping the boats there.'],
+    hours: ['Take the ferry from the Toll Quay. On the far bank, climb the Hill Road through the sick-houses. The Sister is still inside the Waiting House.'],
+    unburned: ['Take the east gate here at the Last Pyre. Follow Burning Street through the cloth market. The Herald guards the procession’s court at the top of the rise.'],
     ember: [
-      'Four names are free. The south gate is open now. Go through it to the first pyre, beneath this ground.',
-      'The First Ember has held its own keeper’s name since the first night. Give that name its rites, and the city can see morning.',
+      'Four pyres are burning. The south gate opens now. The steps beyond it lead down to the old furnace.',
+      'The First Ember still holds the name of the keeper who lit it. Speak that name at the fire and finish their rites. Then we can see morning.',
     ],
     rest: [
       'I saw the sun rise over the river. The first keeper is at rest, and the city’s dead can sleep at last.',
@@ -46,8 +46,8 @@ export const AMMAJI = {
     'Rest at a shrine before setting out. The road still holds the unburned dead.',
   ],
   kingWord: [
-    'The King is burned. Morning has reached his court, but the river and the hill are still held in night.',
-    'The road to the Ghats is open. Seek the Ferryman there; the dead are waiting for their crossing.',
+    'The smoke has lifted over the King’s court. Down at the river, I still see the boats piling up.',
+    'Take the road out of the court to the Ghats. Find the Ferryman at the Toll Quay and get the dead across.',
   ],
 };
 

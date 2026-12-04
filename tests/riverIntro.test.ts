@@ -1,6 +1,7 @@
 // The Ferryman's telling (module A): the lamp waits for the hero to set it down, and no timeout does it for them. The dark follows the light.
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
+import { Motor } from '../src/player/motor.ts';
 
 const g = globalThis as unknown as { document?: unknown };
 g.document ??= { createElement: () => ({ width: 0, height: 0, getContext: () => ({ createRadialGradient: () => ({ addColorStop() { } }), fillRect() { }, fillStyle: '' }) }), body: { classList: { add() { }, remove() { } } } };
@@ -10,7 +11,7 @@ const { MOONK } = await import('../src/render/sky.ts');
 const DT = 1 / 60;
 function kit() {
   const shown: [string, string, number, string][] = []; let hides = 0;
-  const m = { x: 0, z: 0, revive() { } };
+  const m = new Motor();
   const k = { x: 0, z: -26, y: 0, yaw: 0, form: 1, set() { } };
   const kit = {
     f: { m, boss: k },

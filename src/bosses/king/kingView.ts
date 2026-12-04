@@ -70,13 +70,14 @@ export class KingView {
     const S0 = this.sim, p = this.pose, m = S0.mode, dx = px - S0.x, dz = pz - S0.z, speed = S0.speed; this.vel.set(S0.vx, 0, S0.vz);
     // --- source pose
     const hanging = S0.hanging, rig = hanging || m === 'rope', still = this.form === 2 ? STAND2 : STAND, base = m === 'crawl' ? CRAWL : rig ? HANG : still; if (!this.visible) return;
-    if (m in K) sampleClip(K[m], S0.mt, rig ? HANG : m === 'pounce' || m === 'rake' ? CRAWL : still, this.src); else this.src.set(base);
-    if (m !== this.last) { this.inert.start(this.src, null, m in K ? K[m].blend ?? 0.3 : hanging || this.last.startsWith('hang') ? 0.5 : this.form === 2 ? 0.28 : 0.45); this.last = m; }
+    const escape = m === 'noose' ? S0.escapeAt : null, pose = escape !== null ? 'nooseBreak' : m;
+    if (pose in K) sampleClip(K[pose], escape === null ? S0.mt : S0.stage - escape, rig ? HANG : m === 'pounce' || m === 'rake' ? CRAWL : still, this.src); else this.src.set(base);
+    if (pose !== this.last) { this.inert.start(this.src, null, pose in K ? K[pose].blend ?? 0.3 : hanging || this.last.startsWith('hang') ? 0.5 : this.form === 2 ? 0.28 : 0.45); this.last = pose; }
     p.set(this.src); this.inert.apply(p, dt);
     // --- living details: shallow breath, snapping head, tremor
     const br = Math.sin(t * 1.1) * (this.scenePose?.breath ?? 1); p[IX.sp] += br * 1.8; p[IX.hy] += br * 0.012;
     if (!this.scenePose && t > this.head.next) { this.head.tr = (Math.random() - 0.5) * (Math.random() < 0.35 ? 62 : 16); this.head.next = t + 0.5 + Math.random() * 2.2; }
-    this.head.r += (this.head.tr - this.head.r) * (1 - Math.exp(-dt * 30)); if (!hanging && this.form === 1) p[IX.nr] += this.scenePose?.headTilt ?? this.head.r;
+    this.head.r += (this.head.tr - this.head.r) * (1 - Math.exp(-dt * 30)); if (!hanging && m !== 'noose' && this.form === 1) p[IX.nr] += this.scenePose?.headTilt ?? this.head.r;
     // head never leaves the player
     let hw = Math.atan2(dx, dz) - S0.yaw; hw -= Math.round(hw / 6.2832) * 6.2832; this.head.w += (Math.max(-70, Math.min(70, hw * 57.3)) - this.head.w) * Math.min(1, dt * 7); if (!(m in K) && !hanging) p[IX.nw] += this.head.w - p[IX.hw] - p[IX.sw];
     if (m === 'stalk' || m === 'strafe') { const ph = this.gait2.phase * 6.283; p[IX.hy] += Math.cos(ph * 2) * 0.05 - 0.1 * S0.burst; p[IX.hr] += Math.sin(ph) * 7; p[IX.sw] += Math.cos(ph) * 12; p[IX.sp] += 10 * S0.burst; p[IX.la] += -Math.cos(ph) * 24; p[IX.ra] += Math.cos(ph) * 10; }
@@ -123,8 +124,13 @@ export class KingView {
     }
     lim.handL = this.crawlK > 0.01 ? this.handW[0].clone().applyMatrix4(inv) : null; lim.handR = this.crawlK > 0.01 ? this.handW[1].clone().applyMatrix4(inv) : null;
     // the grip: the left hand reaches for the hero's throat as the grab lands, then holds it (the sim says where the throat is)
-    if (m === 'grab' && !S0.held && S0.mt > 0.9) { lim.handL = V(px, NOOSE.throat, pz).applyMatrix4(inv); lim.handW = sst(0.9, 1.36, S0.mt); }
-    else if (S0.gripW > 0.001) { const H = S0.nooseAt(Math.min(S0.stage, NOOSE.release)); lim.handL = V(H.x, H.y, H.z).applyMatrix4(inv); lim.handW = S0.gripW; }
+    if (m === 'grab' && !S0.held && S0.mt > 0.9) { lim.handL = V(px, NOOSE.throat - 0.18, pz).applyMatrix4(inv); lim.handW = sst(0.9, 1.36, S0.mt); }
+    else if (S0.gripW > 0.001) {
+      const h = S0.nooseAt(Math.min(S0.stage, S0.nooseRelease));
+      // The IK target is the wrist. Set it below the lifted head so the hooked fingers close over the gorget.
+      lim.handL = V(h.x - Math.sin(h.yaw) * 0.09, h.y - 0.18, h.z - Math.cos(h.yaw) * 0.09).applyMatrix4(inv);
+      lim.handW = S0.gripW;
+    }
     this.body.solve(p);
     // fingers: right closes on the cleaver, left is a loose claw; both splay when crawling
     const gripK = S0.armed && this.form === 1 ? 1 : 0; this.cleaver.visible = gripK > 0;

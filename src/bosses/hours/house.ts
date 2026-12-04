@@ -15,6 +15,9 @@ const seeded = (s: number) => () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imu
 export const DIAL_FOOT = new THREE.Vector3(0, 0, -17.6);
 /** The cloister ring, and the angle (from +z, toward +x) of the sun's side in round 2. */
 export const CLOISTER_R = 21.6, SUN_SIDE = -1.95;
+const WARD_BEARING = 5.5 * Math.PI * 2 / 30;
+export const WARD_OUT = new THREE.Vector3(Math.sin(WARD_BEARING), 0, Math.cos(WARD_BEARING));
+export const WARD_BAR = WARD_OUT.clone().multiplyScalar(CLOISTER_R + 1.38).setY(1.3);
 const NOISE = `float h(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5); } float n(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y); } float fbm(vec2 p){ float a=.5,s=0.; for(int i=0;i<5;i++){ s+=a*n(p); p=p*2.03+vec2(3.7,1.3); a*=.5; } return s; }`;
 
 /** Flat brass strips inlaid in the floor: [x0, z0, x1, z1, width]. */
@@ -71,6 +74,28 @@ export async function buildHouse(tex: TexSet, tier: Tier) {
   // --- the ward: rows of cots behind the arches, each with its ash shape; bowls hung over them
   const ward: THREE.Matrix4[] = []; bayA.forEach(a => { for (const k of [-1, 1]) { const R = CLOISTER_R + 1.5, t = a + k * 0.045; if (r() < 0.15) continue; ward.push(M(Math.sin(t) * R, 0, Math.cos(t) * R, a + Math.PI / 2 + (r() - 0.5) * 0.1)); } });
   inst(lo ? gCotXs : gCot, stone, ward, false);
+  // The bar is on the court side. The shutter's broken edge still lets the lens see the ward beyond.
+  const door = new THREE.Group();
+  door.position.copy(WARD_BAR).setY(0);
+  door.rotation.y = WARD_BEARING;
+  const oak = new THREE.MeshStandardMaterial({ color: 0x432a22, roughness: 0.96, emissive: 0x20120c, emissiveIntensity: 0.4, fog: false });
+  const iron = new THREE.MeshStandardMaterial({ color: 0x695446, roughness: 0.7, emissive: 0x422418, emissiveIntensity: 0.5, fog: false });
+  for (let i = 0; i < 7; i++) {
+    const h = i < 3 ? 2.8 : 2.2 - (i - 3) * 0.35;
+    const plank = new THREE.Mesh(new THREE.BoxGeometry(0.28, h, 0.12), oak);
+    plank.position.set((i - 3) * 0.3, h / 2, 0.14);
+    plank.rotation.z = i > 4 ? -0.045 * (i - 4) : 0;
+    door.add(plank);
+  }
+  const bolt = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.14, 0.13), iron);
+  bolt.position.set(0.01, WARD_BAR.y, 0);
+  door.add(bolt);
+  for (const x of [-0.84, 0.75]) {
+    const bracket = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.26, 0.18), iron);
+    bracket.position.set(x, WARD_BAR.y, -0.04);
+    door.add(bracket);
+  }
+  group.add(door);
   const bowlAt: { p: THREE.Vector3; ph: number; sun: boolean }[] = []; bayA.forEach(a => { const n = 1 + (r() < 0.5 ? 1 : 0); for (let k = 0; k < n; k++) { const t = a + (k - (n - 1) / 2) * 0.05, R = CLOISTER_R + 0.4 + r() * 1.6; bowlAt.push({ p: new THREE.Vector3(Math.sin(t) * R, 5.3 + r() * 0.3, Math.cos(t) * R), ph: r() * 6, sun: onSun(a) }); } });
   const bowls = inst(gBowl, held, bowlAt.map(b => M(b.p.x, b.p.y, b.p.z)), false);
   // Empty sheets hang between the occupied beds. Their top edge stays tied to

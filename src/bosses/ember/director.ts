@@ -67,10 +67,6 @@ export function directEmber({ dir, hud, fx, moment }: Pick<WireKit<Parts>, 'dir'
   };
   return {
     reset() { taught = new Set(); last = boss.mode; },
-    teach() {
-      if (boss.form === 1) hud.say('The fire wears four memories', 4.05, 'place', 'Watch the weapon it takes up.');
-      else hud.say('The heart has opened', 4.05, 'place', 'Stay close inside the marked ring. Strike the heart when it vents.');
-    },
     step(time: number) {
       if (boss.mode === last) return;
       last = boss.mode;

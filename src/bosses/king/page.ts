@@ -25,12 +25,13 @@ import {
 import { buildCourt } from './court.ts';
 import { KING_CLIPS } from './clips.ts';
 import { KingView } from './kingView.ts';
-import { BENEATH_MODES, KING_MODES, King } from './king.ts';
+import { BENEATH_MODES, KING_MODES, NOOSE, King } from './king.ts';
 import { Brain } from './brain.ts';
 import { Turn } from './cinema.ts';
-import { Ending, Intro, Prologue, kingMoments } from './scenes.ts';
+import { Ending, Intro, Prologue } from './scenes.ts';
+import { nooseShot } from './nooseShot.ts';
 import { RideGeo, RopeGeo, kingClip, rideBeats, rideSpec, ropeBeats, ropeSpec, type KingRewardKit, type KingRewardProps } from './kingRewards.ts';
-import { KING_CALLS, KING_LESSON, KING_LINES, KING_PRESS, KING_TITLES } from './kingScript.ts';
+import { KING_CALLS, KING_LESSON, KING_PRESS, KING_TITLES } from './kingScript.ts';
 import type { BossWords } from '../../boss/words.ts';
 import { kingTheatre } from './theatre.ts';
 import type { Mood } from '../../audio/score.ts';
@@ -138,38 +139,48 @@ function wireKing(k: WireKit<KingParts>): Wired {
     king.sim.x = 0;
     king.sim.z = -3.2;
   }
-  // staged moments (src/game/moment.ts): the grab always plays out and holds the hero; the reward is the hero's, offered as a press while the chance lasts
-  const kSpecs = { ...kingMoments(king.sim, m) } as Record<'noose' | 'rope' | 'ride', MomentSpec>;
-  /** The King's staged moments' cues (scenes.ts names them): the sound, the dust, the shake, the words. */
+  const grabShot = () => nooseShot(king.sim, m, () => c.cam.aspect, king.sim.escapeAt);
+  const kickGrab = (strength: number) => moment.kick(strength * Math.sqrt(settings.shake));
+  /** Timed sound and contact effects for the grip and its two landings. */
   const kingCue = (name: string, t: number) => {
     const L = king.sim.landAt;
     if (name === 'seize') {
       sound.play('kBreath', { gain: 0.9, wet: 0.7, bus: 'voice' });
       sound.play('armsClench', { gain: 0.7, x: m.x, z: m.z });
-      hud.verse(KING_LINES.seized);
+      sound.duck(0.32, 0.85);
+      kickGrab(0.43);
     } else if (name === 'lift') { // the struggle: a muffled breath and a strain, from the throat
       sound.play('kBreath', { gain: 0.6, wet: 0.95, bus: 'voice', rate: 0.75, x: m.x, z: m.z });
       sound.play('kGrunt', { gain: 0.5, wet: 0.6, bus: 'voice', x: king.sim.x, z: king.sim.z });
+    } else if (name === 'opening') {
+      sound.play('heart', { gain: 0.75, wet: 0.25 });
+    } else if (name === 'breakGrip') {
+      const hand = king.sim.nooseAt(king.sim.stage);
+      sound.play('kGrunt', { x: king.sim.x, z: king.sim.z, gain: 0.85, rate: 1.25 });
+      sound.play('parry', { x: hand.x, z: hand.z, gain: 0.55, rate: 1.15 });
+      fx.sparks.emit(new THREE.Vector3(hand.x, hand.y, hand.z), new THREE.Vector3(0, 0.35, 0), 20, 3.1, 1.4, 0.36, t);
+      kickGrab(0.45);
     } else if (name === 'swing') {
       sound.play('creak', { gain: 0.7, wet: 0.8, x: king.sim.x, z: king.sim.z });
       sound.play('whooshB', { gain: 0.8, x: king.sim.x, z: king.sim.z });
     } else if (name === 'throw') {
       sound.play('whooshH', { gain: 0.9, x: m.x, z: m.z });
       sound.play('groan', { gain: 0.6, x: king.sim.x, z: king.sim.z });
-      hud.verse('');
     } else if (name === 'rise') {
       sound.play('breathIn', { gain: 0.6, wet: 0.6, bus: 'voice', x: m.x, z: m.z });
+    } else if (name === 'escapeLand') {
+      sound.play('scrape', { gain: 0.66, x: L.x, z: L.z });
+      fx.puffs.emit(new THREE.Vector3(L.x, 0, L.z), 7, 1.2, 0.8, t);
     } else if (name === 'land') {
       sound.play('slam', { gain: 0.9, x: L.x, z: L.z });
       sound.play('thud', { gain: 0.9, x: L.x, z: L.z });
       fx.puffs.emit(new THREE.Vector3(L.x, 0, L.z), 18, 2.6, 1.4, t);
       fx.bursts.add('ground', new THREE.Vector3(L.x, 0.06, L.z), 9, 0.9, t, 0, 0.7, 0.3, 0.1);
-      moment.kick(0.9);
+      kickGrab(0.76);
     }
   };
   let staged: 'noose' | 'rope' | 'ride' | null = null;
-  let heroHid = false;
-  let dimOn = false;
+  let gripPrompt = false;
   const kOffer = new Offer(
     moment,
     offerSpec(m, () => ({
@@ -183,7 +194,7 @@ function wireKing(k: WireKit<KingParts>): Wired {
   );
   const rKit: KingRewardKit = { fx, kick: s => moment.kick(s), king, end: () => { king.ropeCut = false; king.dip = 0; } };
   const rewardRun = new RewardRun<KingRewardProps>(rKit, { ride: new RideGeo(), rope: new RopeGeo() });
-  Object.assign(kSpecs, { ride: rideSpec(king.sim, m, rKit, rewardRun), rope: ropeSpec(king.sim, m, rKit, rewardRun) });
+  const rewardShots: Record<'ride' | 'rope', MomentSpec> = { ride: rideSpec(king.sim, m, rKit, rewardRun), rope: ropeSpec(king.sim, m, rKit, rewardRun) };
   const kit = { f: fight, pv, k1: king, k2: beneath, fx, hud };
   const turn = new Turn(kit, kDis);
   const intro = new Intro(kit);
@@ -318,10 +329,7 @@ function wireKing(k: WireKit<KingParts>): Wired {
       } else if (intro.active) {
         if (intro.t > 0.6 && ev.some(e => !e.up)) intro.skip();
         else mz = intro.step(dt, t);
-        if (!intro.active) {
-          if (settings.learned || c.Q.has('dev')) begin();
-          else train();
-        }
+        if (!intro.active) begin();
         ev = [];
       } else {
         mx = walk.x;
@@ -330,9 +338,14 @@ function wireKing(k: WireKit<KingParts>): Wired {
       if (turn.active && ev.some(e => !e.up)) turn.skip();
       if (ending.active && !ending.over && ev.some(e => !e.up)) ending.skip();
       if (lessons.active) ev = lessons.gate(ev as { a: string; up: boolean }[]) as typeof ev;
-      // a reward press (only while its chance lasts) starts the hero's scene; a staged moment has the hero, not the player
+      // The displayed opening is the only time a fresh dodge can break the grip.
       qte.step(dt);
-      if (qte.on && ev.some(e => e.a === 'attack' && !e.up) && king.sim.takeReward()) qte.accept();
+      if (king.sim.held) {
+        if (!m.dead && gripPrompt && qte.on && ev.some(e => e.a === 'dodge' && !e.up) && king.sim.breakGrip()) {
+          qte.accept();
+          moment.start(grabShot());
+        }
+      } else if (qte.on && ev.some(e => e.a === 'attack' && !e.up) && king.sim.takeReward()) qte.accept();
       if (moment.active) {
         mx = 0;
         mz = 0;
@@ -355,14 +368,28 @@ function wireKing(k: WireKit<KingParts>): Wired {
       {
         const want = king.sim.staging;
         if (want !== staged) {
+          if (staged === 'noose') {
+            if (king.sim.stage >= king.sim.nooseLand && fight.ev.some(e => e.k === 'dead' || e.k === 'flame')) kingCue('land', t);
+            if (gripPrompt && qte.on) qte.hide();
+            gripPrompt = false;
+            follow.snap(m, king.sim);
+          }
           staged = want;
           if (want) {
             if (qte.on) qte.hide();
-            moment.start(kSpecs[want]);
+            moment.start(want === 'noose' ? grabShot() : rewardShots[want]);
           } else {
             moment.stop();
           }
         }
+      }
+      if (staged === 'noose') {
+        const left = king.sim.gripSeconds;
+        if (left > 0 && !gripPrompt) {
+          qte.show('dodge', KING_PRESS.noose, (NOOSE.close - NOOSE.open) / NOOSE.gripRate, input.lastDevice);
+          gripPrompt = true;
+        }
+        if (gripPrompt) qte.sync(left);
       }
       // a staged moment's cues: its sound, its dust, its shake; and its letterbox (the bars slide in and out by themselves)
       for (const name of moment.due(king.sim.stage)) kingCue(name, t);
@@ -370,13 +397,6 @@ function wireKing(k: WireKit<KingParts>): Wired {
       // a reward on offer: the slow low shot, then the press (plain English), until the chance lapses
       kOffer.step(dt, king.sim.reward, king.sim.rewardLeft, king.sim.staging !== null);
       pv.tumble = moment.hero(king.sim.stage, pv.offset);
-      // first person: the hero's own body and eye glow are out of the lens; a dim (a flash, a fall) goes over the picture
-      if (heroHid !== moment.hideHero) {
-        heroHid = moment.hideHero;
-        pv.group.visible = !heroHid;
-        pv.eye.mesh.visible = !heroHid;
-        pv.blade.mesh.visible = !heroHid;
-      }
     },
     tick(sd: number, dt: number, t: number) {
       lessons.step(dt, sd);
@@ -420,13 +440,6 @@ function wireKing(k: WireKit<KingParts>): Wired {
       }
       court.storm(fight.round === 2 && fight.phase !== 'won' ? (fight.brain.style === 'eclipse' ? 1 : 0.3) : 0);
       post.heat.value = omenK * 0.8;
-      {
-        const md = moment.dimAt(king.sim.stage);
-        if (md > 0 || dimOn) {
-          dir.dark = md;
-          dimOn = md > 0;
-        }
-      }
     },
     blocker: () => ({ x: king.sim.x, z: king.sim.z, r: king.sim.y > 0.6 || king.sim.hanging ? -9 : 0.8 }),
     clock: () => king.sim.stage,
@@ -434,12 +447,15 @@ function wireKing(k: WireKit<KingParts>): Wired {
       intro.stop(); arrivalLit = false; king.scenePose = null;
       court.flames(1); post.exposure.value = 1.75;
       staged = null;
+      gripPrompt = false;
+      pv.offset.set(0, 0, 0);
+      pv.tumble = 0;
+      document.body.classList.remove('letter');
       kOffer.reset();
       king.sim.clearMoments();
       dawn(0);
       bDis.value = 0;
       kDis.value = 0;
-      dimOn = false;
       if (fight.round === 1) omen(0);
     },
     begin() {
@@ -479,7 +495,8 @@ function wireKing(k: WireKit<KingParts>): Wired {
         intro.camera(cam, t, c.baseFov());
         return true;
       }
-      return !!(moment.active && moment.camera(cam, Math.min(ms / 1000, 0.05), king.sim.stage, t));
+      if (staged === 'noose' && king.sim.stage < king.sim.nooseRelease) cam.userData.frame = true;
+      return moment.camera(cam, Math.min(ms / 1000, 0.05), king.sim.stage, t);
     },
     followTarget() {
       const K = king.sim;
@@ -490,8 +507,7 @@ function wireKing(k: WireKit<KingParts>): Wired {
       moment.settle(cam, Math.min(ms / 1000, 0.05));
     },
     end(_sd, _dt, _t) {
-      // the cue sits at the hand, which is at the lens in first person: it goes while the moment plays
-      if (moment.hideHero) dir.cue.mesh.visible = false;
+      if (staged === 'noose') dir.cue.mesh.visible = false;
     },
     bench: async (run): Promise<BenchRun | null> => {
       if (!c.BENCH) return null;

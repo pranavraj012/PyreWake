@@ -43,32 +43,40 @@ export class RiverView implements BossView {
     if (form === 2) for (let k = 0; k < 7; k++) { const q = new THREE.Sprite((this.glow.material as THREE.SpriteMaterial).clone()); q.scale.setScalar(0.55); scene.add(q); this.orbit.push(q); }
   }
   standing(on: boolean) { this.fxv.crowd = on; }
+  private lampOffer = 0;
+  offerLamp(amount: number) { this.lampOffer = amount; }
   /** The boat rises with him in it: no longer the Ferryman, a man. */
-  /** The body he is drawn with once the boat rises: the Ferryman again, not the coin-mail. */ oldGeo: THREE.BufferGeometry | null = null; private baseGeo: THREE.BufferGeometry | null = null; private bundle: THREE.Mesh | null = null;
+  /** The Ferryman's first body returns once the boat rises. */ oldGeo: THREE.BufferGeometry | null = null; private baseGeo: THREE.BufferGeometry | null = null; private bundle: THREE.Group | null = null;
   boat(on: boolean) {
-    this.old = on; this.boatT = 0; this.boatM.visible = on; this.baseGeo ??= this.mesh.geometry; this.mesh.geometry = on && this.oldGeo ? this.oldGeo : this.baseGeo; this.eyes(on ? 0.35 : 1);
+    this.old = on; this.boatT = 0; this.lampOffer = 0; this.boatM.visible = on; this.baseGeo ??= this.mesh.geometry; this.mesh.geometry = on && this.oldGeo ? this.oldGeo : this.baseGeo; this.eyes(on ? 0.35 : 1);
     this.holding(on);
     if (on) { this.visible = true; this.group.visible = true; this.man.scale.setScalar(0.52); } else this.man.scale.setScalar(SCALE);
   }
   /** The bundle in his arms: what he kept beneath the jars. The turn shows it first; the ending keeps it. */
   holding(on: boolean) {
     if (on && !this.bundle) {
-      // a child wrapped in linen: the body, the covered head, a veil, and one small hand hanging out
-      const tag = (g: THREE.BufferGeometry) => { const n = g.attributes.position.count, a = new Uint8Array(n * 4); for (let i = 0; i < n; i++) a.set([220, 150, 0, 2], i * 4); g.setAttribute('aInfo', new THREE.BufferAttribute(a, 4, true)); return g; };
-      const mat = this.lantern.material as THREE.Material, grp = new THREE.Group();
-      const part = (g: THREE.BufferGeometry, x: number, y: number, z: number, rx = 0) => { const q = new THREE.Mesh(tag(g), mat); q.position.set(x, y, z); q.rotation.x = rx; grp.add(q); return q; };
+      const linen = new THREE.MeshStandardMaterial({ color: 0xa9a295, roughness: 0.98, emissive: 0x25201a, emissiveIntensity: 0.45, fog: false });
+      const hem = new THREE.MeshStandardMaterial({ color: 0x71695d, roughness: 0.98, fog: false });
+      const skin = new THREE.MeshStandardMaterial({ color: 0x7d5a4d, roughness: 0.86, fog: false });
+      const grp = new THREE.Group();
+      const part = (geo: THREE.BufferGeometry, x: number, y: number, z: number, mat = linen, rx = 0) => {
+        const q = new THREE.Mesh(geo, mat);
+        q.position.set(x, y, z); q.rotation.x = rx; grp.add(q);
+      };
       part(new THREE.SphereGeometry(1, 16, 12).scale(0.17, 0.15, 0.42), 0, 0, 0);
-      part(new THREE.SphereGeometry(1, 14, 10).scale(0.13, 0.13, 0.13), 0, 0.03, 0.46);
-      part(new THREE.ConeGeometry(0.16, 0.26, 12), 0, 0.12, 0.5, 2.2);
-      part(new THREE.CylinderGeometry(0.018, 0.014, 0.22, 6), 0.19, -0.1, 0.05, 0.3);
-      part(new THREE.SphereGeometry(1, 8, 6).scale(0.035, 0.03, 0.045), 0.2, -0.2, 0.1);
+      part(new THREE.SphereGeometry(1, 14, 10).scale(0.135, 0.13, 0.15), 0, 0.035, 0.39);
+      for (const [z, w] of [[-0.23, 0.145], [-0.07, 0.171], [0.11, 0.166]]) {
+        part(new THREE.TorusGeometry(w, 0.008, 6, 16).scale(1, 0.88, 1), 0, 0, z, hem, -0.15);
+      }
+      part(new THREE.CylinderGeometry(0.023, 0.016, 0.16, 8), 0.155, -0.065, 0.19, skin, -0.33);
+      part(new THREE.SphereGeometry(1, 10, 8).scale(0.035, 0.026, 0.041), 0.155, -0.14, 0.218, skin);
       this.bundleK = 0;
-      this.bundle = grp as unknown as THREE.Mesh; this.rig.bones[this.rig.i('chest')].add(grp);
+      this.bundle = grp; this.rig.bones[this.rig.i('chest')].add(grp);
     }
     if (this.bundle) { this.bundle.visible = on; if (!on) this.bundleK = 0; this.lift(this.bundleK); }
   }
   /** 0: held low in the lap; 1: lifted toward the hero. */ bundleK = 0;
-  lift(k: number) { this.bundleK = k; if (!this.bundle) return; const ch = KING.find(b => b.name === 'chest')!.pos; this.bundle.position.set(0.05, 2.28 - ch[1] + k * 0.28, 0.38 - ch[2] + k * 0.3); this.bundle.rotation.set(0.2 - k * 0.9, 0.5 * (1 - k), 0); }
+  lift(k: number) { this.bundleK = k; if (!this.bundle) return; const ch = KING.find(b => b.name === 'chest')!.pos; this.bundle.position.set(0.09, 2.30 - ch[1] + k * 0.28, 0.49 - ch[2] + k * 0.25); this.bundle.rotation.set(0.15 - k * 0.46, 1.14 - k * 0.12, -0.11); }
   /** Where the bundle is, in the world. */ bundleAt(out: THREE.Vector3) { return this.bundle ? this.bundle.getWorldPosition(out) : out.set(0, 1, 0); }
   withWater(w: { ripple(x: number, z: number, a: number, t: number): void }) { this.water = w; return this; }
   /** Lights the lamps and the lantern's glow, 0-1. */ lampLight(k: number) { this.lampK = k; }
@@ -165,8 +173,14 @@ export class RiverView implements BossView {
     this.boatT += dt; const u = sst(0, 3.2, this.boatT), p = this.pose, g = this.group, rig = this.rig, lim = this.body.limbs, y = LEVEL - 1.5 + 1.55 * u + Math.sin(t * 1.1) * 0.03;
     this.boatM.position.set(0, y, -9.4); this.boatM.rotation.set(0, 0.06, 0); g.position.set(0, y + 0.35, -9.4); g.rotation.set(0, Math.atan2(px, pz + 9.4) * 0.5, 0); g.visible = true; this.man.visible = true; for (const s of this.orbit) s.visible = false;
     p.set(FSTAND); p[IX.hp] = 6; p[IX.sp] = 10; p[IX.np] = -16; p[IX.hy] = -0.1; p[IX.ra] = -6; p[IX.re] = -18; p[IX.rl] = 0.55; p[IX.xr] = 30; p[IX.lg] = 0; p[IX.la] = 18; p[IX.le] = 8; p[IX.ll] = 0.9; p[IX.be] = 0; p[IX.ba] = 0; p[IX.hw] = 0; p[IX.sw] = 0; p[IX.nw] = 0; p[IX.flz] = 0.1; p[IX.frz] = -0.1; p[IX.flw] = 0; p[IX.frw] = 0; p[IX.sp] += Math.sin(t * 0.9) * 1.2;
-    g.updateMatrixWorld(true); const rm = this.rootM.copy(this.man.matrixWorld); this.body.footTargets(p, lim.footL, lim.footR); lim.handL = lim.handR = null; this.body.solve(p); this.cleaver.visible = false;
-    for (let i = 0; i < 4; i++) { this.rig.euler(`f${i}a.L`, -0.2, 0, -0.5).euler(`f${i}b.L`, 0, 0, -0.6); this.rig.euler(`f${i}a.R`, 0, 0, 1.1).euler(`f${i}b.R`, 0, 0, 1.2); } void rm; rig.fk(); rig.apply(); g.updateMatrixWorld(true);
+    p[IX.sp] += 8 * this.lampOffer;
+    this.body.footTargets(p, lim.footL, lim.footR);
+    lim.handW = 1;
+    lim.handR = V(-0.02, 2.05, 0.58);
+    lim.handL = V(0.52 + 0.33 * this.lampOffer, 2.42 - 0.23 * this.lampOffer, 0.61 + 0.66 * this.lampOffer);
+    this.body.solve(p);
+    this.cleaver.visible = false;
+    for (let i = 0; i < 4; i++) { this.rig.euler(`f${i}a.L`, -0.2, 0, -0.5).euler(`f${i}b.L`, 0, 0, -0.6); this.rig.euler(`f${i}a.R`, 0, 0, 1.1).euler(`f${i}b.R`, 0, 0, 1.2); } rig.fk(); rig.apply(); g.updateMatrixWorld(true);
     const hp = this.rig.bones[this.rig.i('hand.L')].getWorldPosition(V()); this.lantern.visible = this.glow.visible = true; this.lantern.position.copy(hp).add(V(0, -0.22, 0)); this.lantern.rotation.set(0, 0, 0); this.glow.position.copy(this.lantern.position); this.glow.scale.setScalar(0.9 * (0.9 + 0.1 * Math.sin(t * 8)) * (0.5 + 0.5 * u));
     this.fxv.update(this.sim, dt, t, hp, false, this.water, { x: px, z: pz });
   }

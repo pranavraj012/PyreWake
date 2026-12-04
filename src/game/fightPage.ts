@@ -292,7 +292,7 @@ export async function fightPage<P extends Parts>(c: Ctx, spec: FightPageSpec<P>)
   const { arena, sim, brain } = parts;
   const [v1, v2] = parts.views;
   const fight = new Fight(m, sim, brain, loadout.vitals);
-  const prompts = new Prompts();
+  const prompts = new Prompts(Q.has('train'));
   const hud = new Hud(app, input, spec);
   fight.furnish(arena.ruin.props);
   fight.passive = !!(quiet || preview || Q.has('still'));
@@ -461,7 +461,7 @@ export async function fightPage<P extends Parts>(c: Ctx, spec: FightPageSpec<P>)
     grab();
   };
   menu.onTrain = () => {
-    if (wired.train) {
+    if (wired.train && !title) {
       wired.train();
       grab();
     } else {

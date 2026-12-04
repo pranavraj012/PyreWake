@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { BufferGeometry, MeshBasicMaterial, Scene } from 'three';
 import { Encounter, type EncounterEvent } from '../src/combat/encounter.ts';
 import type { Foe } from '../src/foes/foe.ts';
 import { Motor, type Press } from '../src/player/motor.ts';
@@ -8,7 +9,19 @@ import type { Strike } from '../src/boss/strike.ts';
 import { Mourner, GRAB_GAP } from '../src/foes/ashfields/mourner.ts';
 import { spawnPack, type Hound } from '../src/foes/ashfields/hound.ts';
 import { HangingOne, DROP_CUE, DROP_RANGE } from '../src/foes/ashfields/hanging.ts';
+import { HangingView } from '../src/foes/ashfields/hangingView.ts';
 import { PACK_GAP, PACK_REST, LUNGE_STRIKE_END } from '../src/foes/ashfields/pack.ts';
+
+it('removes all hanging scenery when the encounter unloads', () => {
+  const scene = new Scene(), geometry = new BufferGeometry(), material = new MeshBasicMaterial();
+  const view = new HangingView(scene, geometry, geometry, () => material, material, new HangingOne(0, 0));
+  view.group.removeFromParent();
+  expect(scene.children.length).toBeGreaterThan(0);
+  view.dispose();
+  expect(scene.children).toHaveLength(0);
+  material.dispose();
+  geometry.dispose();
+});
 
 const DT = 1 / 60;
 const tap = (a: string): Press[] => [{ a, up: false }, { a, up: true }];

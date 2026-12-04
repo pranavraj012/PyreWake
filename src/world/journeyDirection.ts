@@ -13,7 +13,7 @@ export function journeyDirection(region: string, reach: string, { burned, flags 
 
   switch (region) {
     case 'ashfields':
-      if (reach === 'pyres') return 'Follow the pyres toward the root tunnel on the far right of the field.';
+      if (reach === 'pyres') return 'Follow the pale lanterns to the root tunnel on the far right of the field.';
       if (reach === 'road') return 'Follow the Banyan Road past the hounds’ clearing to the Gravedigger’s Yard.';
       return burned.includes('king')
         ? 'Pass through the court gate and descend to the Ghats.'

@@ -146,10 +146,10 @@ export class HangingView extends FoeView {
   };
   readonly hg: HangingOne;
   /** The rope from the root to the knot, the half left on the root after it snaps, the root, and the shadow on the ground. */
-  readonly rope: THREE.Mesh;
-  readonly stub: THREE.Mesh;
-  readonly root: THREE.Mesh;
-  readonly shade: THREE.Mesh;
+  private readonly rope: THREE.Mesh;
+  private readonly stub: THREE.Mesh;
+  private readonly root: THREE.Mesh;
+  private readonly shade: THREE.Mesh<THREE.CircleGeometry, THREE.ShaderMaterial>;
   private landed = false;
   private snapT = -1;
   private turn = 0;
@@ -165,6 +165,13 @@ export class HangingView extends FoeView {
       vertexShader: 'varying vec2 u; void main(){ u = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
       fragmentShader: 'varying vec2 u; uniform float uK; void main(){ float d = length(u); float a = smoothstep(1., .25, d) * uK * .72; gl_FragColor = vec4(0., 0., 0., a); }' }));
     this.shade.rotation.x = -Math.PI / 2; this.shade.renderOrder = 2; scene.add(this.shade);
+  }
+  dispose() {
+    for (const part of [this.rope, this.stub, this.root, this.shade]) {
+      part.removeFromParent();
+      part.geometry.dispose();
+    }
+    this.shade.material.dispose();
   }
   show(v: boolean) { super.show(v); this.rope.visible = this.stub.visible = this.root.visible = this.shade.visible = v; }
   /** Hung (or waking) on the rope, by the sim or by a forced clip. */
@@ -223,7 +230,7 @@ export class HangingView extends FoeView {
     }
     // the shadow: grows through the cue and is full at the landing
     const k = this.hg.shadow;
-    (this.shade.material as THREE.ShaderMaterial).uniforms.uK.value = k;
+    this.shade.material.uniforms.uK.value = k;
     this.shade.position.set(x, 0.01, z); const r = 0.5 + 0.5 * k; this.shade.scale.set(r, r, 1); this.shade.visible = k > 0.01 && this.group.visible;
   }
 }

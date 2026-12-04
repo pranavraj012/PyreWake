@@ -69,12 +69,13 @@ function coldPyres(): Reach {
     { kind: 'pickup', id: IDS.kauriBowl, x: -24, z: -36.6, name: 'The offering bowl', give: { kauri: 40 } },
     { kind: 'pickup', id: IDS.nameBead, x: -6, z: -40, name: 'A Name-bead', give: { beads: 1 }, minH: 0.9 },
     { kind: 'door', id: ROOT_GATE, x0: -27.6, x1: -24.4, z0: -59.4, z1: -58.6, name: 'The root-gate', openFrom: 'z-', model: ['ashGateClosed', 'ashGateOpen'] },
-    // mourners, in twos and threes between the pyres
+    // Mourners among the pyres, then a hound pair among the far ashes.
     { kind: 'foe', id: 'p-m1', x: 6, z: -12, foe: 'mourner' }, { kind: 'foe', id: 'p-m2', x: 9, z: -14, foe: 'mourner' },
     { kind: 'foe', id: 'p-m3', x: -18, z: -24, foe: 'mourner' }, { kind: 'foe', id: 'p-m4', x: -15, z: -26, foe: 'mourner' },
     { kind: 'foe', id: 'p-m5', x: 16, z: -26, foe: 'mourner' }, { kind: 'foe', id: 'p-m6', x: 19, z: -24, foe: 'mourner' },
-    { kind: 'foe', id: 'p-m7', x: 0, z: -42, foe: 'mourner' }, { kind: 'foe', id: 'p-m8', x: 4, z: -40, foe: 'mourner' }, { kind: 'foe', id: 'p-m9', x: -3, z: -39, foe: 'mourner' },
-    { kind: 'foe', id: 'p-m10', x: 10, z: -52, foe: 'mourner' },
+    { kind: 'foe', id: 'p-m7', x: 0, z: -42, foe: 'mourner' }, { kind: 'foe', id: 'p-m9', x: -3, z: -39, foe: 'mourner' },
+    { kind: 'foe', id: 'p-h1', x: 10, z: -42, foe: 'hound', pack: 'cold-pyres' },
+    { kind: 'foe', id: 'p-h2', x: 13, z: -44, foe: 'hound', pack: 'cold-pyres' },
   ];
   for (const p of props) if (p.model === 'ashPole') blockers.push(post(p.x, p.z, 0.22));
   return {

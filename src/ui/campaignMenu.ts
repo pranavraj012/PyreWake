@@ -18,7 +18,7 @@ export function mountCampaignMenu(root: HTMLElement, title: boolean, bossName: s
   btn('play').textContent = bossName;
   btn('new').hidden = !title;
   btn('title').hidden = title;
-  btn('train').hidden = title;
+  btn('train').hidden = !title;
   btn('title').onclick = () => { location.search = ''; };
 
   const close = () => {

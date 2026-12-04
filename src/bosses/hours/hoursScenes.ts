@@ -1,5 +1,4 @@
-// The Sister's scenes: the way in (up the hill into the smoke, the ward, the dial, and her at the last cot), the turn (she breathes the smoke in and the sun comes),
-// and the way out (the hours go up into the light; you wait while she breathes seven times). All skippable.
+// The Sister's scenes: the barred ward, the Pall drawing the smoke into her body, and the keeper's vigil by the dial.
 import * as THREE from 'three';
 import { sound } from '../../audio/sound.ts';
 import type { SisterView } from './sisterView.ts';
@@ -7,7 +6,7 @@ import type { PallView } from './pallView.ts';
 import type { Sister } from './sister.ts';
 import type { HoursDirector } from './hoursDirector.ts';
 import type { House } from './house.ts';
-import { DIAL_FOOT } from './house.ts';
+import { DIAL_FOOT, WARD_BAR, WARD_OUT } from './house.ts';
 import type { Fight } from '../../combat/fight.ts';
 import type { PlayerView } from '../../player/view.ts';
 import type { Fx } from '../../render/impact.ts';
@@ -16,18 +15,20 @@ import { Cues, Lens } from '../../game/sceneKit.ts';
 import { HOURS_ENDING, HOURS_INTRO, HOURS_TURN, speak } from './hoursScript.ts';
 import { SISTER_SCALE } from './frame.ts';
 import { clip } from '../../anim/pose.ts';
+import { SUNDIR } from '../../render/sky.ts';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), E = (a: number, b: number, t: number) => { const k = Math.max(0, Math.min(1, (t - a) / (b - a))); return k * k * (3 - 2 * k); };
 export interface HoursKit { f: Fight; pv: PlayerView; k1: SisterView; k2: PallView; fx: Fx; hud: Hud; house: House; hd: HoursDirector }
 
 // ---------------------------------------------------------------- the way in
 export const INTRO_LEN = 16.2;
-const B = { ward: 4.2, dial: 7.4, bed: 10.0, her: 11.0, stand: 12.2, line: 12.6, title: 14.0 };
+const B = { ward: 4.2, dial: 7.4, hook: 9.8, her: 11.0, stand: 12.15, title: 14.0 };
+const WARD_ALONG = V(WARD_OUT.z, 0, -WARD_OUT.x);
 export class HoursIntro {
   t = INTRO_LEN; private c = new Cues(); private lens = new Lens(); private kit: HoursKit; onEnd: () => void = () => { };
   constructor(kit: HoursKit) { this.kit = kit; }
   get active() { return this.t < INTRO_LEN; }
-  /** At rest: she sits by the last cot with the cord in her fingers. */
+  /** At rest she sits in front of the dial. */
   rest() { const { f, k1 } = this.kit, k = f.boss as Sister; k.form = 1; k.x = 0; k.z = -4; k.y = 0; k.yaw = 0; k.reset(); k.set('sit'); k1.settle(); k1.show(true); k1.eyeK = 0; }
   start() { const { f, pv, hd } = this.kit, m = f.m; this.t = 0; this.c.clear(); this.lens.cut = 0; this.lens.trauma = 0; this.rest(); m.revive(0, 15.5, Math.PI); pv.reset(); hd.reset(); document.body.classList.add('cine'); sound.score?.set('vigil'); }
   stop() { this.t = INTRO_LEN; this.kit.hud.verse(''); this.restore(); document.body.classList.remove('cine'); }
@@ -39,16 +40,14 @@ export class HoursIntro {
     const { f, hud, k1 } = this.kit, k = f.boss as Sister, c = this.c; this.t += dt; const t = this.t; this.lens.trauma *= Math.exp(-dt * 2.6);
     speak(HOURS_INTRO.lines, t, (at, id, g) => c.at(t, at, id, g), v => hud.verse(v));
     c.at(t, 0.05, 'hush', () => { sound.duck(0.4, 3); sound.play('sBreath', { gain: 0.8, wet: 0.7 }); });
-    c.at(t, 0.3, 'place', () => hud.say(HOURS_INTRO.place, 3.2, 'place'));
     c.at(t, 2.6, 'breath2', () => sound.play('sBreath', { gain: 0.7, wet: 0.7, rate: 0.95 }));
     c.at(t, B.ward + 0.4, 'creak', () => { sound.play('creak', { gain: 0.5, wet: 0.7 }); sound.play('creak', { gain: 0.35, wet: 0.8, delay: 1.3 }); });
-    c.at(t, B.bed + 0.3, 'bed', () => { hud.verse(HOURS_INTRO.bed.text); sound.play('whisper', { gain: 0.7, wet: 0.8 }); });
-    c.at(t, HOURS_INTRO.bed.until, 'unbed', () => hud.verse(''));
-    // she is sitting at the last cot; she stands, the hood's points rising above you, and takes up the scythe
+    c.at(t, HOURS_INTRO.bed.at, 'bed', () => sound.play('whisper', { gain: 0.7, wet: 0.8 }));
+    // Hold her seated pose until she rises with the hook.
     if (t < B.stand) { if (k.mode !== 'sit') k.set('sit'); k.mt = k.prev = 1.0; k.x = 0; k.z = -4; k.yaw = 0; } else if (k.mode === 'sit') { k.set('idle'); }
     k1.eyeK += ((t > B.her + 0.6 ? 1 : 0) - k1.eyeK) * Math.min(1, dt * 3);
-    c.at(t, B.stand, 'stand', () => { sound.play('clothB', { gain: 0.9, wet: 0.5 }); sound.play('sBreath', { gain: 0.9, wet: 0.4 }); this.lens.trauma = 0.25; });
-    c.at(t, B.line, 'line', () => { hud.verse(HOURS_INTRO.law.text); sound.play('sCall', { gain: 0.95, wet: 0.55, bus: 'voice' }); });
+    c.at(t, B.stand, 'stand', () => { sound.play('clothB', { gain: 0.9, wet: 0.5 }); sound.play('sBreath', { gain: 0.9, wet: 0.4 }); });
+    c.at(t, HOURS_INTRO.law.at, 'line', () => { hud.verse(HOURS_INTRO.law.text); sound.play('sCall', { gain: 0.95, wet: 0.55, bus: 'voice' }); });
     c.at(t, HOURS_INTRO.law.until, 'unline', () => hud.verse(''));
     c.at(t, B.title, 'title', () => { hud.say(HOURS_INTRO.title.name, 2.8, 'title', HOURS_INTRO.title.sub); sound.play('rise', { gain: 0.6, wet: 0.6 }); });
     if (t >= INTRO_LEN) this.finish();
@@ -56,11 +55,22 @@ export class HoursIntro {
   }
   camera(cam: THREE.PerspectiveCamera, time: number, base: number) {
     const { f, k1 } = this.kit, m = f.m, t = this.t, L = this.lens;
-    if (t < B.ward) { const u = E(0, B.ward, t); L.aim(cam, 1, V(m.x - 1.4 + u * 0.6, 0.5 + u * 0.4, m.z + 3.2), V(m.x * 0.5, 2.2 + u * 1.5, m.z - 12), 50, time); }
-    else if (t < B.dial) { const u = E(B.ward, B.dial, t), a = 1.3 + u * 0.12, R = 22.6; L.aim(cam, 2, V(Math.sin(a) * R, 1.35, Math.cos(a) * R), V(Math.sin(a + 0.4) * 23.1, 0.6, Math.cos(a + 0.4) * 23.1), 50, time); }
-    else if (t < B.her) { const u = E(B.dial, B.her, t); L.aim(cam, 3, V(5.8 - u * 1.2, 0.45 + u * 1.0, 1.4 - u * 2.2), V(DIAL_FOOT.x, 3 + u * 3.2, DIAL_FOOT.z), 58 - u * 5, time); }
-    else if (t < B.line - 0.3) { const h = k1.mark('head', V()), u = E(B.her, B.line, t); L.aim(cam, 4, V(1.4 - u * 0.4, 0.8 + u * 1.2, -1.2), V(h.x, h.y - 0.1, h.z), 40 - u * 6, time); }
-    else if (t < B.title) { const h = k1.mark('head', V()); L.aim(cam, 5, V(0.55, h.y - 0.15, -2.2), V(h.x, h.y, h.z), 30, time); }
+    if (t < B.ward) { const u = E(0, B.ward, t); L.aim(cam, 1, V(m.x - 4.0 + u * 2.4, 2.8 - u * 1.8, m.z + 3.5), V(0, 2.65, m.z - 12), 52, time); }
+    else if (t < B.dial) {
+      const u = E(B.ward, B.dial, t);
+      const eye = WARD_BAR.clone().addScaledVector(WARD_OUT, -1.75 + u * 0.27).addScaledVector(WARD_ALONG, -0.88 + u * 0.72).setY(1.5 + u * 0.1);
+      L.aim(cam, 2, eye, WARD_BAR.clone().addScaledVector(WARD_ALONG, u * 0.42), 43, time);
+    }
+    else if (t < B.hook) { const u = E(B.dial, B.hook, t); L.aim(cam, 3, V(7.4 - u * 1.6, 0.45 + u * 0.8, 0.2 - u * 0.3), V(DIAL_FOOT.x, 3.0 + u * 2.0, DIAL_FOOT.z), 54, time); }
+    else if (t < B.her) {
+      const grip = k1.mark('handL', V()), tip = k1.haftButt(V()), u = E(B.hook, B.her, t);
+      const at = grip.lerp(tip, 0.48);
+      L.aim(cam, 4, V(at.x + 1.44 - u * 0.23, at.y + 0.28, at.z + 1.37), at, 38, time);
+    }
+    else if (t < B.title) {
+      const h = k1.mark('head', V()), u = E(B.stand, B.stand + 0.8, t);
+      L.aim(cam, 5, V(1.1 + u * 0.28, 1.12 + u * 0.28, -1.6 + u * 0.22), V(h.x, h.y - 0.22, h.z), 43 + 3 * u, time);
+    }
     else { const u = E(B.title, INTRO_LEN, t); L.aim(cam, 6, V(m.x + 1.2, 1.6, m.z + 3.4 - u * 0.4), V(0, 2.0, -4), base - 2, time); }
   }
 }
@@ -83,9 +93,17 @@ export class HoursTurn {
     c.at(t, 0.1, 'hush', () => { sound.duck(0.3, 4); sound.play('emberOut', { gain: 0.8, wet: 0.6 }); sound.play('sBreath', { gain: 1, wet: 0.5, rate: 0.9 }); });
     speak(HOURS_TURN.lines, t, (at, id, g) => c.at(t, at, id, g), v => hud.verse(v));
     c.at(t, 1.8, 'v1', () => sound.play('sPain', { gain: 0.5, wet: 0.6, bus: 'voice' }));
-    // she pulls the breath-cloth down and breathes in: the whole ceiling pours down into her mouth, and the sky tears open on a low red sun
+    // The ceiling funnels towards her. The low sun comes through as the last smoke falls.
     c.at(t, 8.6, 'inhale', () => { sound.play('inhale', { gain: 1, wet: 0.5 }); sound.duck(0.2, 3.5); });
-    if (k.form === 1) { const h = k1.mark('head', V()); house.inhale(E(8.6, 11.4, t), h); if (t > 8.8 && t < 11.4) for (let i = 0; i < 3; i++) { const f = Math.random(), r = 0.3 + f * 6, a = time * 3 + f * 9 + i * 2.1; fx.puffs.emit(h.clone().add(V(Math.sin(a) * r, 0.2 + f * 6, Math.cos(a) * r)), 1, 1.2 + f * 2, 0.5, time); } }
+    if (k.form === 1) {
+      const h = k1.mark('head', V()), draw = E(8.6, 11.4, t);
+      house.inhale(draw, h);
+      if (t > 8.8 && t < 11.4) for (let i = 0; i < 3; i++) {
+        const f = Math.random(), r = 0.4 + f * 4, a = time * 2 + f * 5 + i * 2.1;
+        const from = h.clone().add(V(Math.sin(a) * r, 0.6 + f * 3.2, Math.cos(a) * r));
+        fx.sparks.emit(from, h.clone().sub(from).normalize(), 1, 2.9 + draw, 0.85, 0.3, time);
+      }
+    }
     if (hd.cine) hd.cine.day = E(10.0, 11.8, t);
     c.at(t, 10.4, 'tear', () => { sound.play('braam', { gain: 0.8 }); sound.play('wind', { gain: 0.7, wet: 0.4 }); this.lens.trauma = 0.5; });
     c.at(t, 11.6, 'swell', () => { this.become(); sound.score?.set('pall'); house.inhale(0); sound.play('pRoar', { gain: 0.9, wet: 0.7, bus: 'voice' }); sound.play('clothB', { gain: 1, wet: 0.6 }); sound.play('boom', { gain: 0.7 }); this.lens.trauma = 0.9; fx.puffs.emit(V(0, 0.4, -4), 40, 6, 2.2, time); });
@@ -104,7 +122,7 @@ export class HoursTurn {
       const h = k1.mark('head', V()), u = E(8.6, 11.6, t);
       L.aim(cam, 3, V(h.x + 2.25 + u * 1.45, h.y - .32 + u * 1.05, h.z + 3.3 + u * 1.45), V(h.x, h.y + .32 + u * 1.11, h.z), 48 + u * 7, time);
     }
-    else if (t < 14.2) { const u = E(11.6, 14.2, t); L.aim(cam, 4, V(5.0 + u * 2.0, 0.55 + u * 0.6, 6.0 + u * 2), V(0, 2.1 + u * 1.4, -4), 58, time); }
+    else if (t < 14.2) { const u = E(11.6, 14.2, t); L.aim(cam, 4, V(5.2 + u * 1.1, 0.65 + u * 1.0, 4.4 + u * 1.6), V(0, 1.5 + u * 0.6, -4), 52, time); }
     else { const h = k2.mark('head', V()), u = E(14.2, TURN_LEN, t); L.aim(cam, 5, V(8.4 - u * 0.8, 0.55 + u * 0.4, 9.2), V(h.x * 0.5, 3.1, -5.3), 55, time); }
   }
 }
@@ -113,6 +131,7 @@ export class HoursTurn {
 export const END_LEN = 28.5;
 /** Breaths, each a little longer: when each of her seven embers goes out. */
 const BREATHS = [8.8, 10.2, 11.7, 13.4, 15.3, 17.6, 21.5];
+const DAWN_SUN = V(-0.72, 0.48, -0.45).normalize();
 /** A vigil, not an attack: one knee lowered, the blade kept down until her last breath. */
 const VIGIL = clip('hoursVigil', { dur: 21, blend: 0.35, keys: [
   { t: 0, hy: -0.06, hp: 5, sp: 7, np: -8, ra: -48, re: -60, rl: 0.75, ba: -15, be: -68, la: 25, le: -60, ll: 0.65, lg: 0, flz: 0.12, frz: -0.12 },
@@ -124,16 +143,17 @@ const VIGIL = clip('hoursVigil', { dur: 21, blend: 0.35, keys: [
 ] });
 export class HoursEnding {
   t = -1; over = false; private c = new Cues(); private lens = new Lens(); private kit: HoursKit;
+  private sun = V();
   constructor(kit: HoursKit) { this.kit = kit; }
   get active() { return this.t >= 0; }
   /** Composed after the shared director so the final rite owns its burn timing. */
   compose() { if (this.active && this.t >= 6.6) this.kit.k1.dissolve.value = E(24, 26.5, this.t); }
-  start() { this.t = 0; this.over = false; this.c.clear(); this.lens.cut = 0; this.lens.trauma = 0; this.kit.f.m.interrupt(); this.kit.f.sceneMove = { x: 0, z: 0 }; document.body.classList.add('cine'); sound.score?.set('scene'); this.kit.hd.cine = { day: 1 }; }
-  stop() { const { k1, hd, f } = this.kit; this.t = -1; this.over = false; f.sceneMove = { x: 0, z: 0 }; if (f.m.clip?.name === VIGIL.name) f.m.interrupt(); k1.size(SISTER_SCALE); k1.emberHold = null; k1.dissolve.value = 0; k1.cleaver.visible = true; k1.eyeK = 1; hd.cine = null; this.kit.hud.verse(''); document.body.classList.remove('cine'); }
+  start() { this.sun.copy(SUNDIR.value); this.t = 0; this.over = false; this.c.clear(); this.lens.cut = 0; this.lens.trauma = 0; this.kit.f.m.interrupt(); this.kit.f.sceneMove = { x: 0, z: 0 }; document.body.classList.add('cine'); sound.score?.set('scene'); this.kit.hd.cine = { day: 1 }; }
+  stop() { const { k1, hd, f } = this.kit; if (this.active) SUNDIR.value.copy(this.sun); this.t = -1; this.over = false; f.sceneMove = { x: 0, z: 0 }; if (f.m.clip?.name === VIGIL.name) f.m.interrupt(); k1.size(SISTER_SCALE); k1.emberHold = null; k1.dissolve.value = 0; k1.cleaver.visible = true; k1.eyeK = 1; hd.cine = null; this.kit.hud.verse(''); document.body.classList.remove('cine'); }
   skip() { if (this.active && this.t > 2.2 && this.t < END_LEN) { this.c.off = true; this.t = END_LEN; } }
   private finish() {
     const { f, k1, k2, hud } = this.kit;
-    this.t = END_LEN; this.over = true; f.sceneMove = { x: 0, z: 0 };
+    this.t = END_LEN; this.over = true; f.sceneMove = { x: 0, z: 0 }; SUNDIR.value.copy(DAWN_SUN);
     const sister = f.boss as Sister; sister.form = 1; sister.reset(); sister.x = 0; sister.z = -4.4; sister.yaw = 0; sister.set('sit'); sister.mt = sister.prev = sister.holdDie;
     k1.size(1.05);
     k1.emberHold = 0; k1.eyeK = 0; k1.dissolve.value = 1; k1.show(false); k2.show(false);
@@ -169,6 +189,7 @@ export class HoursEnding {
     // you wait two seconds longer than is comfortable, then set your blade's fire to her linen
     c.at(t, 23.6, 'fire', () => { sound.score?.set('won'); const p = V(k.x, 0.6, k.z + 0.3); fx.bursts.add('fire', p, 2.4, 0.9, time); fx.bursts.add('flare', p, 4, 0.4, time); fx.sparks.emit(p, V(0, 1, 0), 60, 3, 2, -0.8, time); sound.play('fire', { gain: 0.9, wet: 0.5 }); this.lens.trauma = 0.25; });
     if (t > 23.6) { k1.dissolve.value = E(24, 26.5, t); if (t < 26.5 && Math.random() < 0.5) fx.bursts.add('fire', V(k.x + (Math.random() - 0.5) * 0.6, 0.3 + Math.random() * 1.2, k.z + (Math.random() - 0.5) * 0.6), 1.2, 0.6, time, Math.random() * 6); }
+    if (t > 24.9) SUNDIR.value.copy(this.sun).lerp(DAWN_SUN, E(24.9, 28.0, t)).normalize();
     c.at(t, 25.6, 'title', () => { hud.say(HOURS_ENDING.title.name, 3, 'title', HOURS_ENDING.title.sub); sound.play('rise', { gain: 0.5, wet: 0.7 }); });
   }
   camera(cam: THREE.PerspectiveCamera, time: number) {
@@ -179,7 +200,7 @@ export class HoursEnding {
     else if (t < 13.4) { const h = k1.mark('head', V()), u = E(9.6, 13.4, t); L.aim(cam, 3, V(h.x + 0.8, h.y + 0.15, h.z + 2.1 - u * 0.25), V(h.x, h.y - 0.15, h.z), 38, time); }
     else if (t < 17.6) { const u = E(13.4, 17.6, t); L.aim(cam, 7, V(2.8 - u * 0.3, 1.25, -1.3), V(-0.6, 0.8, -3.8), 42, time); }
     else if (t < 23.6) { const h = k1.mark('head', V()), u = E(17.6, 23.6, t); L.aim(cam, 8, V(h.x + 0.65 - u * 0.15, h.y + 0.1, h.z + 1.8 - u * 0.25), V(h.x, h.y - 0.12, h.z), 36 - u * 3, time); }
-    else if (t < 25.4) { L.aim(cam, 4, V(2.1, 1.15, -1.5), V(-0.5, 0.6, -3.9), 43, time); }
-    else { const u = E(25.4, END_LEN, t); L.aim(cam, 5, V(5.5 + u * 2.2, 2.2 + u * 3.4, 5.5 + u * 1.5), V(-0.3, 1.5 + u, -8.5), 51, time); }
+    else if (t < 25.4) { L.aim(cam, 4, V(-2.5, 0.82, -2.45), V(-0.45, 0.65, -3.9), 49, time); }
+    else { const u = E(25.4, END_LEN, t); L.aim(cam, 5, V(6.2 - u * 0.8, 7.8 + u * 0.65, -8.1 + u * 0.3), DIAL_FOOT.clone().add(V(2.7, 0, 3.5)), 47, time); }
   }
 }

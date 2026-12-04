@@ -51,7 +51,7 @@ function wire(k:WireKit<UnburnedParts>):Wired{
     },
     tick(sd,dt,t){turn.step(dt,t);ending.step(dt,t);ud.step(sd,t);dir.mono=turn.mono;},
     end(){ending.compose();},blocker:()=>({x:sim.x,z:sim.z,r:sim.r}),clock:()=>sim.staging?sim.stage:sim.mt,
-    reset:clean,begin(){clean();ud.teach();},toMenu(){clean();intro.rest();},turnEnd(){clean();ud.teach();},round2(){clean();arena.warmth(.65);},theatreReset:clean,
+    reset:clean,begin:clean,toMenu(){clean();intro.rest();},turnEnd:clean,round2(){clean();arena.warmth(.65);},theatreReset:clean,
     tap(){},decay:()=>menuOpen()||intro.active||turn.active||ending.active,
     camera(cam,ms,t){if(moment.active&&moment.camera(cam,Math.min(ms/1000,.05),sim.staging?sim.stage:sim.mt,t))return true;if(turn.active){turn.camera(cam,t);return true;}if(ending.active){ending.camera(cam,t);return true;}if(intro.active){intro.camera(cam,t);return true;}return false;},
     followTarget:()=>({x:sim.x,z:sim.z,solid:true,h:sim.form===2?3.2:2}),

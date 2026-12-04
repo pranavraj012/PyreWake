@@ -21,7 +21,7 @@ const cinder: Reach = {
     { kind: 'door', id: STREET_SHORTCUT, x0: -11.4, x1: -10.6, z0: 0, z1: 8, openFrom: 'x-', name: 'Open the return gate' },
     { kind: 'pickup', id: 'street-cart-kauri', x: -6, z: -25.6, name: 'Kauri beneath the cart', give: { kauri: 90 } },
     foe('street-torch-first', 'torch-bearer', -3.5, -10), foe('street-torch-second', 'torch-bearer', 4, -25),
-    foe('street-torch-west', 'torch-bearer', -3.8, -39), foe('street-torch-east', 'torch-bearer', 4, -40),
+    foe('street-wailer-west', 'wailer', -3.8, -39), foe('street-torch-east', 'torch-bearer', 4, -40),
   ],
   exits: [
     { id: 'street-home', x0: -4, x1: 4, z0: 12, z1: 14, to: { region: 'hub', reach: 'pyre', x: 23.5, z: 0, yaw: -Math.PI / 2 } },
@@ -43,7 +43,7 @@ const market: Reach = {
     { kind: 'pickup', id: 'street-arcade-bead', x: 14.7, z: -25, minH: 1, name: 'A name sewn into linen', give: { beads: 1 } },
     { kind: 'pickup', id: 'street-market-iron', x: -9.4, z: -35.5, name: 'Iron in the ruined stall', give: { iron: 2 } },
     { kind: 'pickup', id: 'street-market-kauri', x: -8.6, z: -44.8, name: 'A merchant’s Kauri', give: { kauri: 110 } },
-    foe('street-shroud-first', 'shrouded', 0, -12), foe('street-shroud-market-west', 'shrouded', -4, -33),
+    foe('street-shroud-first', 'shrouded', 0, -12), foe('street-torch-market-west', 'torch-bearer', -4, -33),
     foe('street-shroud-market-east', 'shrouded', 4, -35), foe('street-wailer-market', 'wailer', 0, -40),
     foe('street-torch-market', 'torch-bearer', 8, -45),
   ],

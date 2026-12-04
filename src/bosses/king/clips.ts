@@ -23,12 +23,20 @@ const K: Record<string, Clip> = {
     { t: 1.93, hw: -4, sw: -6, nw: 8, nr: 0, ra: -4, re: -12, rl: 1, ba: -2, be: 2, flz: 0.55, frz: -0.2, la: 60 }, { t: 2.06, hy: -0.3, hw: -40, sw: -40, nw: 60, ra: -86, re: -16, ba: -116, be: 0, la: 40, le: -30 },
     { t: 2.7, hw: -42, sw: -44, nw: 70, ra: -92, ba: -124, nr: -20 }, { t: 3.4, hy: -0.14, hw: 8, hp: 10, sp: 22, sw: -10, np: -38, nw: 6, nr: -14, ra: -38, re: -62, rl: 0.92, ba: -14, be: -26, la: 40, le: -58, flz: 0.34, frz: -0.22 } ] }),
 };
-// the noose: the hero held up by the throat, the King climbing the rope with him, then the hand opens and lets him fall
+// The King heaves the Keeper off the stones, gathers his weight, and throws from the shoulder.
 K.noose = clip('noose', { dur: 6.4, blend: 0.25, keys: [
-  { t: 0, hy: -0.3, hp: 12, hw: -6, sp: 14, sw: -14, np: -26, nw: 10, nr: 10, ra: -110, re: -70, rl: 0.9, ba: -60, be: -30, la: 40, le: -40, ll: 0.9 },
-  { t: 1.6, hy: -0.4, hp: 18, sp: 26, np: -34, ra: -128, re: -80, la: 40, le: -40 },
-  { t: 3.3, hy: -0.4, hp: 20, sp: 28, np: -40, ra: -132, re: -84 },
-  { t: 3.8, hy: -0.4, hp: 20, sp: 28, np: -40, ra: -90, re: -60 },
-  { t: 5.6, hy: -0.14, hp: 10, sp: 22, sw: -10, np: -38, nw: 6, ra: -38, re: -62, la: 40, le: -58 } ] });
+  { t: 0, hy: -0.52, hp: 24, hw: -8, sp: 22, sw: -15, np: -35, nw: 9, nr: -7, ra: -92, re: -59, rl: 0.9, ba: -81, be: -25, la: 12, le: -42, ll: 0.98, flz: -0.38, frz: 0.52 },
+  { t: 0.72, hy: -0.24, hp: 6, sp: 14, sw: -12, np: -25, nw: 8, nr: -8, la: 3, le: -10, ll: 0.92 },
+  { t: 1.8, hy: -0.26, sp: 17, nw: 7, nr: -11 },
+  { t: 2.19, hy: -0.4, hp: 14, hw: -27, sp: 8, sw: -31, np: -19, nw: 48, ra: -122, re: -22, ba: -119, be: -8, la: 85, le: 11 },
+  { t: 2.53, hy: -0.5, hp: 28, hw: 19, sp: 29, sw: 23, np: -46, nw: -38, la: -62, le: 6, ll: 1, ra: -103, re: -32, flz: 0.4, frz: -0.55 },
+  { t: 2.78, hy: -0.46, hp: 31, sp: 32, sw: 30, la: -90, le: -18, ll: 0.90 },
+  { t: 4.72, hy: -0.15, hp: 10, hw: 0, sp: 22, sw: -10, np: -32, nw: 6, ra: -38, re: -62, la: 40, le: -58 } ] });
+
+K.nooseBreak = clip('nooseBreak', { dur: 1.06, blend: 0.08, keys: [
+  { t: 0, hy: -0.25, hp: 6, sp: 14, sw: -12, np: -25, nw: 8, nr: -8, la: 3, le: -10, ll: 0.92, ra: -92, re: -59, rl: 0.9, ba: -81, be: -25, flz: -0.38, frz: 0.52 },
+  { t: 0.18, hy: -0.32, hp: -10, sp: -24, sw: -23, np: 21, nw: 19, nr: 26, la: 67, le: 25, ll: 0.8, ra: -118, re: -16, flz: -0.55, frz: 0.46 },
+  { t: 0.48, hy: -0.42, hp: 0, sp: 3, np: 8, nr: 25, la: 45, le: 1, ll: 0.73, ra: -105, re: -31 },
+  { t: 1.06, hy: -0.17, hp: 10, sp: 21, sw: -10, np: -32, nw: 6, nr: 0, la: 40, le: -58, ra: -38, re: -62 } ] });
 addMoves(K); addMoves2(K);
 export const KING_CLIPS = K;

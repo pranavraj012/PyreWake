@@ -8,16 +8,16 @@ import { GRAB_DMG, NOOSE, King } from '../src/bosses/king/king.ts';
 import { DRAG, River } from '../src/bosses/river/river.ts';
 import { RiverBrain } from '../src/bosses/river/brain.ts';
 import { Motor } from '../src/player/motor.ts';
-import { kingMoments } from '../src/bosses/king/scenes.ts';
+import { nooseShot } from '../src/bosses/king/nooseShot.ts';
 import { riverMoments } from '../src/bosses/river/riverScenes.ts';
-import { Moment, Offer, offerSpec, OFFER_SLOW } from '../src/game/moment.ts';
+import { Moment, Offer, offerSpec, OFFER_SLOW, type MomentSpec } from '../src/game/moment.ts';
 
 const DT = 1 / 60;
 const finite = (v: THREE.Vector3) => Number.isFinite(v.x) && Number.isFinite(v.y) && Number.isFinite(v.z);
 const cam = () => new THREE.PerspectiveCamera(46, 16 / 9, 0.05, 200);
 
 /** Plays a moment the way the page does: the fight steps, the moment's rate slows it, the camera, hero and cues are read each frame. */
-function playPage(f: Fight, spec: (f: Fight) => ReturnType<typeof kingMoments>[keyof ReturnType<typeof kingMoments>] | null, until: () => boolean, stageOf: () => number, max = 12) {
+function playPage(f: Fight, spec: (f: Fight) => MomentSpec | null, until: () => boolean, stageOf: () => number, max = 12) {
   const mo = new Moment(), c = cam(), out = new THREE.Vector3(); let frames = 0, cues: string[] = [], letter = false, badCam = 0, badHero = 0;
   const s = spec(f); if (!s) throw new Error('no moment');
   mo.start(s);
@@ -38,13 +38,29 @@ describe('the King: the first throw plays its scene on the page', () => {
     K.set('grab'); f.brain.seen.add('grab');
     for (let i = 0; i < 4 * 60 && K.held !== 'noose'; i++) f.step(DT, 0, 0, []);
     expect(K.held).toBe('noose');
-    const specs = kingMoments(K, f.m); expect(K.staging).toBe('noose');
-    const r = playPage(f, () => specs.noose, () => K.held === null, () => K.stage, 9);
+    expect(K.staging).toBe('noose');
+    const r = playPage(f, () => nooseShot(K, f.m, () => 16 / 9), () => K.held === null, () => K.stage, 9);
     expect(r.letter).toBe(true);
-    expect(r.cues).toEqual(['seize', 'lift', 'swing', 'throw', 'land', 'rise']);
+    expect(r.cues).toEqual(['seize', 'lift', 'opening', 'swing', 'throw', 'land', 'rise']);
     expect(r.badCam + r.badHero).toBe(0);
     expect(f.hp).toBeLessThanOrEqual(100 - GRAB_DMG.noose + 1);
     expect(K.stage).toBeGreaterThanOrEqual(NOOSE.end - 0.1);
+  });
+  it('the mobile escape keeps the grip in frame and replaces the throw cues', () => {
+    const f = new Fight(new Motor(), new King(), new Brain()); f.passive = true;
+    const k = f.boss as King, c = new THREE.PerspectiveCamera(46, 844 / 390), moment = new Moment();
+    k.seize('noose', f);
+    while (k.stage < NOOSE.open) f.step(DT, 0, 0, []);
+    moment.start(nooseShot(k, f.m, () => c.aspect));
+    moment.camera(c, DT, k.stage); c.updateMatrixWorld();
+    const grip = k.nooseAt(k.stage), uv = new THREE.Vector3(grip.x, grip.y, grip.z).project(c);
+    expect(Math.abs(uv.x)).toBeLessThan(0.5);
+    expect(Math.abs(uv.y)).toBeLessThan(0.55);
+    expect(moment.hideHero).toBe(false);
+    expect(k.breakGrip()).toBe(true);
+    const r = playPage(f, () => nooseShot(k, f.m, () => c.aspect, k.escapeAt), () => !k.held, () => k.stage);
+    expect(r.cues).toEqual(['breakGrip', 'escapeLand']);
+    expect(r.badCam + r.badHero).toBe(0);
   });
 });
 

@@ -37,7 +37,7 @@ The visual direction is recorded in [ART-DIRECTION.md](docs/ART-DIRECTION.md): a
 
 **Why you are here:** in this land the dead are burned before dark, or they do not stay dead. The King had himself hanged where no flame could reach him, and the night has not lifted since.
 
-The first time you play, a short training teaches every move: the King waits, and the world holds still until you press the right button. It can be skipped, and replayed from the menu.
+Choose **Training** at the title screen to practise movement, timing and fire arts. The campaign goes from a boss’s entrance straight into the fight. Prompts still identify immediate dangers and openings.
 
 **One rule for reading danger:** a white star means dodge *or* guard, a red diamond means dodge, glowing ground means move, or jump as it goes off. Each differs in shape and sound as well as colour.
 
@@ -152,7 +152,9 @@ Open `http://localhost:5173/?dev` for the Dev Menu. It links to every campaign l
 
 Address options: `?boss=2` (the Ferryman), `?boss=3` (the Sister of Hours), `?nointro`, `?still`, `?touch`, `?tier=phone|mid|high`, `?bench=player`, `?bench=king`, `?bench=beneath`, `?shot=<name>`, `?round2` (start in round 2), `?turn` (one hit from the cutscene), `?fps`.
 
-The campaign carries you from the Ferryman across to the Hill Road. Follow the lamps uphill, explore the offering terraces, and rest at the Quiet Ward before entering the Waiting House. The Sister's seven-part count marks the safe circle; the Pall brings daylight through the broken cloister. After the final vigil, return to the Last Pyre with your discoveries and equipment saved. The cleared house also leads home on later visits; rematches remain in Boss Rush.
+Pale lanterns mark the campaign route. A pair frames the next open crossing. At guarded crossings the lights lead as far as the enemies you need to defeat. Nearby enemies show a small health bar when they wake.
+
+After the Ferryman, take the boat to Hill Road. Follow the lamps uphill, explore the offering terraces, and rest at the Quiet Ward before entering the Waiting House. The Sister’s count marks the safe circle. The Pall brings daylight through the broken cloister. Return to the Last Pyre after the vigil, then follow the east road into Burning Street.
 
 ## Licence
 

@@ -74,6 +74,7 @@ const wards: Reach = {
     { kind: 'pickup', id: 'hill-ward-iron', x: 7.6, z: -10.9, name: 'A keeper’s iron', give: { iron: 2 } },
     { kind: 'pickup', id: 'hill-quiet-ward-bead', x: -10.4, z: -32.5, name: 'A name-bead in linen', give: { beads: 1 } },
     ...SICK_BEDS.flatMap(b => b.sleeper ? [{ kind: 'foe' as const, id: b.sleeper, foe: 'sleeper', x: b.x, z: b.z }] : []),
+    { kind: 'foe', id: 'hill-ward-mourner', foe: 'mourner', x: 5.4, z: -14 },
   ],
   exits: [
     { id: 'back-to-hill-road', x0: -4.5, x1: 4.5, z0: 8.2, z1: 10, to: { reach: 'shore-steps', x: 0, z: -22.3, yaw: 0 } },
